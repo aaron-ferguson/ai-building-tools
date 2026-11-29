@@ -2159,6 +2159,12 @@ rc_is "a ticked S2: exits 0" "$rc" 0
 hasnt "a ticked S2: no LIKELY-LOOP" "$out" "LIKELY-LOOP"
 has   "a ticked S2: PROGRESS names it" "$(line_of "$out" '^PROGRESS')" "PROGRESS 0901 S2 ticked at 2026-11-29T11:00:00Z"
 has   "a ticked S2: only the spend after it is counted" "$(line_of "$out" '^TICKET')" "no_progress=1 usd_since_progress=0.70"
+{ cat "$LP/ac6-tick.jsonl"
+  oc 2026-11-29T13:00:00Z develop verify built "d3" '[]' 1.00
+  oc 2026-11-29T14:00:00Z verify develop fail "d4" '[]' 1.00
+} > "$LP/ac6-tick-again.log"
+out="$(loops --run "$LP/ac6-tick-again.log" --repo "$LP/ac6-tick")" && rc=0 || rc=$?
+has   "progress is spent by the re-entry after it: a third bounce with none since is no-progress" "$(line_of "$out" '^TICKET')" "reentries=3 no_progress=2"
 
 base="$(lp_repo "$LP/ac6-digest")"
 lp_item "$LP/ac6-digest" "AC1=bbbb2222" " " "restamped"
@@ -2238,7 +2244,10 @@ has   "--config defaults to <repo>/.tickets/config.yml" "$out" "REVIEW 0901 reen
 printf 'bounce_max: x\n' > "$LP/ac8-x.yml"
 out="$(loops --run "$LP/ac8.jsonl" --repo "$LP/ac8" --config "$LP/ac8-x.yml")" && rc=0 || rc=$?
 rc_is "bounce_max: x exits 1" "$rc" 1
-has   "naming bounce_max" "$out" "bounce_max"
+has   "naming bounce_max, its file and the value" "$out" "bounce_max in $LP/ac8-x.yml is not a whole number of 0 or more: x"
+printf 'bounce_max: -1\n' > "$LP/ac8-neg.yml"
+out="$(loops --run "$LP/ac8.jsonl" --repo "$LP/ac8" --config "$LP/ac8-neg.yml")" && rc=0 || rc=$?
+rc_is "bounce_max: -1 exits 1" "$rc" 1
 hasnt "and prints no signal" "$out" "TICKET"
 
 echo "0248 AC9 -- ADDRESSED, NO-LOOPS, and the three refusals"
