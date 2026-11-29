@@ -132,3 +132,4 @@ one develop session's work (`product-definition-conventions.md` → "Slice Verti
 - [ ] S12 — 0240 — Pin and log each stage's effort on its sprint dispatch
 - [ ] S13 — 0253 — Record active and elapsed time and interruptions in the sprint ledger, and estimate them
 - [ ] S14 — 0254 — Price Sonnet 5.5 and Haiku 5.5 turns in the harvest, Haiku at its long-prompt rate above 100K
+- [ ] S15 — 0255 — Decide suite-check dedup and which per-agent overhead a sprint may absorb
