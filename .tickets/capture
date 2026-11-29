@@ -480,7 +480,8 @@ if [ "$MODE" = split ]; then
 
   # Child ids from the disk, one per slice line in order.
   base="$(ls "$DIR/items" | sed -n 's/^\([0-9][0-9][0-9][0-9]\)-.*\.md$/\1/p' | sort -n | tail -1)"
-  base=$(( ${base:-0} + 1 ))
+  # By awk, never $(( )): a shell reads 0247 as octal.
+  base="$(printf '%s' "${base:-0}" | awk '{ print ($1 + 0) + 1 }')"
   plan="$TMPD/plan"
   printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' -v base="$base" '{ printf "%s\t%04d\n", $0, base + NR - 1 }' > "$plan"
   count="$(wc -l < "$plan" | tr -d ' ')"

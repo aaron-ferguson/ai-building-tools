@@ -437,6 +437,13 @@ assert_contains "and the outcome's row takes its first open child's design/ready
 assert_contains "in the same commit" "$(git -C "$FIX/repo" show --name-only --format= HEAD)" ".tickets/QUEUE.md"
 assert_eq "and both ticked slices have DONE.md rows" "$(grep -c '^| 000[89] |' "$(BL)/DONE.md")" 2
 
+split_fresh
+printf -- '---\nid: "0019"\ntitle: Nineteen\nnext:\nstatus: done\n---\n' > "$(BL)/items/0019-nineteen.md"
+git -C "$FIX/repo" add -A; git -C "$FIX/repo" commit -q -m "0019 on disk"
+run --split 0003
+assert_eq "with 0019 the highest id on disk (no octal reading), the split exits 0" "$RC" 0
+assert_eq "and mints 0020, 0021 and 0022" "$(ls "$(BL)/items" | sed -n 's/^\(002[0-9]\)-.*/\1/p' | tr '\n' ' ')" "0020 0021 0022 "
+
 echo
 echo "0243 AC14 — capture --split refuses, names the cause, and leaves tree and history unchanged"
 split_refuses() { # split_refuses <label> <needle> [env...] — run the split on the committed fixture
