@@ -3,7 +3,7 @@ id: "0243"
 title: Give each slice of an epic its own file, so claims, locks and revisits work per slice
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 size: l
@@ -41,9 +41,37 @@ expects:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
   - CHANGELOG.md
-claimed_by:
-claimed_at:
+claimed_by: "a30f"
+claimed_at: 2026-11-29T16:53:26Z
 touches:
+  - skills/queue/templates/item.md
+  - skills/queue/templates/slice.md
+  - skills/queue/templates/next
+  - skills/queue/templates/claim
+  - skills/queue/templates/handoff
+  - skills/queue/templates/close
+  - skills/queue/templates/reopen
+  - skills/queue/templates/capture
+  - .tickets/next
+  - .tickets/claim
+  - .tickets/handoff
+  - .tickets/close
+  - .tickets/reopen
+  - .tickets/capture
+  - tests/next.test.sh
+  - tests/claim.test.sh
+  - tests/handoff.test.sh
+  - tests/close.test.sh
+  - tests/reopen.test.sh
+  - tests/capture.test.sh
+  - tests/backlog-scripts-installed.test.sh
+  - references/CONCURRENCY.md
+  - skills/queue/SKILL.md
+  - skills/design/SKILL.md
+  - skills/develop/SKILL.md
+  - skills/verify/SKILL.md
+  - skills/sprint/SKILL.md
+  - CHANGELOG.md
 slice: S1
 ac_digest: AC1=17efa2a3 AC2=8fc3064d AC3=b068c01f AC4=5a85d7be AC5=38c21a6e AC6=11fcfb0d AC7=8c9edf6a AC8=32c3d92f AC9=4f596816 AC10=5a668450 AC11=c2ead87f AC12=bea9eaca AC13=63945aa0 AC14=5baec811
 ---
