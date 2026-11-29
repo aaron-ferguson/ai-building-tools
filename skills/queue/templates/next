@@ -109,26 +109,9 @@ read_gate_max_rows() {
   GATE_MAX_ROWS="$raw"
 }
 
-# `bounce_max:` — how many times one ticket may re-enter an earlier stage in one run before
-# `--drive` escalates it (0234 FR2): verify -> develop, verify or develop -> queue (an in-scope
-# contract repair), verify or develop -> design. The count is the supervisor's, passed as
-# `--bounces <id>=<n>`, because `--drive` is stateless. Absent means 2. Unlike `gate_max_rows`, 0 is
-# legal and means every bounce escalates — the pre-0234 behaviour, kept one config line away as the
-# rollback. Anything that is not a whole number is a malformed config, loudly.
-BOUNCE_MAX_DEFAULT=2
-BOUNCE_MAX="$BOUNCE_MAX_DEFAULT"
-read_bounce_max() {
-  [ -f "$CONFIG" ] || return 0
-  raw="$(awk '/^bounce_max:/ {
-    v = $0; sub(/^bounce_max: */, "", v); sub(/#.*/, "", v); gsub(/[ \t]/, "", v)
-    print v; exit
-  }' "$CONFIG")"
-  [ -n "$raw" ] || return 0
-  case "$raw" in
-    *[!0-9]*) echo "bounce_max in $CONFIG is not a whole number of 0 or more: $raw" >&2; return 1 ;;
-  esac
-  BOUNCE_MAX="$raw"
-}
+# `bounce_max:` is not read here since 0244 S2 (0249). `--drive` counts nothing: the loop judgement
+# is the supervisor's, from `tools/sprint-ledger.sh loops`, which reads the key as an attention mark
+# (`REVIEW`) and validates it. A count could not tell converging work from a loop (0244 FR1, FR14).
 
 # Entries in FINDINGS.md, tolerant of both shapes the file carries: `- <date> — lead.` and
 # `- **<date> — lead.**`. The obvious `^- 2026-` grep sees only the first, and MEASUREMENT.md
@@ -427,16 +410,17 @@ usage: ./next [<stage> | --waiting | --drift | --ac-digest <id> [--check] | --fi
                      A ticket carrying ## Progress is its own dispatch unit, one leg per session:
                      after `handoff --slice` the next leg's develop or the leg's verify is
                      dispatched rather than escalated, and a started sliced ticket is finished first.
-                     A RE-ENTRY is routed, not escalated, up to bounce_max (config.yml, default 2;
-                     0 escalates every one): a verify bounce to develop re-dispatches develop, and
-                     an in-scope ticket a verify, develop or design sent to next: queue dispatches
-                     a queue pass (a contract repair, or after design the folding-in of its sibling
-                     consequences); a re-entry into design goes to the rank walk. Past the bound it
-                     escalates. --bounces <id>=<n> carries the count, which the SUPERVISOR keeps,
-                     since this script is stateless: n is that ticket's re-entries in this run since
-                     its last verify pass, including the one --completed reports. Repeatable, one
-                     per id, and only the --completed id's is read; absent counts as 1 (after a
-                     develop -> design hand-off, absent is unbounded).
+                     Every RE-ENTRY is routed and none is counted: a verify bounce to develop
+                     re-dispatches develop, and an in-scope ticket
+                     a verify, develop or design sent to next: queue dispatches a queue pass (a
+                     contract repair, or after design the folding-in of its sibling consequences);
+                     a re-entry into design goes to the rank walk. No re-entry count ever escalates. Whether a ticket is looping is the
+                     SUPERVISOR's judgement, from `tools/sprint-ledger.sh loops`, which also reads
+                     bounce_max (config.yml) as an attention mark, never a cap. An out-of-scope
+                     next: queue, one with no --scope, or one after --completed queue still
+                     escalates: those turn on scope, a person's, not on a count.
+                     --bounces <id>=<n> is accepted and ignored since 0244, with one NOTE saying so,
+                     so a supervisor on an older skill does not stop.
                      --propose describes the dispatch a person is being asked to approve — how many
                      tickets, which, a line of work each, and what holds the gate together — and is
                      for the ONE call a run makes before its first stage. Opt-in because every later
@@ -1597,12 +1581,11 @@ if [ "${1:-}" = "--drive" ]; then
   read_threshold || exit 1
   read_max_sprints || exit 1
   read_gate_max_rows || exit 1
-  read_bounce_max || exit 1
   shift
   COMPLETED=""
   STARTED=""
   SCOPE=""
-  BOUNCES=""
+  BOUNCES_SEEN=0
   PROPOSE=0
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -1642,29 +1625,18 @@ if [ "${1:-}" = "--drive" ]; then
         contains_word "$1" "$SCOPE" || SCOPE="$SCOPE $1"
         shift ;;
       --bounces)
+        # 0244 FR14 (0249): accepted so a supervisor on an older skills/sprint/SKILL.md does not
+        # stop, and otherwise ignored — `--drive` reads no count. Any value is taken, malformed or
+        # not, and a bare `--bounces` before another flag consumes nothing.
         shift
-        [ $# -gt 0 ] || { echo "--bounces needs <id>=<n>" >&2; usage >&2; exit 2; }
-        # 0234 FR3. A four-digit id and a count of at least 1, else a usage error, for `--started`'s
-        # reason: a malformed entry matches no id and would read as an absent count in silence. A
-        # second value for one id is refused too — which of two counts is the run's is not this
-        # script's to guess.
-        bid="${1%%=*}"; bn="${1#*=}"
-        case "$1" in
-          [0-9][0-9][0-9][0-9]=[0-9]*) : ;;
-          *) echo "--bounces takes <four-digit id>=<n>; got: $1" >&2; usage >&2; exit 2 ;;
-        esac
-        case "$bn" in
-          *[!0-9]*|'') echo "--bounces takes <four-digit id>=<n>; got: $1" >&2; usage >&2; exit 2 ;;
-        esac
-        [ "$bn" -ge 1 ] || { echo "--bounces counts re-entries, at least 1; got: $1" >&2; usage >&2; exit 2; }
-        case " $BOUNCES " in
-          *" $bid="*) echo "--bounces names $bid twice; pass one count per id" >&2; usage >&2; exit 2 ;;
-        esac
-        BOUNCES="$BOUNCES $bid=$bn"
-        shift ;;
+        BOUNCES_SEEN=1
+        if [ $# -gt 0 ]; then case "$1" in --*) : ;; *) shift ;; esac; fi ;;
       *) echo "unknown argument to --drive: $1" >&2; usage >&2; exit 2 ;;
     esac
   done
+  if [ "$BOUNCES_SEEN" = 1 ]; then
+    echo "NOTE      --bounces is ignored since 0244 — loop judgement is the supervisor's (tools/sprint-ledger.sh loops)"
+  fi
   # A confirmed scope names outcomes, since only outcomes are ranked (0243 FR14, FR24): an epic in it
   # brings its open slices, which are what the walk dispatches.
   for sc_e in $SCOPE; do
@@ -2286,8 +2258,8 @@ if [ "${1:-}" = "--drive" ]; then
 
   # The highest-ranked takeable develop row this run started whose last leg ended cleanly with
   # slices left (0231 FR8): finished before the walk opens a different develop row, for 0131's
-  # reason. A bounced leg is not preferred here: the completion arm re-dispatches it directly, under
-  # `bounce_max` (0234 FR1), so the walk never has to.
+  # reason. A bounced leg is not preferred here: the completion arm re-dispatches it directly
+  # (0234 FR1), so the walk never has to.
   started_leg() {
     for sg_id in $(takeable_develop); do
       contains_word "$sg_id" "$STARTED" || continue
@@ -2327,20 +2299,6 @@ if [ "${1:-}" = "--drive" ]; then
     findings_gate gate
     decide "$DISPATCH" "DISPATCH  develop $1"
   }
-
-  # bounce_count <id> <absent> — the supervisor's `--bounces` count for <id>, or <absent> where it
-  # passed none (0234 FR3). Only the named id's entry is read: another ticket's count is not this
-  # one's, however large.
-  bounce_count() {
-    for bc in $BOUNCES; do
-      [ "${bc%%=*}" = "$1" ] && { printf '%s' "${bc#*=}"; return 0; }
-    done
-    printf '%s' "$2"
-  }
-
-  # past_bound <n> — true when a re-entry count is over `bounce_max` (0234 FR2: `n > max` escalates,
-  # so n = max is still routed and `bounce_max: 0` escalates the first bounce).
-  past_bound() { [ "$1" -gt "$BOUNCE_MAX" ]; }
 
   # --- the queue has to agree with itself before anything is dispatched ------------------------
   # FR1/FR2 of 0142. `--drift` exits non-zero on every class precisely so that a row disagreeing
@@ -2419,16 +2377,8 @@ if [ "${1:-}" = "--drive" ]; then
           # 0159 FR2. Not an escalation and not a dispatch either: the rank walk below decides,
           # because this row may not be the top one. A design row STILL at design after a completed
           # design falls past this to the same-stage arm, which is a real loop.
-          #
-          # 0234 FR16: a re-entry into design spends the run's one `bounce_max` allowance. After
-          # verify an absent count is 1; after develop only a count the supervisor passed is read,
-          # so a develop -> design hand-off with none stays unbounded exactly as before 0234.
-          ldn=""
-          if [ "$lstage" = verify ]; then ldn="$(bounce_count "$lid" 1)"
-          elif [ "$lstage" = develop ]; then ldn="$(bounce_count "$lid" '')"; fi
-          if [ -n "$ldn" ] && past_bound "$ldn"; then
-            decide "$ESCALATE" "ESCALATE  $lid went back to next: design $ldn time(s) in this run, past bounce_max $BOUNCE_MAX — the loop is not converging, and whether to go round again is a person's call; the record is in $(item_for "$lid")"
-          fi
+          # 0244 FR14 (0249): no count bounds it any more (0234 FR16's was removed); whether a
+          # design re-entry is a loop is the supervisor's judgement, from `sprint-ledger.sh loops`.
           printf 'NOTE      %s is at next: design after %s — design is autonomous work; carrying on to the rank walk\n' \
             "$lid" "$lstage"
         elif [ "$lnext" = "design" ] && [ "$lstage" != "design" ]; then
@@ -2439,25 +2389,21 @@ if [ "${1:-}" = "--drive" ]; then
           && [ -n "$SCOPE" ] && contains_word "$lid" "$SCOPE"; then
           # 0242 FR72 (0236): `design` joins the arm. A design decision that changes what another
           # item must say records it under `### Sibling consequences` and hands its own item to
-          # queue (FR68), and that pass is dispatched, not escalated. It counts against the same
-          # `bounce_max` on purpose — the loop guard the run has today; 0244 replaces it here.
+          # queue (FR68), and that pass is dispatched, not escalated. 0244 FR14 (0249) removed the
+          # `bounce_max` bound it shared with the verify and develop hand-offs: no count escalates
+          # here, and the loop judgement is the supervisor's (`tools/sprint-ledger.sh loops`).
           # 0234 FR5: an in-scope ticket a verify (or a develop) found the CONTRACT wrong on is
           # repaired by a queue session inside the run — the person answered this in advance by
           # confirming the scope. Keyed on the completed stage being verify or develop and never
           # queue, so a queue session's own hand-off back to queue reaches the stale-contract arm
-          # below instead of looping (FR14). Same count and bound as a develop re-dispatch: one
-          # allowance for the whole cycle. No held-design-file wait: a queue session writes only
+          # below instead of looping (FR14). No held-design-file wait: a queue session writes only
           # the backlog.
-          lqn="$(bounce_count "$lid" 1)"
-          if past_bound "$lqn"; then
-            decide "$ESCALATE" "ESCALATE  $lid bounced from $lstage $lqn time(s) in this run, past bounce_max $BOUNCE_MAX — the loop is not converging, and whether to go round again is a person's call; the record is in $(item_for "$lid")"
-          fi
           if [ "$lstage" = "design" ]; then
-            printf "NOTE      %s handed from design to next: queue (%s of %s) — dispatching queue to fold in the sibling consequences recorded in %s\n" \
-              "$lid" "$lqn" "$BOUNCE_MAX" "$(item_for "$lid")"
+            printf "NOTE      %s handed from design to next: queue — dispatching queue to fold in the sibling consequences recorded in %s\n" \
+              "$lid" "$(item_for "$lid")"
           else
-            printf "NOTE      %s bounced from %s to next: queue (%s of %s) — dispatching queue to repair the contract; %s's diagnosis is in %s\n" \
-              "$lid" "$lstage" "$lqn" "$BOUNCE_MAX" "$lstage" "$(item_for "$lid")"
+            printf "NOTE      %s bounced from %s to next: queue — dispatching queue to repair the contract; %s's diagnosis is in %s\n" \
+              "$lid" "$lstage" "$lstage" "$(item_for "$lid")"
           fi
           PROPOSE_STAGE="queue"; PROPOSE_IDS="$lid"
           findings_gate gate
@@ -2481,13 +2427,10 @@ if [ "${1:-}" = "--drive" ]; then
           # 0234 FR1: a verify bounce is re-developed, not escalated — verify handed it to develop
           # rather than queue, so it judged the build wrong, and the supervisor's prompt carries its
           # diagnosis. The bounced ticket alone, through dispatch_leg's findings gate and design
-          # wait; sliced (`leg_state` = bounced) or not alike. Past `bounce_max` it is a person's.
-          lbn="$(bounce_count "$lid" 1)"
-          if past_bound "$lbn"; then
-            decide "$ESCALATE" "ESCALATE  $lid bounced from verify $lbn time(s) in this run, past bounce_max $BOUNCE_MAX — the loop is not converging, and whether to go round again is a person's call; verify's diagnosis is in $(item_for "$lid")"
-          fi
-          printf "NOTE      %s bounced from verify (%s of %s) — re-dispatching develop; verify's diagnosis is in %s\n" \
-            "$lid" "$lbn" "$BOUNCE_MAX" "$(item_for "$lid")"
+          # wait; sliced (`leg_state` = bounced) or not alike. No count bounds it (0244 FR14,
+          # 0249): whether the bounces are a loop is the supervisor's judgement.
+          printf "NOTE      %s bounced from verify — re-dispatching develop; verify's diagnosis is in %s\n" \
+            "$lid" "$(item_for "$lid")"
           dispatch_leg "$lid"
         elif [ "$lnext" = "$lstage" ]; then
           # 0231 FR10 (0212): a develop session that found its files held by a running design stood
