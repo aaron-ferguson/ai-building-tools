@@ -22,6 +22,8 @@ the release session, because only a whole-release view can say it.
 - New `./capture --split <id>` migrates an open single-file sliced item into an epic and one child per slice, in one commit, every AC keeping its digest. It refuses a held, closed or mismatched item and an AC on no slice line or on two. **On upgrade:** run it once per open sliced item while nothing is held, after `queue` re-syncs the scripts. An item you do not split keeps reading, and handing off with `--slice`, as before. A sliced item that is itself a child (it has a `parent:`) cannot be split under the two-level cap (0243).
 - `queue`, `design`, `develop`, `verify` and `sprint` now say a session loads the epic plus the one slice it holds, and any sibling a `### Sibling consequences` entry names. A consequence for another slice is a sibling consequence naming the child's id. A sprint ranks and drives only outcomes (0243).
 
+- New `tools/sprint-ledger.sh loops --run <run log> [--repo <checkout>] [--config <config.yml>]` prints the loop signals a supervisor can judge: per ticket, its re-entries since its last verify pass, a `LIKELY-LOOP` line for two or more in a row from one stage with no criterion change, no slice ticked and no approval between them (each one's `detail` pointer listed), its last `PROGRESS`, each `loop_addressed` event as `ADDRESSED`, and `REVIEW` past `bounce_max`. It is read-only and decides nothing: `--drive` still counts bounces as before until 0244's S2 (0248).
+
 - When the sprint suite's clean child copy goes red, its FAIL now names the child's own failing case instead of saying only that the file is red. The intermittent heartbeat-survivor red, a zombie that `kill -0` read as alive, is gone (0247).
 
 ## 0.9.52 — 2026-11-27

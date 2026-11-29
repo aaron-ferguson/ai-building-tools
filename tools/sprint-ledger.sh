@@ -63,12 +63,20 @@
 #                                   --estimate-source <string>
 #                                   [--done <DONE.md>]   default: DONE.md beside --ledger
 #
+#   tools/sprint-ledger.sh loops     --run <run-log.jsonl> [--repo <checkout>] [--config <config.yml>]
+#              the loop signals (0244 S1, 0248): per ticket, its re-entries in its window, the
+#              no-progress runs among them (LIKELY-LOOP), its last progress, the loop_addressed
+#              events naming it, and a REVIEW mark past bounce_max. Read-only; the signals decide
+#              nothing and never set the exit code -- 0 whenever the log was read, 1 on a malformed
+#              log, a --repo that is not a git checkout or a malformed bounce_max, 2 on usage.
+#              --repo defaults to the current directory, --config to <repo>/.tickets/config.yml.
+#
 # Requires: sh and python3. No packages -- consistent with tools/harvest-usage.sh.
 
 set -eu
 
 if [ $# -lt 1 ]; then
-  echo "usage: $0 estimate|record|tail-cap|reading|outcome|envelope ..." >&2
+  echo "usage: $0 estimate|record|tail-cap|reading|outcome|envelope|loops ..." >&2
   exit 2
 fi
 
@@ -1127,6 +1135,254 @@ def envelope(argv):
     sys.exit(0)
 
 
+# --- loops: the loop signals (0244 S1, 0248) -----------------------------------------------------
+# The supervisor judges loops; this only computes what it judges from. Nothing here decides, and no
+# signal sets the exit code (FR7). Definitions are 0244's FR8-FR12, quoted where they bite:
+#
+#   re-entry   an outcome's ticket entry whose `next` names an EARLIER stage than the outcome's
+#              `stage`, in STAGE_ORDER -- the definition skills/sprint/SKILL.md gives --bounces.
+#   window     from the ticket's last verify `pass` outcome (inclusive), else the run's start.
+#   progress   between two of the ticket's outcomes: its item's `ac_digest:` changed, its ticked
+#              `- [x] S<n>` set grew, or an escalation_answered / scope_amended event names it.
+#
+# Progress is counted SINCE THE PREVIOUS RE-ENTRY, not only across the step into the re-entry
+# itself. FR10 says "since the ticket's previous outcome", but AC6 settles the reading: the develop
+# outcome between two verify bounces is where a slice gets ticked, and the verify outcome after it
+# cites no commit, so a literal one-step comparison would report a loop across exactly the progress
+# AC6 forbids it to.
+#
+# PRIVACY (FR13): output carries ids, stage names, verdict-derived words, `detail` pointers,
+# timestamps and sums. An event's other fields -- escalation sentences, prompts, reasons, free
+# text -- are never read into a printed string. `action` (FR11's ADDRESSED) is printed only when it
+# is a single word, because the supervisor writes it and nothing bounds it to one.
+STAGE_ORDER = {"queue": 0, "design": 1, "develop": 2, "verify": 3, "done": 4}
+APPROVAL_EVENTS = ("escalation_answered", "scope_amended")
+WORD = re.compile(r"^[A-Za-z0-9_.:/=+-]{1,64}$")
+BOUNCE_MAX_DEFAULT = 2
+
+
+def loops_usage(msg):
+    sys.stderr.write("sprint-ledger: loops: %s\nusage: tools/sprint-ledger.sh loops --run "
+                     "<run-log.jsonl> [--repo <checkout>] [--config <config.yml>]\n" % msg)
+    sys.exit(2)
+
+
+def loops_args(argv):
+    o = {"run": None, "repo": None, "config": None}
+    i = 0
+    while i < len(argv):
+        key = argv[i][2:] if argv[i].startswith("--") else None
+        if key not in o:
+            loops_usage("unknown argument: %s" % argv[i])
+        if i + 1 >= len(argv):
+            loops_usage("--%s needs a value" % key)
+        o[key] = argv[i + 1]
+        i += 2
+    if not o["run"]:
+        loops_usage("--run is required")
+    return o
+
+
+def loops_events(path):
+    """Every line, strictly: unlike read_run, a malformed line is a refusal, not a skipped event."""
+    try:
+        lines = open(path, errors="replace").read().splitlines()
+    except OSError as e:
+        die("loops: cannot read run log %s: %s" % (path, e.strerror))
+    events = []
+    for n, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        try:
+            e = json.loads(line)
+        except ValueError:
+            die("loops: run log %s line %d is not JSON" % (path, n))
+        if not isinstance(e, dict):
+            die("loops: run log %s line %d is not a JSON object" % (path, n))
+        events.append(e)
+    return events
+
+
+def loops_bounce_max(path):
+    if not os.path.exists(path):
+        return BOUNCE_MAX_DEFAULT
+    for line in open(path, errors="replace"):
+        if line.startswith("bounce_max:"):
+            raw = re.sub(r"#.*", "", line[len("bounce_max:"):]).strip()
+            if raw == "":
+                return BOUNCE_MAX_DEFAULT
+            if not re.match(r"^[0-9]+$", raw):
+                die("loops: bounce_max in %s is not a whole number of 0 or more: %s" % (path, raw))
+            return int(raw)
+    return BOUNCE_MAX_DEFAULT
+
+
+def git(repo, *args):
+    r = subprocess.run(["git", "-C", repo] + list(args), stdout=subprocess.PIPE,
+                       stderr=subprocess.DEVNULL, universal_newlines=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def item_state(repo, sha, tid, cache):
+    """(ac_digest, frozenset of ticked slices) of the item at <sha>, or None when unreadable."""
+    if sha is None:
+        return None
+    if sha not in cache:
+        state = None
+        names = git(repo, "ls-tree", "--name-only", sha, ".tickets/items/")
+        path = None
+        for name in (names or "").splitlines():
+            if os.path.basename(name).startswith(tid + "-") and name.endswith(".md"):
+                path = name
+                break
+        text = git(repo, "show", "%s:%s" % (sha, path)) if path else None
+        if text is not None:
+            m = re.search(r"^ac_digest:[ \t]*(.*)$", text, re.M)
+            digest = m.group(1).strip() if m else ""
+            ticked, in_progress = set(), False
+            for line in text.splitlines():
+                if line.startswith("## "):
+                    in_progress = line.strip() == "## Progress"
+                    continue
+                m = re.match(r"^- \[[xX]\] (S\d+)\b", line)
+                if in_progress and m:
+                    ticked.add(m.group(1))
+            state = (digest, frozenset(ticked))
+        cache[sha] = state
+    return cache[sha]
+
+
+def ts_of(e):
+    for k in TS_KEYS:
+        if isinstance(e.get(k), str):
+            return e[k]
+    return "unstamped"
+
+
+def detail_of(entry):
+    d = entry.get("detail")
+    return re.sub(r"\s+", " ", d).strip() if isinstance(d, str) and d.strip() else "(no detail)"
+
+
+def ticket_signals(repo, tid, events, cache):
+    """The lines for one ticket, or [] when it has no re-entry in its window."""
+    # (index, event, entry) for each outcome naming the ticket as an object.
+    outs = []
+    for i, e in enumerate(events):
+        if e.get("event") != "outcome":
+            continue
+        for t in e.get("tickets") or []:
+            if isinstance(t, dict) and t.get("id") == tid:
+                outs.append((i, e, t))
+                break
+    start, window = 0, "run-start"
+    for i, e, t in outs:
+        if e.get("stage") == "verify" and t.get("verdict") == "pass":
+            start, window = i, "pass"
+    outs = [o for o in outs if o[0] >= start]
+
+    reentries, runs, run, lines = 0, [], None, []
+    no_progress, last_progress, usd = 0, None, 0.0
+    progressed_since_reentry = False
+    prev_index, prev_state = start - 1, None
+    for i, e, t in outs:
+        kinds = []
+        for a in events[prev_index + 1:i]:
+            if a.get("event") in APPROVAL_EVENTS and tid in ticket_ids(a):
+                last_progress = ("approved by %s" % a["event"], ts_of(a))
+                kinds.append(last_progress)
+        commits = [c for c in (e.get("commits") or []) if isinstance(c, str)]
+        state = prev_state
+        if commits:
+            base = prev_state
+            if base is None:
+                base = item_state(repo, "%s^" % commits[0], tid, cache)
+            state = item_state(repo, commits[-1], tid, cache) or prev_state
+            if base is not None and state is not None:
+                said = []
+                if state[0] != base[0]:
+                    said.append("ac_digest changed")
+                grown = sorted(state[1] - base[1], key=lambda s: int(s[1:]))
+                if grown:
+                    said.append("%s ticked" % ",".join(grown))
+                if said:
+                    last_progress = (", ".join(said), ts_of(e))
+                    kinds.append(last_progress)
+        if kinds:
+            progressed_since_reentry = True
+            usd = 0.0
+        else:
+            cost = e.get("cost_usd")
+            usd += float(cost) if is_num(cost) else 0.0
+        stage, nxt = e.get("stage"), t.get("next")
+        if stage in STAGE_ORDER and nxt in STAGE_ORDER and STAGE_ORDER[nxt] < STAGE_ORDER[stage]:
+            reentries += 1
+            if progressed_since_reentry:
+                run = None
+            else:
+                no_progress += 1
+                if run is not None and run["stage"] == stage:
+                    run["items"].append((nxt, detail_of(t)))
+                else:
+                    run = {"stage": stage, "items": [(nxt, detail_of(t))]}
+                    runs.append(run)
+            progressed_since_reentry = False
+        prev_index, prev_state = i, state
+
+    if reentries == 0:
+        return []
+    lines.append("TICKET %s reentries=%d no_progress=%d usd_since_progress=%.2f window=%s"
+                 % (tid, reentries, no_progress, usd, window))
+    for r in runs:
+        if len(r["items"]) < 2:
+            continue
+        nexts = []
+        for n, _d in r["items"]:
+            if n not in nexts:
+                nexts.append(n)
+        lines.append("LIKELY-LOOP %s from %s to next: %s x%d — no criterion change, no slice "
+                     "ticked; details: %s" % (tid, r["stage"], "/".join(nexts), len(r["items"]),
+                                             " | ".join(d for _n, d in r["items"])))
+    if last_progress:
+        lines.append("PROGRESS %s %s at %s" % (tid, last_progress[0], last_progress[1]))
+    for e in events[start:]:
+        if e.get("event") == "loop_addressed" and tid in ticket_ids(e):
+            action = e.get("action")
+            if not (isinstance(action, str) and WORD.match(action)):
+                action = "(action withheld: not a single word)"
+            lines.append("ADDRESSED %s %s %s" % (tid, ts_of(e), action))
+    return lines
+
+
+def loops(argv):
+    o = loops_args(argv)
+    repo = o["repo"] or os.getcwd()
+    if not os.path.isdir(repo) or git(repo, "rev-parse", "--is-inside-work-tree") is None:
+        die("loops: --repo %s is not a git checkout" % repo)
+    bounce_max = loops_bounce_max(o["config"] or os.path.join(repo, ".tickets", "config.yml"))
+    events = loops_events(o["run"])
+    order = []
+    for e in events:
+        if e.get("event") != "outcome":
+            continue
+        for tid in ticket_ids(e):
+            if tid not in order:
+                order.append(tid)
+    cache, out = {}, []
+    for tid in order:
+        lines = ticket_signals(repo, tid, events, cache)
+        if not lines:
+            continue
+        reentries = int(re.search(r"reentries=(\d+)", lines[0]).group(1))
+        if reentries > bounce_max:
+            lines.append("REVIEW %s reentries %d > bounce_max %d" % (tid, reentries, bounce_max))
+        out.extend(lines)
+    print("\n".join(out) if out else "NO-LOOPS")
+    sys.exit(0)
+
+
+if mode == "loops":
+    loops(sys.argv[3:])
 if mode == "reading":
     reading(sys.argv[3:])
 if mode == "outcome":
@@ -1160,5 +1416,5 @@ elif mode == "record":
                 "would forge one" % flag)
     print(record(opts))
 else:
-    die("unknown mode: %s (expected estimate, record, tail-cap, reading, outcome, or envelope)" % mode)
+    die("unknown mode: %s (expected estimate, record, tail-cap, reading, outcome, envelope, or loops)" % mode)
 PY
