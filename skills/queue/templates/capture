@@ -553,15 +553,17 @@ if [ "$MODE" = split ]; then
       printf 'qa_level: %s\nclose_by: %s\nsize:\ncreated: %s\nsource: split\nparent: "%s"\n' "${e_qa:-unit}" "${e_cb:-verify}" "$TODAY" "$ID"
       printf 'blocked_by: []\nrelates: []\nexpects:\nclaimed_by:\nclaimed_at:\ntouches:\n'
       [ "$c_status" != done ] || printf 'closed: %s\n' "$TODAY"
-      printf 'ac_digest:\n---\n\n## Outcome\n\n'
-      printf 'Slice S%s of %s. The outcome, the problem and the NFRs are the outcome'"'"'s: [items/%s](%s).\n\n' "$s_n" "$ID" "$e_base" "$e_base"
-      printf '## Functional requirements\n\n'
-      if [ -s "$TMPD/$s_id.fr" ]; then cat "$TMPD/$s_id.fr"; else printf 'None of its own: the FRs it builds are the outcome'"'"'s.\n'; fi
-      printf '\n## Acceptance criteria\n\n'
+      printf '%s\n' "ac_digest:" "---" "" "## Outcome" ""
+      printf "Slice S%s of %s. The outcome, the problem and the NFRs belong to the outcome: [items/%s](%s).\n\n" "$s_n" "$ID" "$e_base" "$e_base"
+      printf '%s\n' "## Functional requirements" ""
+      if [ -s "$TMPD/$s_id.fr" ]; then cat "$TMPD/$s_id.fr"; else printf '%s\n' "None of its own: the FRs it builds belong to the outcome."; fi
+      printf '%s\n' "" "## Acceptance criteria" ""
       if [ -s "$TMPD/$s_id.ac" ]; then cat "$TMPD/$s_id.ac"
       elif [ "$c_next" = design ]; then printf 'None yet: this slice is unspecified, and design writes them.\n'
       else printf 'None of its own.\n'; fi
-      printf '\n## Notes & decisions\n\n- Split from %s on %s (`./capture --split`). Its notes and QA evidence from before the split are the outcome'"'"'s.\n\n## QA evidence\n' "$ID" "$TODAY"
+      printf '%s\n' "" "## Notes & decisions" ""
+      printf -- "- Split from %s on %s (\`./capture --split\`). Its notes and QA evidence from before the split stay in the outcome.\n" "$ID" "$TODAY"
+      printf '%s\n' "" "## QA evidence"
     } > "$child"
     if [ -s "$TMPD/$s_id.ac" ]; then
       line="$(digest_line "$s_id")" || split_refuse "./next --ac-digest $s_id printed no digest"
@@ -602,19 +604,21 @@ if [ "$MODE" = split ]; then
     [ -f "$DONE_F" ] || { cat "$backup_q" > "$QUEUE"; cat "$backup_c" > "$CONFIG"; split_undo "a ticked slice needs a DONE.md row and there is no DONE.md"; }
     backup_d="$TMPD/DONE.bak"; cp "$DONE_F" "$backup_d"
     DHEAD="$(header_of "$DONE_F")"
-    rows="$TMPD/done-rows"; : > "$rows"
+    rows="$TMPD/done-rows"
     for rel in $CHILD_RELS; do
       [ "$(fm_value "$DIR/$rel" status)" = done ] || continue
-      printf '%s' "$DHEAD" | awk -F'|' -v id="$(fm_value "$DIR/$rel" id)" -v title="$(fm_value "$DIR/$rel" title)" \
-        -v type="$e_type" -v qa="$e_qa" -v today="$TODAY" -v rel="$rel" '{
+      c_id="$(fm_value "$DIR/$rel" id)"; c_title="$(fm_value "$DIR/$rel" title)"
+      printf '%s' "$DHEAD" | awk -F'|' -v id="$c_id" -v title="$c_title" -v type="$e_type" -v qa="$e_qa" -v today="$TODAY" -v rel="$rel" '
+        {
           out = "|"
           for (i = 2; i < NF; i++) { v = $i; gsub(/^ +| +$/, "", v)
             if (v == "ID") val = id; else if (v == "Title") val = title; else if (v == "Type") val = type
             else if (v == "QA") val = qa; else if (v == "Closed") val = today; else if (v == "Item") val = "[" rel "](" rel ")"
             else val = ""
             out = out " " val " |" }
-          print out }' >> "$rows"
-    done
+          print out
+        }'
+    done > "$rows"
     hdr_line="$(awk -v h="$DHEAD" '$0 == h { print NR; exit }' "$backup_d")"
     awk -v at="$hdr_line" -v rowsf="$rows" 'NR == at + 1 { print; while ((getline r < rowsf) > 0) print r; next } { print }' "$backup_d" > "$DONE_F"
     paths="$paths DONE.md"
