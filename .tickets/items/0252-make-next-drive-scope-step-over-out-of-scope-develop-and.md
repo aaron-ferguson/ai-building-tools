@@ -22,7 +22,7 @@ expects:
 claimed_by:
 claimed_at:
 touches:
-ac_digest: AC1=784b1b84 AC2=ddb606a7 AC3=66c510f6 AC4=1f5bd400 AC5=bb3f7bc3 AC6=a58fe132 AC7=9d13474a AC8=52454757
+ac_digest: AC1=784b1b84 AC2=ddb606a7 AC3=66c510f6 AC4=d1325ede AC5=bb3f7bc3 AC6=a58fe132 AC7=9d13474a AC8=52454757
 ---
 
 ## Problem
@@ -87,7 +87,7 @@ remained in scope (the person's account, 2026-11-29).
   `DISPATCH  develop` line. With no `--scope`, gate formation is unchanged.
 - FR4 — When every row the walk could dispatch is out of scope, the walk ends as it does at the end
   of a scope today: the findings gate decides (exit 5 when crossed) or the run is `COMPLETE` (exit
-  6). A stepped-over out-of-scope row never produces exit 0 or an `ESCALATE`.
+  3). A stepped-over out-of-scope row never produces exit 0 or an `ESCALATE`.
 - FR5 — With no `--scope`, every develop and verify dispatch is byte-identical to today's.
 - FR6 — The re-entry routes that run before the rank walk (`--completed …`, `--started`'s
   finish-before-start: `started_verify`, `started_leg`) are unchanged; a row the run already started
@@ -123,7 +123,7 @@ remained in scope (the person's account, 2026-11-29).
   unfiltered `takeable_develop`. (`tests/next.test.sh`)
 - [ ] AC4 — Given develop row 0001 and `--scope 9999` (a confirmed id with no row, the run's scope
   finished), with the findings buffer below threshold, when `./next --drive --scope 9999` runs, then
-  it exits 6 with `COMPLETE` and no `DISPATCH`; with the buffer at threshold, it exits 5. Red: let the
+  it exits 3 with `COMPLETE` and no `DISPATCH`; with the buffer at threshold, it exits 5. Red: let the
   develop arm dispatch 0001, which exits 0. (`tests/next.test.sh`)
 - [ ] AC5 — Given AC1's and AC3's fixtures, when `./next --drive` runs with no `--scope`, then AC1's
   prints `DISPATCH  develop 0001` with no `outside the confirmed scope` NOTE, and AC3's names both 0001
