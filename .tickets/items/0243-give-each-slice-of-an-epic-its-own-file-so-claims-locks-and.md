@@ -2,8 +2,8 @@
 id: "0243"
 title: Give each slice of an epic its own file, so claims, locks and revisits work per slice
 type: feature
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 size: l
@@ -41,18 +41,10 @@ expects:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
   - CHANGELOG.md
-claimed_by: "9970"
-claimed_at: 2026-11-29T15:47:04Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/templates/next
-  - .tickets/next
-  - skills/queue/templates/capture
-  - .tickets/capture
-  - skills/queue/templates/item.md
-  - skills/queue/templates/QUEUE.md
-  - tests/next.test.sh
-  - tests/capture.test.sh
-slice:
+slice: S1
 ac_digest: AC1=17efa2a3 AC2=8fc3064d AC3=b068c01f AC4=5a85d7be AC5=38c21a6e AC6=11fcfb0d AC7=8c9edf6a AC8=32c3d92f AC9=4f596816 AC10=5a668450 AC11=c2ead87f AC12=bea9eaca AC13=63945aa0 AC14=5baec811
 ---
 
