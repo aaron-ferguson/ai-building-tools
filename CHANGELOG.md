@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.53 — 2026-11-29
+
 - **A sprint now runs `skills/sprint/preflight --repair --scope <ids>` before its CLI probe** (0246). It reports a stale checkout or install and never refuses the run: a `claude/*` branch or a checkout behind `origin/<shared>` is repaired with `git switch` or `git merge --ff-only` only when nothing gives a reason not to (uncommitted tracked changes, a held `.tickets/runs/.active`, an `in-progress` row, local-only commits, a person's branch); everything else — ahead, diverged, an install older than the release or not holding its bytes, unreleased `## Unreleased` work, and which of the scope's `expects:` those unreleased rules reach — is an `ASK` the proposal quotes with a recommendation, and a confirmation over one is logged as `preflight_waived`. Step 1 is now five checks.
 
 - **A slice of an outcome is now its own ticket** (0243). The outcome (the epic) keeps the outcome, the problem, the NFRs and `## Progress`, whose lines read `- [ ] S<n> — <child id> — <what lands>`; each slice is an item with `parent: "<epic>"` and its own `next:`, `status:`, claim, criteria and `ac_digest:`. Only outcomes have a `QUEUE.md` row, which shows the first open slice's stage and status. Two levels only: `./capture` refuses a grandchild.
