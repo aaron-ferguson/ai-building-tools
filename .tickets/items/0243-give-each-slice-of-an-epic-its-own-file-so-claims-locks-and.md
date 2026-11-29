@@ -2,8 +2,8 @@
 id: "0243"
 title: Give each slice of an epic its own file, so claims, locks and revisits work per slice
 type: feature
-next: verify
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 size: l
@@ -41,8 +41,8 @@ expects:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
   - CHANGELOG.md
-claimed_by: "d977"
-claimed_at: 2026-11-29T18:18:02Z
+claimed_by:
+claimed_at:
 touches:
 slice: S3
 ac_digest: AC1=17efa2a3 AC2=8fc3064d AC3=b068c01f AC4=5a85d7be AC5=38c21a6e AC6=11fcfb0d AC7=8c9edf6a AC8=32c3d92f AC9=4f596816 AC10=5a668450 AC11=c2ead87f AC12=bea9eaca AC13=63945aa0 AC14=5baec811
@@ -301,7 +301,7 @@ one develop session's work (`product-definition-conventions.md` → "Slice Verti
 
 - [x] S1 — a slice is a child ticket, and the readers: `next` takes an outcome's first takeable child, `QUEUE.md` ranks only outcomes, `--drift` and `capture` know the two-level shape, and an unsliced ticket is unchanged (FR12–FR17, FR29) — discharges AC7, AC8, AC9
 - [x] S2 — claim, lock and release per child, an epic claim for `queue`, `close` ticking and closing the epic, and reopen as the revisit (FR18–FR21) — discharges AC1, AC3, AC10, AC11
-- [ ] S3 — the waiting exit, one build leg per outcome, and `--drive` per child in slice order with design beside develop (FR22–FR25) — discharges AC2, AC5, AC12, AC13
+- [x] S3 — the waiting exit, one build leg per outcome, and `--drive` per child in slice order with design beside develop (FR22–FR25) — discharges AC2, AC5, AC12, AC13
 - [ ] S4 — `capture --split` and the migration of the open sliced items, the legacy shape still reading, the skills, `CONCURRENCY.md` and 0242 S13's rules on the child model, and the CHANGELOG (FR26–FR28, FR8, FR11) — discharges AC4, AC6, AC14
 
 ## QA plan
@@ -595,6 +595,8 @@ script's own `tests/<script>.test.sh`.
     Control: `next` 861/0 and `reopen` 131/0 at `b983891`. The whole suite (50 files) is green on the
     clean shared tree at `b983891`.
 
+- **2026-11-29 (verify `d977`) — S3 leg PASS.** AC2, AC5, AC12 and AC13 were checked literally through the real scripts, with ten mutations, all red, and the whole suite green at `79553dc`; see `## QA evidence`, *S3 leg*. Handed back `develop --slice S3` for S4. For queue: `./claim` does not refuse a lane-held slice by explicit id (develop's decision; no AC covers it).
+
 ## QA evidence
 
 ### S1 leg — verify `b985`, 2026-11-29 — PASS (leg; no AC ticked)
@@ -751,3 +753,87 @@ bottom of QUEUE.md (FR21 is silent); it is announced in the script's output and 
 
 **Leg verdict:** S2 passes AC1, AC3, AC10 and AC11 and the whole suite. ACs are not ticked on a leg (verify
 Step 5); handed back `develop --slice S2` for S3.
+
+### S3 leg — verify `d977`, 2026-11-29 — PASS (leg; no AC ticked)
+
+Conventions: ../ai-building-conventions (CONVENTIONS_CORE.md, via CLAUDE.md `@../ai-building-conventions/CONVENTIONS_CORE.md`)
+Level: `qa_level: unit`. Command run, `commands.unit_by_file` form (attribution): `for t in tests/*.test.sh; do "$t" || true; done`
+→ 50 files, 50 tallies, every one `0 failed`, no `ABORTED`. So the configured fail-fast
+`for t in tests/*.test.sh; do "$t" || exit 1; done` exits 0 on the same tree. Pasted tallies: `next` "861 passed, 0 failed",
+`reopen` "reopen: 131 passed, 0 failed".
+Copy executed: the repo templates at `79553dc` (the tests copy `skills/queue/templates/*` into fixtures).
+`.tickets/{next,claim,handoff,close,reopen,capture}` are byte-identical to them (`cmp`). Not the installed 0.9.52 plugin.
+`./next --ac-digest 0243 --check`: "0243: ac_digest matches".
+Tree: `git status --porcelain` was empty at Step 2 (fused with the suite start) and again after the last mutation run.
+The dirty set is empty, so its intersection with the evidence set is empty: not advisory.
+
+Evidence set: `skills/queue/templates/{next,reopen,claim,close}`, `.tickets/{next,reopen}`, `tests/next.test.sh`
+(the `0243 S3` block, `s3_fixture`), `tests/reopen.test.sh` (the `0243 S3` block, `sl_fixture`).
+
+**Clause table (leg ACs)**
+
+| AC | Clause | Kind | Guard |
+|---|---|---|---|
+| AC2 | Given the AC1 fixture: 0010 listing `S1 — 0011`, `S2 — 0012`, 0011 claimed at develop by token A, 0012 at `next: design`, `ready` | Given | `s3_fixture develop in-progress design ready` + `s3_hold 0011` |
+| AC2 | when `./next --drive` runs after 0011's develop dispatch | qualifier | `--started 0011` |
+| AC2 | dispatches design on 0012 | predicate/object | "design on 0012, not a wait on 0011" |
+| AC2 | beside the running develop leg rather than waiting | qualifier | same; "exits 0 — a dispatch" |
+| AC2 | Red: `--drive` dispatching per epic | red | "and never the epic by its own id" |
+| AC2 | Red: waiting on 0011 | red | "exits 0 — a dispatch" |
+| AC5 | Given child 0011 claimed at verify and next child 0012 at `next: design` | Given | `s3_fixture verify ready design ready` |
+| AC5 | when verify passes 0011 (`close_by: verify`) | predicate | test simulates the close (`s3_done`). The literal run below uses the real `./close` |
+| AC5 | the next `./next --drive` dispatch for that outcome is design on 0012 | predicate/object | "the next dispatch is design on 0012" |
+| AC5 | with no develop session between | qualifier | "with no develop session between" |
+| AC5 | Red: `handoff`'s verify → design `--slice` refusal | red | not reached: a child closes, it is never handed off with `--slice` (FR25) |
+| AC12 | Given child 0011 `waiting` at design and child 0012 at develop `ready` | Given | `sl_fixture design develop` + waiting edit |
+| AC12 | `./next develop` offers 0012 | predicate/object | "./next develop offers 0012 beside the waiting 0011" |
+| AC12 | `./reopen 0011 --resume` → 0011 at `next: design`, `ready` | predicate/object | "0011 is at next: design, ready", "the epic's row shows it" |
+| AC12 | in one commit | qualifier | "in one commit" |
+| AC12 | the same command on a `ready` item exits non-zero | predicate | "the same command on a ready item exits non-zero" |
+| AC12 | and changes nothing | object | "and changes nothing" |
+| AC12 | Red: a waiting child parking its sibling | red | M N5, N6 |
+| AC13 | Given child 0011 at `next: verify`, `ready`, and child 0012 at develop `ready` | Given | `s3_fixture verify ready develop ready` |
+| AC13 | `./next develop` does not offer 0012 | predicate | "./next develop does not offer 0012" |
+| AC13 | `./next --drive --propose` does not offer 0012 | predicate | "--drive --propose dispatches no develop of 0012", "and names 0012 in no proposed gate" |
+| AC13 | until 0011 is `done`, or is at `queue` or `design` | qualifier | "with 0011 done / at design / at queue, 0012 is offered" |
+| AC13 | Red: two build legs of one outcome open at once | red | M N1–N3 |
+
+**Literal run.** The test fixtures for AC2 and AC5 set state with `sed` rather than through the scripts. So each leg AC was
+also built verbatim in a scratch backlog (only 0010's row, the HEAD templates) and driven by the real scripts:
+- AC2: `./claim 0011` (token issued) at develop, then `./next --drive --started 0011` → `DISPATCH  design 0012`, rc 0.
+- AC5: `./claim 0011` at verify, then `./close 0011 <token>`, then `./next --drive --completed verify:0011` → `DISPATCH  design 0012`, rc 0, with no develop line.
+- AC12: `./next develop` → `TAKE      0012`. `./reopen 0011 --resume` → "resumed 0011: next design, status ready (its row is 0010's)", rc 0, `next: design`/`status: ready`, +1 commit, row `| 0010 | Outcome | design | ready |`. Run again → "refusing to resume 0011: … only a waiting item is resumed", rc 1, HEAD and tree unchanged.
+- AC13: `./next develop` → `SKIP      0012 | one build leg per outcome, and 0011 holds it (0243 FR23)`. `--drive --propose` → `DISPATCH  verify 0011`, with no 0012. With 0011 at design → `TAKE      0012`. With 0011 closed through `./close` → `TAKE      0012` and `DISPATCH  develop 0012`.
+
+**Mutations.** This pass ran each one itself, each in its own detached worktree at `79553dc`, so the shared tree was never
+mutated. Each needle matched exactly once, each diff was non-empty, and the affected test file was run per mutation:
+
+| Clause | Mutation (template) | Result |
+|---|---|---|
+| AC13 `./next develop` does not offer 0012 | N1: take-loop `lane_holder` check off | red, 856/5: "./next develop does not offer 0012", "and says which slice holds the lane", "nor while 0011 is held at verify", … |
+| AC13 `--drive --propose` does not offer 0012 | N2: walk's `lane_holder` check off | red, 859/2: "and --drive keeps 0012 out of the gate", "a gate formed for another outcome leaves 0012 out …" |
+| AC13, the develop gate pool | N3: `takeable_develop` lane check removed | red, 860/1: "and 0012 does not join it" |
+| AC2 design on 0012 / Red: waiting on 0011. AC5 design on 0012 | N4: `crow_for` returns the bare (empty) row for a child | red, 852/9: "design on 0012, not a wait on 0011", "a scope naming the outcome brings its slices", "the next dispatch is design on 0012", "exits 0 — a dispatch" ×2, … |
+| AC12 Red: a waiting child parking its sibling (`./next develop`) | N5: an epic offers only its first open child | red, reopen 130/1: "./next develop offers 0012 beside the waiting 0011" |
+| FR6 in `--drive` | N6: waiting-slice branch off | red, 860/1: "develop 0012 is dispatched past the waiting 0011" |
+| AC12 on a `ready` item exits non-zero and changes nothing | R1: waiting check off | red, reopen 130/1: "and says why". The outcome still held under the mutation, because resuming a `ready` item at its own stage writes identical bytes and the empty commit fails, so rc≠0 and nothing changes. The message assertion is what catches it. Not a gap under the gap test |
+| AC12 0011 is at `next: design`, `ready` | R3: status written as `waiting` (read-back adjusted) | red, reopen 127/4: "0011 is at next: design, ready", … |
+| AC12 the row (FR15) | R2: QUEUE.md write dropped | red, reopen 128/3: "the epic's row shows it", "and its own row shows it", … |
+| AC12 in one commit | R4: QUEUE.md and the item committed separately | red, reopen 129/2: "in one commit", "which carries the item and QUEUE.md only" |
+
+Control: the unmutated whole-suite run above (`next` 861/0, `reopen` 131/0). After the runs, `git worktree list` shows only the
+main checkout and `git status --porcelain` is empty. No clause mutation stayed green, so there is no gap under the gap test.
+
+**NFR — Migration** (`migration-conventions.md`), for this leg: the legacy single-file shape keeps working through the
+writers. This pass claimed 0243 (legacy shape) with `.tickets/claim` at the S3 code and hands it off with `--slice S3`.
+`capture --split` belongs to S4.
+
+**Always-on (CONVENTIONS_CORE.md):** refusals are loud and change nothing (`--resume` on a non-waiting, held or
+stage-less item). No secret, egress or log field was added, and there is no UI. Nothing to flag.
+**Newly reachable:** `--drive` now dispatches design on a sibling beside a held develop leg. The two files collide only
+where the 0188 file-overlap rule already applies; the fixture gives 0012 a separate file for this reason.
+**Not in the ACs, noted for queue:** develop decided that `./claim` does not refuse a lane-held slice named by explicit id.
+FR23 says "takeable" and AC13 names only `./next develop` and `--drive --propose`, so this is not an AC question.
+
+**Leg verdict:** S3 passes AC2, AC5, AC12 and AC13 and the whole suite. ACs are not ticked on a leg (verify Step 5).
+Handed back `develop --slice S3` for S4.
