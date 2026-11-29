@@ -17,8 +17,8 @@ expects:
   - skills/sprint/preflight # new — the refusing script
   - tests/sprint-preflight.test.sh # new — its behaviour test
   - skills/sprint/SKILL.md
-  - tools/release
   - CHANGELOG.md
+  - README.md # the tests/ registry citations.test.sh checks
 claimed_by: "991c"
 claimed_at: 2026-11-29T20:23:36Z
 touches:
@@ -27,6 +27,7 @@ touches:
   - skills/sprint/SKILL.md
   - tools/release
   - CHANGELOG.md
+  - README.md
 slice:
 ac_digest: AC1=340d9d1f AC2=1c1eca5c AC3=cbfc89ad AC4=e931af01 AC5=2245799a AC6=2b3d863f AC7=b45ffcea AC8=a2507154 AC9=db55495c AC10=476be790
 ---
@@ -256,3 +257,49 @@ fixture install record passed with `--record`.
   one script, its test and one skill's edits, one develop session.
   `qa_level: unit`, `close_by: verify` (AC10 is a reading of skill prose) unchanged; `expects:`
   unchanged. The item file keeps its original slug; the id resolves it by glob.
+- 2026-11-29 — **Built (develop, token 991c).** `76c56c0` adds `skills/sprint/preflight` and
+  `tests/sprint-preflight.test.sh` (48 cases, AC1–AC9 plus FR1's two non-zero exits); `0b834c9`
+  makes it sprint Step 1's first check, quotes it in *The proposal*, and adds the `CHANGELOG.md`
+  entry and the `README.md` registry line `tests/citations.test.sh` requires. Whole suite green,
+  51 files, on `0b834c9`. `expects:` corrected: `tools/release` needed no change (its `verify`
+  already takes `--record`, `--checkout`, `--plugin` and `--commit`), and `README.md` was missing.
+- **Decisions the FRs left to the build.** (a) A reason (dirty, held `.active`, `in-progress` row) is
+  printed only where it bites, i.e. when a branch or behind repair is in question; on a current
+  checkout an `in-progress` row is normal and would only add an `ASK` per sprint. (b) The output
+  carries paths on the `FINDING` line itself, so "followed by exactly one of" holds. (c) `--repair`
+  prints `APPLIED`/`FAILED <cmd>`, then `RECHECK` and a second pass that re-reads the refs the one
+  fetch wrote, never fetching again (FR1's single network call). It re-checks each command against
+  the two permitted forms before running it. (d) With several record entries, the `user` entry's
+  version and `gitCommitSha` are the ones compared; `tools/release verify --commit <that sha>` then
+  checks every entry against it. A project-scoped install at a different commit would read as an
+  `ASK` on bytes, which is the safe direction. (e) `tools/release` is resolved beside the script
+  (`<plugin root>/tools/release`), with `--checkout` set to the project, so the test drives the
+  repo's copy against fixtures. (f) "This plugin" is the name in the script's own
+  `.claude-plugin/plugin.json`. (g) The backlog is `.tickets` only, because a legacy-location
+  fallback red `tests/backlog-location.test.sh` (0182 AC7).
+- **The AC7 red clause names a mechanism that no longer holds (reasoned from the code, then run).**
+  "Pass `--commit origin/main` — the second case then reports the queue file." But `tools/release`
+  has excluded `.tickets/` from the byte compare since 0064 FR6, so the queue file is never
+  reported. The mutation still reds AC7, through the record half: with `--commit` naming a commit
+  other than the record's sha, `verify` fails `record`, so install-bytes is `ASK`, not `OK`. The
+  case's "queue file not reported" check cannot fail under that mutation and is kept only as a
+  regression check. No AC text changed.
+- **Mutations, all run on the committed `76c56c0`, each restored with `git checkout --`, tree clean
+  after:** AC1 harness→ASK (red); AC1 switch without `--repair` (red AC1, AC4); AC2 no fetch (red
+  AC2, AC3, AC5); AC3 fetch `|| true` (red); AC4 every branch treated as harness (red); AC5 reasons
+  dropped (red, both cases); AC6 version compare dropped (red); AC7 `--commit origin/main` (red);
+  AC8 unreleased check deleted (red); AC8 `expects:` intersection dropped (red); AC9 install check
+  run unconditionally (red); AC9 missing record read as `OK` (red). Twelve of twelve.
+- **AC10 is prose; clause table for verify** (reading, no guard, per CLAUDE.md *Tests*):
+  | AC10 clause | Where in `skills/sprint/SKILL.md` |
+  |---|---|
+  | Step 1 runs `skills/sprint/preflight --repair --scope` | check 1, `# step-1-preflight` block |
+  | before the CLI probe | check 1 precedes check 2, *Probe the CLI* |
+  | the proposal quotes the `FINDING`, `SCOPE` and `ASK` lines | *The proposal*, paragraph before *A red baseline* |
+  | with a recommendation per `ASK` for the scope | same paragraph, the two worked recommendations |
+  | takes the person's answer with the confirmation | same paragraph |
+  | records a confirmation over an unanswered `ASK` as `preflight_waived` | same paragraph, last sentence |
+  | nothing in either section refuses on a stale checkout or install | check 1 "reports and never refuses"; heading line "check 1 never does" |
+  | the check counts match | heading "Five checks", "All five", "The five checks above" |
+  Sprint SKILL.md is 73,993 bytes against an argued-at 70,331 plus the 5,000 margin, so
+  `tests/skill-size.test.sh` stays green without a re-argument. About 1,300 bytes of headroom are left.
