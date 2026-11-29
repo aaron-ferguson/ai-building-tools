@@ -1,0 +1,263 @@
+#!/bin/sh
+# preflight — what a sprint must know before its first dispatch (0246).
+#
+# Is this checkout the current shared branch, is the installed plugin the latest release and does
+# it hold that release's bytes, is there a REASON either is behind, and what does that mean for the
+# confirmed scope? It REPORTS AND NEVER REFUSES: a stale checkout or install is a finding for the
+# proposal to reason about, not a stop (the person's direction, 2026-11-29).
+#
+# Output, one block per finding:
+#   FINDING <kind> <observed state>
+#   REPAIR <command>   a local, reversible fix --repair may apply
+#   | ASK <recommendation and command>   a person's decision
+#   | OK
+#   SCOPE <id> <path>  with --scope: a scope ticket expects a rule the stages are not running
+#   SKIPPED <check> <why>
+#
+# Usage:  <plugin root>/skills/sprint/preflight [--repair] [--scope <id>[,<id>...]] [--record <f>]
+#   Run from the project root. --record is passed to `tools/release verify` (default: the machine's
+#   installed_plugins.json), so the behaviour test drives fixture installs.
+#
+# Exit: 0 whenever the state could be read; 2 on bad usage or outside a git checkout.
+#
+# NETWORK: one `git fetch` of the shared branch from origin, and nothing else. A re-check after
+# --repair re-reads the refs that fetch wrote rather than fetching again.
+#
+# --repair applies only REPAIR lines, which are only ever `git switch <shared>` and
+# `git merge --ff-only origin/<shared>`. It never pushes, resets, bumps, installs or releases: each
+# of those is an ASK, and Step 8 of skills/sprint/SKILL.md forbids them without approval.
+
+set -eu
+
+die() { echo "preflight: $1" >&2; exit 2; }
+
+REPAIR=0
+SCOPE=""
+RECORD="${HOME:-}/.claude/plugins/installed_plugins.json"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repair) REPAIR=1; shift ;;
+    --scope)  [ $# -ge 2 ] || die "--scope needs <id>[,<id>...]"; SCOPE="$2"; shift 2 ;;
+    --record) [ $# -ge 2 ] || die "--record needs a file"; RECORD="$2"; shift 2 ;;
+    -h|--help) awk 'NR > 1 && /^set -eu/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "unknown argument: $1 (usage: preflight [--repair] [--scope <ids>] [--record <f>])" ;;
+  esac
+done
+
+git rev-parse --git-dir >/dev/null 2>&1 || die "$(pwd) is not a git checkout; run from the project root"
+SELF_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+PLUGIN_ROOT="$(CDPATH= cd -- "$SELF_DIR/../.." && pwd)"
+RELEASE="$PLUGIN_ROOT/tools/release"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+json_field() { # <field>; stdin: JSON
+  python3 -c 'import json,sys
+try: sys.stdout.write(str(json.load(sys.stdin).get(sys.argv[1], "")))
+except Exception: pass' "$1" 2>/dev/null || true
+}
+THIS_PLUGIN="$(json_field name < "$PLUGIN_ROOT/.claude-plugin/plugin.json")"
+
+# The backlog directory: .tickets, or a legacy location.
+BACKLOG=".tickets"
+for _d in .tickets .backlog .claude/backlog; do [ -d "$_d" ] && { BACKLOG="$_d"; break; }; done
+
+# The shared branch, resolved exactly as skills/queue/templates/claim's refuse_off_shared_branch
+# resolves it: shared_branch: in config.yml, then origin/HEAD, then main.
+SB=""
+[ -f "$BACKLOG/config.yml" ] && SB="$(awk '/^shared_branch:/ {
+  v = $0; sub(/^shared_branch:/, "", v); sub(/#.*/, "", v); gsub(/[ \t]/, "", v); print v; exit
+}' "$BACKLOG/config.yml")"
+if [ -z "$SB" ] && SB="$(git symbolic-ref --short -q refs/remotes/origin/HEAD 2>/dev/null)"; then
+  SB="${SB#origin/}"
+fi
+[ -n "$SB" ] || SB="main"
+UP="origin/$SB"
+
+FETCH_OK=1
+FETCH_ERR="$(git fetch -q origin "$SB" 2>&1)" || FETCH_OK=0
+
+line() { printf '%s\n' "$*" >> "$TMP/out"; }
+
+checks() {
+  : > "$TMP/out"; : > "$TMP/repairs"
+  CUR="$(git symbolic-ref --short -q HEAD 2>/dev/null)" || CUR=""
+
+  # --- reasons a checkout repair would be unsafe (FR3); each is reported only where it bites ---
+  DIRTY="$(git status --porcelain --untracked-files=no 2>/dev/null | sed 's/^...//' | tr '\n' ' ')"
+  ACTIVE=""
+  [ -d "$BACKLOG/runs/.active" ] && ACTIVE="$(cat "$BACKLOG/runs/.active/held-by" 2>/dev/null || echo 'no held-by')"
+  HELD_ROWS=""
+  [ -f "$BACKLOG/QUEUE.md" ] && HELD_ROWS="$(awk -F'|' '{ s = $5; gsub(/[ \t]/, "", s); id = $2; gsub(/[ \t]/, "", id)
+    if (s == "in-progress") printf "%s ", id }' "$BACKLOG/QUEUE.md")"
+  UNIQUE=0
+  git rev-parse -q --verify "$UP" >/dev/null && UNIQUE="$(git rev-list --count "$UP..HEAD")"
+
+  reasons() { # prints each reason as FINDING + ASK; returns 0 when any is present
+    _any=1
+    [ -z "$DIRTY" ] || { line "FINDING dirty uncommitted changes to tracked files: $DIRTY"
+      line "ASK commit or stash them before switching or fast-forwarding; never repaired here"; _any=0; }
+    [ -z "$ACTIVE" ] || { line "FINDING supervisor $BACKLOG/runs/.active is held ($ACTIVE)"
+      line "ASK another supervisor may be driving this checkout; confirm it has ended before moving it"; _any=0; }
+    [ -z "$HELD_ROWS" ] || { line "FINDING in-progress rows in $BACKLOG/QUEUE.md held by another session: $HELD_ROWS"
+      line "ASK leave the checkout where it is until they hand off, or confirm they are stale"; _any=0; }
+    return $_any
+  }
+
+  BLOCKED=1   # 0 once a reason is found; a reason turns every checkout repair into ASK
+  REASONS_SHOWN=0
+  show_reasons() { [ "$REASONS_SHOWN" -eq 1 ] || { REASONS_SHOWN=1; reasons && BLOCKED=0 || BLOCKED=1; }; }
+
+  # --- the branch (FR2/FR3) ---
+  SWITCH_OK=1
+  if [ "$CUR" != "$SB" ]; then
+    SWITCH_OK=0
+    _shown="${CUR:-HEAD (detached)}"
+    show_reasons
+    line "FINDING branch on '$_shown', the shared branch is '$SB'"
+    case "$CUR" in
+      claude/*)
+        if [ "$UNIQUE" -gt 0 ]; then
+          line "ASK '$_shown' has $UNIQUE commit(s) not on $UP; carry them to $SB (cherry-pick or push), then git switch $SB"
+        elif [ "$BLOCKED" -eq 0 ]; then
+          line "ASK resolve the reasons above, then git switch $SB"
+        else
+          line "REPAIR git switch $SB"; printf 'git switch %s\n' "$SB" >> "$TMP/repairs"; SWITCH_OK=1
+        fi ;;
+      *) line "ASK '$_shown' is not a claude/* harness branch, so it is assumed deliberate; git switch $SB only if the person agrees" ;;
+    esac
+  fi
+
+  # --- currency against origin (FR2) ---
+  if [ "$FETCH_OK" -eq 0 ]; then
+    line "FINDING fetch git fetch origin $SB failed, so currency is unknown: $(printf '%s' "$FETCH_ERR" | tr '\n' ' ')"
+    line "ASK check the remote and the network; the checkout is not known to be current"
+  elif ! git rev-parse -q --verify "$UP" >/dev/null; then
+    line "FINDING fetch no $UP after fetching, so currency is unknown"
+    line "ASK check that origin carries $SB"
+  else
+    _local="refs/heads/$SB"
+    if ! git rev-parse -q --verify "$_local" >/dev/null; then
+      line "FINDING checkout no local $SB yet; $UP is $(git rev-parse --short "$UP")"
+      if [ "$SWITCH_OK" -eq 1 ] && [ "$CUR" != "$SB" ]; then line "OK"; else line "ASK git switch $SB creates it from $UP"; fi
+    else
+      _b="$(git rev-list --count "$_local..$UP")"; _a="$(git rev-list --count "$UP..$_local")"
+      _at="$SB $(git rev-parse --short "$_local") against $UP $(git rev-parse --short "$UP")"
+      if [ "$_a" -eq 0 ] && [ "$_b" -eq 0 ]; then
+        line "FINDING checkout current: $_at"; line "OK"
+      elif [ "$_a" -eq 0 ]; then
+        show_reasons
+        line "FINDING checkout behind $_b: $_at"
+        if [ "$BLOCKED" -eq 0 ] || [ "$SWITCH_OK" -eq 0 ]; then
+          line "ASK resolve the findings above, then git merge --ff-only $UP on $SB"
+        else
+          line "REPAIR git merge --ff-only $UP"; printf 'git merge --ff-only %s\n' "$UP" >> "$TMP/repairs"
+        fi
+      elif [ "$_b" -eq 0 ]; then
+        line "FINDING checkout ahead $_a: $_at"
+        line "ASK push $SB, or say why its $_a commit(s) stay local; never pushed here"
+      else
+        line "FINDING checkout diverged $_b/$_a: $_at"
+        line "ASK choose between the histories (rebase or merge); a person's decision, never repaired here"
+      fi
+    fi
+  fi
+
+  # --- the install and unreleased work: only in this plugin's own source checkout (FR5/FR6/FR8) ---
+  _pj="$(json_field name < .claude-plugin/plugin.json 2>/dev/null || true)"
+  if [ -z "$THIS_PLUGIN" ] || [ "$_pj" != "$THIS_PLUGIN" ]; then
+    line "SKIPPED install this is not the ${THIS_PLUGIN:-plugin}'s source checkout, so there is no release to compare against"
+    line "SKIPPED unreleased this is not the ${THIS_PLUGIN:-plugin}'s source checkout, so it has no CHANGELOG to release"
+    return 0
+  fi
+  KEY="$THIS_PLUGIN@$THIS_PLUGIN"
+  _origin_v="$(git show "$UP:.claude-plugin/plugin.json" 2>/dev/null | json_field version)"
+  REC_SHA=""
+  if [ ! -r "$RECORD" ]; then
+    line "FINDING install-record $RECORD is missing or unreadable, so the install is unverified"
+    line "ASK install the plugin (claude plugin install $KEY), or name the record with --record"
+  else
+    _entry="$(python3 -c 'import json,sys
+try: es = json.load(open(sys.argv[1])).get("plugins", {}).get(sys.argv[2]) or []
+except Exception: es = []
+es = sorted(es, key=lambda e: e.get("scope") != "user")
+if es: print(es[0].get("version", ""), es[0].get("gitCommitSha", ""))' "$RECORD" "$KEY" 2>/dev/null || true)"
+    if [ -z "$_entry" ]; then
+      line "FINDING install-record $RECORD has no readable entry for $KEY, so the install is unverified"
+      line "ASK install the plugin: claude plugin install $KEY"
+    else
+      _rec_v="${_entry%% *}"; REC_SHA="${_entry#* }"
+      _upd="claude plugin marketplace update $THIS_PLUGIN && claude plugin update --scope user $KEY, then restart"
+      if [ -z "$_origin_v" ]; then
+        line "FINDING install-version installed $_rec_v; $UP's plugin.json version is unreadable"
+        line "ASK read $UP:.claude-plugin/plugin.json by hand before trusting the install"
+      elif [ "$_rec_v" = "$_origin_v" ]; then
+        line "FINDING install-version installed $_rec_v, $UP releases $_origin_v"; line "OK"
+      else
+        line "FINDING install-version installed $_rec_v, $UP releases $_origin_v"
+        line "ASK update the install before the first dispatch (needs approval): $_upd"
+      fi
+      # Against the commit the install was released at, never $UP: a backlog commit after a
+      # release would otherwise read as a stale install (0157, 0064 FR5/FR6).
+      if [ -z "$REC_SHA" ] || ! git cat-file -e "$REC_SHA^{commit}" 2>/dev/null; then
+        line "FINDING install-bytes the record's gitCommitSha '${REC_SHA:-}' is not a commit here, so the bytes are unverified"
+        line "ASK fetch, then re-run; or $_upd"
+        REC_SHA=""
+      elif "$RELEASE" verify --record "$RECORD" --checkout "$(pwd)" --plugin "$KEY" --commit "$REC_SHA" > "$TMP/verify" 2>&1; then
+        line "FINDING install-bytes the install holds $(git rev-parse --short "$REC_SHA"), the commit it was released at"; line "OK"
+      else
+        _paths="$(sed -n 's/^ *\(differs\|missing\)  //p' "$TMP/verify" | tr '\n' ' ')"
+        [ -n "$_paths" ] || _paths="$(grep -v '^ *$' "$TMP/verify" | tail -1)"
+        line "FINDING install-bytes the install does not hold $(git rev-parse --short "$REC_SHA"): $_paths"
+        line "ASK reinstall before the first dispatch (needs approval): $_upd"
+      fi
+    fi
+  fi
+
+  if git show "$UP:CHANGELOG.md" > "$TMP/changelog" 2>/dev/null \
+     && [ -n "$(awk '/^## Unreleased[ \t]*$/ { u = 1; next } /^## / { u = 0 } u && NF' "$TMP/changelog")" ]; then
+    if [ -n "$REC_SHA" ]; then
+      git diff --name-only "$REC_SHA" "$UP" -- skills references > "$TMP/rules"
+      _rules="$(tr '\n' ' ' < "$TMP/rules")"
+      line "FINDING unreleased $UP's CHANGELOG.md has a non-empty ## Unreleased; rules the stages will run without: ${_rules:-none under skills/ or references/}"
+    else
+      : > "$TMP/rules"
+      line "FINDING unreleased $UP's CHANGELOG.md has a non-empty ## Unreleased; the installed commit is unknown, so which rules differ is unknown"
+    fi
+    line "ASK release first (the person's decision): tools/release"
+    if [ -n "$SCOPE" ] && [ -s "$TMP/rules" ]; then
+      for _id in $(printf '%s' "$SCOPE" | tr ',' ' '); do
+        _item="$(ls "$BACKLOG/items/$_id"-*.md 2>/dev/null | head -1)"
+        if [ -z "$_item" ]; then
+          line "FINDING scope no item $_id in $BACKLOG/items"; line "ASK check the scope ids"; continue
+        fi
+        awk '/^expects:/ { e = 1; sub(/^expects:[ \t]*/, ""); if ($0 ~ /^\[/) { gsub(/[][",]/, " "); n = split($0, a, " "); for (i = 1; i <= n; i++) print a[i]; e = 0 }; next }
+             e && /^[ \t]*-/ { sub(/^[ \t]*-[ \t]*/, ""); sub(/[ \t]*#.*/, ""); gsub(/["\047]/, ""); print; next }
+             e { e = 0 }' "$_item" | while read -r _p; do
+          if grep -qxF -- "$_p" "$TMP/rules"; then printf 'SCOPE %s %s\n' "$_id" "$_p" >> "$TMP/out"; fi
+        done
+      done
+    fi
+  else
+    line "FINDING unreleased $UP's CHANGELOG.md has no unreleased entries"; line "OK"
+  fi
+}
+
+checks
+cat "$TMP/out"
+
+if [ "$REPAIR" -eq 1 ] && [ -s "$TMP/repairs" ]; then
+  while read -r _cmd; do
+    # Only the two commands checks() writes; anything else in the file is refused, not run.
+    case "$_cmd" in
+      "git switch $SB"|"git merge --ff-only $UP") ;;
+      *) echo "FAILED $_cmd (not a permitted repair)"; break ;;
+    esac
+    if $_cmd >/dev/null 2>"$TMP/err"; then echo "APPLIED $_cmd"
+    else echo "FAILED $_cmd: $(tr '\n' ' ' < "$TMP/err")"; break; fi
+  done < "$TMP/repairs"
+  echo "RECHECK"
+  checks
+  cat "$TMP/out"
+fi
+exit 0
