@@ -114,8 +114,8 @@ in slices: each `develop` session ends a leg with `./handoff --slice`, a leg tha
 acceptance criterion gets one `verify`, and the leg holding the last slice is the closing verify. A
 run drives toward an outcome, not a date or a budget: each stage session carries a projected cap as
 a runaway catch, and `tools/sprint-ledger.sh envelope` waits on the account's usage headroom before
-a dispatch rather than stopping the run. A verify bounce is re-developed, or repaired by `queue`, up
-to `bounce_max`.
+a dispatch rather than stopping the run. A verify bounce is re-developed, or repaired by `queue`, and
+no re-entry count ends a run: the supervisor judges loops from `tools/sprint-ledger.sh loops`.
 
 **What it will not do on its own**: answer a design question, narrow a contract, queue work outside the confirmed scope,
 push, bump a version, install, or release. Those are escalations, and every one reaches you as a

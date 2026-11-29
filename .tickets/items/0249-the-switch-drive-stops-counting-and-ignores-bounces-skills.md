@@ -22,6 +22,7 @@ touches:
   - skills/sprint/SKILL.md
   - skills/queue/templates/config.yml
   - CHANGELOG.md
+  - README.md
 ac_digest: AC1=59f07451 AC3=729acd33 AC4=11a144c3 AC5=9bc207d6
 ---
 
@@ -94,5 +95,29 @@ Slice S2 of 0244. The outcome, the problem and the NFRs belong to the outcome: [
 ## Notes & decisions
 
 - Split from 0244 on 2026-11-29 (`./capture --split`). Its notes and QA evidence from before the split stay in the outcome.
+- **2026-11-29 (develop `6fdb`) — built.**
+  - `7d99eb1` FR14 (+FR1, FR4): `bounce_count`, `past_bound`, `read_bounce_max`, `BOUNCE_MAX` gone from
+    `skills/queue/templates/next`; `.tickets/next` is a byte copy. The three former `past_bound` arms
+    route as below the bound, and their NOTEs lost `(n of m)`. `--bounces` takes any value (or none,
+    when the next token starts with `--`), sets a flag, and one NOTE prints after argument parsing,
+    however many times it was passed. The stale-contract catch-all is untouched.
+  - **A behaviour FR14 implies but does not name, settled here:** a malformed `bounce_max:` no longer
+    makes `--drive` exit 1, since `--drive` no longer reads the key (FR12 moved validation to `loops`).
+    Asserted in `tests/next.test.sh`, "0249 FR12". The CHANGELOG says so.
+  - Tests (AC5): the 0234 AC3/AC4/AC5/AC6/AC14/AC19 bound fixtures and 0242 AC87's past-bound half were
+    rewritten to assert the dispatch; AC1 and AC3 have their own named cases (`0249 AC1`, `0249 AC3`).
+    Red first, run: 30+ FAILs against the old template, then 848/0 after.
+  - The help text keeps `a verify, develop or design sent to next: queue` on one line for 0242 AC91's
+    guard (a first rewrap split it and the guard red, run).
+  - Prose (AC4, a reading): `skills/sprint/SKILL.md` Step 2's routing paragraph is replaced by "A
+    re-entry is routed, never counted" plus the judgement guidance (FR3, FR15); Step 5 names
+    `loop_addressed` / `escalation_answered` / `scope_amended` (FR16; `action` is one word, because
+    `loops` withholds anything else); Step 8's "repeated failure past `bounce_max`" became "a loop it
+    cannot address (Step 2)". The file is 72,437 bytes, under the 75,331 skill-size bound.
+    `skills/queue/templates/config.yml`'s `bounce_max:` comment states FR12/FR17. CHANGELOG `##
+    Unreleased` gains three S2 lines, and the S1 line's "`--drive` still counts until S2" clause is
+    removed as now false.
+  - **`README.md` added to `touches:`**: its sprint paragraph said a bounce is routed "up to
+    `bounce_max`", which this ticket makes false. One sentence changed.
 
 ## QA evidence

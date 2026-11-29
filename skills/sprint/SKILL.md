@@ -346,18 +346,32 @@ re-develop, a verify — and escalate only what needs a person's judgment** (Ste
 person's by other rules: a row a stage left `waiting`, an aged lock (Step 7), and new work outside
 the confirmed scope. An account-headroom `WAIT` is neither an escalation nor a stop.
 
-**A bounce is routed, not escalated, up to `bounce_max`** (`config.yml`, default 2). A verify fail
-handing a row to `next: develop` gets `DISPATCH  develop <id>`; an in-scope row a verify, a
-develop or a design hands to `next: queue` (the contract is wrong, or a design decision has sibling
-consequences to fold in, `design` Step 4) gets `DISPATCH  queue <id>`, under the same bound and the
-same count; report its finish as `--completed queue:<id>` and `--drive`
+**A re-entry is routed, never counted** (0244). A verify fail handing a row to `next: develop`
+gets `DISPATCH  develop <id>`; an in-scope row a verify, a develop or a design hands to `next:
+queue` (the contract is wrong, or a design decision has sibling consequences to fold in, `design`
+Step 4) gets `DISPATCH  queue <id>`; report its finish as `--completed queue:<id>` and `--drive`
 routes on as usual. A scope row sent to `next: design` mid-run — by verify, by develop, or a design
-question a develop session found — is dispatched to `design` under that bound too. **After any
-outcome that re-entered a ticket, pass `--bounces <id>=<n>` for the completed id**: `<n>` counts that
-ticket's re-entries this run since its last verify `pass`, the one just reported included — each
-outcome for it whose `next` names an earlier stage than the one that ran — read from the run log.
-Exit 4 past the bound is the cap, and a person's. A repair handed to `waiting`, or left at `next:
+question a develop session found — is dispatched to `design`. `--drive` reads no count and is
+passed no `--bounces`, which it ignores with a NOTE. A repair handed to `waiting`, or left at `next:
 queue`, is a person's; a `next: queue` row outside the scope stays an escalation.
+
+**Whether a ticket is looping is your judgement, never a count's.** After every outcome, run
+`tools/sprint-ledger.sh loops --run <run log>` and read what it says about the tickets you are about
+to dispatch. Default guidance, not a ladder:
+
+- On a `LIKELY-LOOP`, address it: re-dispatch with every listed diagnosis and the loop evidence in
+  the prompt, or route the ticket to `queue` (the contract is wrong) or to `design` (the question was
+  never settled), whichever the diagnoses point to. Log what you did as `loop_addressed` (Step 5).
+- Escalate a likely loop that recurs after an `ADDRESSED` for that ticket, unless you can name what
+  will make the next attempt differ.
+- Escalate any loop whose only remaining fix is a person's: a narrowed contract, a design question
+  on taste, a scope change.
+- Weigh `REVIEW` (re-entries past `bounce_max`) and spend; neither is an ending by itself.
+
+Every escalation names the ticket, the evidence lines and what was tried. **A fixed rule the person
+states** — in the scope confirmation or the project's `CLAUDE.md`, e.g. "escalate any ticket past
+three re-entries" — is followed: fixed rules are allowed where they earn their place, and they are
+not the default.
 
 **Before every dispatch, ask the headroom gate**: `tools/sprint-ledger.sh envelope --run <run log>
 --stage <stage>`. It reads the run log's `headroom` readings (Step 4), not spend. `CONTINUE` (exit 0)
@@ -732,9 +746,16 @@ first and last event timestamps, and the session-id set the harvest is pinned to
 events — which is why the log's timestamps and `session_id` fields are load-bearing beyond this run
 even though the file itself is not.
 
+**Three events carry a `tickets` array of ids, because `loops` reads them.** `loop_addressed`
+names one ticket and carries `signal` (the line's prefix, e.g. `LIKELY-LOOP`), `action` (one word,
+e.g. `redispatch`, `queue`, `design`) and `reason`; write it whenever you act on a signal.
+`escalation_answered` records a person's answer and `scope_amended` a change to the confirmed scope;
+either one naming a ticket counts as its progress.
+
 **It is read for exactly three things**: what already escalated, what the run has spent, and
 `--drive`'s completed-outcome input, which needs to know a stage finished in between. What already
-completed, never what to do next.
+completed, never what to do next. `loops` reads that same record of what completed; its signals
+inform your judgement and place nothing, so deleting the log still moves no ticket.
 
 **One fact crosses runs, and it is named here because it is the exception.** `findings_max_sprints`
 counts `sprint_ended` events across the whole of `runs/`, so the *history* of completed runs is an
@@ -939,8 +960,8 @@ still this escalation, and its remedy is the person's, never a raise-and-retry.
   reservation *The working tree is shared too* forbids, and every `in-progress` row during a run
   should correspond to a stage process that is actually running.
 - **It never answers a design question, narrows a contract, or writes a ticket.** It escalates only
-  what needs a person's judgment — narrowing the outcome, a release action, repeated failure past
-  `bounce_max`, a cap kill — and routes every stage the confirmed outcome needs itself, because an
+  what needs a person's judgment — narrowing the outcome, a release action, a loop it cannot address
+  (Step 2), a cap kill — and routes every stage the confirmed outcome needs itself, because an
   unattended run stalls on every question until the person checks in and the goal is the confirmed
   outcome, not the least spend (Step 2). A `waiting` row with nothing else in scope takeable, a
   `next: queue` row no in-scope bounce or design hand-off sent there, a repair that would narrow the outcome, a stale FR
