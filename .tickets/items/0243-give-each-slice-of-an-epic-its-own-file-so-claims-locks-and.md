@@ -608,3 +608,81 @@ added; no UI. Nothing to flag.
 
 **Leg verdict:** S1 passes AC7, AC8 and AC9 and the whole suite. ACs are not ticked on a leg (verify Step 5);
 handed back `develop --slice S1` for S2.
+
+### S2 leg — verify `5a26`, 2026-11-29 — PASS (leg; no AC ticked)
+
+Conventions: ../ai-building-conventions (CONVENTIONS_CORE.md, via CLAUDE.md `@../ai-building-conventions/CONVENTIONS_CORE.md`)
+Level: `qa_level: unit`. Command run, `commands.unit_by_file` form (attribution): `for t in tests/*.test.sh; do "$t" || true; done`
+→ 50 files, 50 tallies, none with a non-zero failed count, no `ABORTED`; so the configured fail-fast
+`for t in tests/*.test.sh; do "$t" || exit 1; done` exits 0 on the same tree. Pasted tallies: `claim` "238 passed, 0 failed",
+`close` "348 passed, 0 failed", `handoff` "295 passed, 0 failed", `reopen` "reopen: 117 passed, 0 failed",
+`next` "834 passed, 0 failed", `capture` "capture: 87 passed, 0 failed".
+Copy executed: the repo templates at `16ef9d3` (the tests copy `skills/queue/templates/*` into fixtures);
+`.tickets/{next,claim,handoff,close,reopen,capture}` are byte-identical to them (`cmp`). Not the installed 0.9.52 plugin.
+`./next --ac-digest 0243 --check`: "0243: ac_digest matches".
+Tree: `git status --porcelain` empty at Step 2 and after the last run; dirty set empty, intersection empty: not advisory.
+
+Evidence set: `skills/queue/templates/{claim,handoff,close,reopen,next}`, `.tickets/{claim,handoff,close,reopen,next}`,
+`tests/{claim,handoff,close,reopen}.test.sh` (the `0243 S2` blocks, shared `sl_fixture`).
+
+**Clause table (leg ACs)**
+
+| AC | Clause | Kind | Guard |
+|---|---|---|---|
+| AC1 | Given outcome 0010 listing `S1 — 0011`, `S2 — 0012`, 0011 claimed at develop by token A, 0012 at `next: design`, `ready` | Given | `sl_fixture develop design` + `claim 0011` |
+| AC1 | `./claim 0012` succeeds | predicate | "./claim 0012 succeeds beside 0011's claim" |
+| AC1 | 0011's item file byte-unchanged | object | "0011's item file is byte-unchanged" (cksum) |
+| AC1 | 0011's claim byte-unchanged | object | "0011's claim is unchanged" |
+| AC1 | Red: claim refused because a sibling or the epic is held | red | M C1, M C4 |
+| AC3 | Given children 0011 and 0012, both at develop, `ready` | Given | `sl_fixture develop develop` |
+| AC3 | `./reopen 0012 design "<reason>"` → 0012 at `next: design` | predicate/object | "0012 is at next: design, ready" |
+| AC3 | its `## Progress` line is unticked | object | "its Progress line is unticked" (holds trivially for an open slice; the untick itself is pinned by the FR21 done case) |
+| AC3 | 0011's item file byte-unchanged | object | "0011's item file is byte-unchanged" |
+| AC3 | `./next develop` offers 0011 | predicate | "./next develop offers 0011" |
+| AC3 | Red: status written to the epic or to 0011 | red | M R3, M R4 |
+| AC3 | Red: reopen demanding a rank position for a child | red | M R1 |
+| AC10 | Given the AC1 fixture with 0011 held | Given | fixture + `claim 0011` |
+| AC10 | `./claim 0010` succeeds | predicate | "./claim 0010 succeeds on status: active" |
+| AC10 | holds only 0010 | qualifier | "the epic's claim writes no row", "only the epic's item is in the claim commit", no-slice-held variant |
+| AC10 | `./claim 0012` still succeeds after it | predicate | "./claim 0012 still succeeds after it" |
+| AC11 | Given all children done except 0012, held at verify | Given | `sl_fixture verify verify`, close 0011, claim 0012 |
+| AC11 | 0012's line ticked | object | "its line is ticked" |
+| AC11 | the epic is `done` | object | "the epic is done" |
+| AC11 | the epic's row moved to `DONE.md` | object | "the epic's row has left QUEUE.md", "and is in DONE.md" |
+| AC11 | all in one commit | qualifier | "all in one commit" + commit's file list |
+| AC11 | with a second child still open, the epic stays `active` | qualifier | "with a second slice open, the epic stays active" |
+
+**Mutations, each run by this pass in a detached worktree at `16ef9d3` (the shared tree was never mutated);
+each needle matched exactly once, each diff non-empty, the affected test file run per mutation, restored by path:**
+
+| Clause | Mutation (template) | Result |
+|---|---|---|
+| AC1 Red: refused because a sibling is held | `claim` refuses a slice while any sibling is in-progress | red, 235/3: "./claim 0012 succeeds beside 0011's claim", "0012 is held", "./claim 0012 still succeeds after it" |
+| AC1 0011's file unchanged | `claim` of a slice appends to each sibling's file | red, 237/1: "0011's item file is byte-unchanged" |
+| AC10 succeeds (Red: `active` refused) | `active` → claimable mapping removed | red, ABORTED 232/3: "./claim 0010 succeeds on status: active" |
+| AC10 / AC1 Red: epic's claim refuses a child's | slice claim refuses while the epic holds a token | red, 237/1: "./claim 0012 still succeeds after it" |
+| AC10 holds only 0010 | epic claim falls through to the row write | red, 237/1: "with no slice held, the epic's claim still writes no row" |
+| AC11 line ticked | tick disabled | red, 341/7: "its line in the epic is ticked", "its line is ticked", "the epic is done" |
+| AC11 Red: epic left open | `EPIC_CLOSES` never set | red, 344/4: "the epic is done", "the epic's row has left QUEUE.md", "and is in DONE.md" |
+| AC11 Red: closed early | epic always closes | red, 345/3: "with a second slice open, the epic stays active" |
+| AC11 all in one commit | epic dropped from the close commit's pathspec | red, 347/1: "which carries the epic, the slice and both tables" |
+| AC11 row moved to DONE.md | epic's DONE.md insert skipped | red, 347/1: "and is in DONE.md" |
+| AC3 Red: rank position demanded | `queue\|design` stage form removed | red, 106/11: "./reopen 0012 design succeeds", "0012 is at next: design, ready" |
+| AC3 line unticked | untick disabled | red, 110/7 (FR21 done case: "its line is unticked, its sibling's is not") |
+| AC3 Red: status written to the epic | reopen writes `status: revisit` to the epic | red, 116/1: "no status is written to the epic" |
+| AC3 Red: status written to 0011 | reopen rewrites siblings' `status:` | red, 115/2: "0011's item file is byte-unchanged", "./next develop offers 0011" |
+
+Control: after the restores, the worktree read clean and `claim` 238/0, `close` 348/0, `reopen` 117/0.
+No clause mutation stayed green, so no gap under the gap test.
+
+**NFR — Migration** (`migration-conventions.md`): for this leg, the legacy single-file shape keeps working
+through the writers: this pass claimed 0243 (legacy shape) with `.tickets/claim` and hands it off with
+`--slice S2` through `.tickets/handoff`, both at the S2 code. `capture --split` is S4's.
+
+**Always-on (CONVENTIONS_CORE.md):** refusals are loud and change nothing (the epic-held close refusal, the
+non-slice reopen refusal, `--slice` on a slice); no secret, egress or log field; no UI. Nothing to flag.
+**Not in the FRs, noted for queue:** develop's decision that a done epic reopened by a slice returns at the
+bottom of QUEUE.md (FR21 is silent); it is announced in the script's output and is not an AC question.
+
+**Leg verdict:** S2 passes AC1, AC3, AC10 and AC11 and the whole suite. ACs are not ticked on a leg (verify
+Step 5); handed back `develop --slice S2` for S3.
