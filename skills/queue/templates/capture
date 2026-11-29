@@ -7,6 +7,7 @@
 # Usage:  .tickets/capture <draft> <top|above:<row-id>|below:<row-id>> [--ranking <file>]
 #         .tickets/capture <draft-with-parent> [--ranking <file>]
 #         .tickets/capture --restamp <id>
+#         .tickets/capture --split <id>
 #         .tickets/capture --help
 #
 # **What this replaces** is queue Step 2's Add, made by hand: mint the id, bump `next_id`, write the
@@ -41,6 +42,16 @@
 # `## Progress` in the minting commit. When it is the parent's first open slice, the parent's row
 # takes its Next and Status (FR15). Two levels only: a parent that itself has a `parent:` is refused,
 # and so is a parent whose `## Progress` is still the single-file shape (split it first).
+#
+# **`--split <id>` migrates one open single-file sliced item** (0243 FR26, FR27): one child per
+# `## Progress` line, in order, each holding the ACs its line's `discharges` list names, so each
+# child's `./next --ac-digest` entries are the item's own for those ACs. An FR moves to the one child
+# whose moved ACs cite it; one cited by several children, or by none, stays in the outcome. A ticked
+# line becomes a `done` child with a DONE.md row, an `unspecified` one `next: design`, any other
+# `next: develop`, `ready`. The outcome keeps its notes and QA evidence as history and becomes
+# `status: active` with an empty `next:` and `ac_digest:`; its `## Progress` lines name the children.
+# All in one commit. It refuses, changing nothing: a closed, held or already-split item, one with a
+# `parent:` (two levels), a stamp `--check` rejects, and a stamped AC on no slice line or on two.
 #
 # See references/CONCURRENCY.md — 'Lock every write to the backlog directory'.
 
@@ -89,12 +100,14 @@ capture_usage() {
   echo "usage: capture <draft> <top|above:<row-id>|below:<row-id>> [--ranking <file>]"
   echo "       capture <draft-with-parent> [--ranking <file>]"
   echo "       capture --restamp <id>"
-  echo "  draft      a whole item file; its id: is replaced by the minted one, and it needs title:,"
+  echo "       capture --split <id>"
+  echo "  draft     a whole item file; its id: is replaced by the minted one, and it needs title:,"
   echo "             next:, status: and a '- [ ] AC1 —' line"
   echo "  position   where the row goes in QUEUE.md — a queue judgement, so never defaulted;"
   echo "             a draft with parent: is a slice of that outcome, takes none and gets no row"
   echo "  --ranking  a file whose text is appended to RANKING.md: why the row sits there"
   echo "  --restamp  re-stamp ac_digest: on an unclaimed item from its criteria now, and commit it"
+  echo "  --split    turn an open single-file sliced item into an outcome and one child per slice"
   echo "prints the new id as its last line"
 }
 
@@ -104,13 +117,13 @@ POSITION=""
 RANKFILE=""
 case "${1:-}" in
   -h|--help) capture_usage; exit 0 ;;
-  --restamp)
-    MODE=restamp
+  --restamp|--split)
+    MODE="${1#--}"
     [ $# -eq 2 ] && [ -n "$2" ] || { capture_usage >&2; exit 2; }
     ID="$2"
     case "$ID" in
       [0-9][0-9][0-9][0-9]) : ;;
-      *) echo "refusing to restamp: '$ID' is not a four-digit id" >&2; exit 2 ;;
+      *) echo "refusing to $MODE: '$ID' is not a four-digit id" >&2; exit 2 ;;
     esac
     ;;
   ""|-*) capture_usage >&2; exit 2 ;;
@@ -183,6 +196,70 @@ capture_refuse() { echo "refusing to $VERB $ID: $1" >&2; echo "nothing was chang
 has_ac1() { grep -q '^- \[ \] AC1 —' "$1"; }
 fm_closed() { awk 'NR == 1 { if ($0 != "---") exit 1; next } /^---$/ { found = 1; exit } END { exit !found }' "$1"; }
 
+# --- --split: the plan and its refusals (0243 FR26) ----------------------------------------------
+# split_plan <item> prints one line per `## Progress` slice line, tab-separated:
+#   <n> <tick x|-> <form legacy|child> <stage design|develop> <ACs, space-separated> <title>
+# The stage is read from the text after the line's last ' — ': `unspecified` is design's, anything
+# else develop's, and its AC labels are the `discharges` list. The title is the text before it.
+split_plan() {
+  awk '
+    /^## / { inp = ($0 == "## Progress"); next }
+    inp && /^- \[[ xX]\] S[0-9]+[ \t]/ {
+      tick = (substr($0, 4, 1) == " ") ? "-" : "x"
+      s = $0; sub(/^- \[[ xX]\] S/, "", s); n = s; sub(/[^0-9].*$/, "", n)
+      rest = substr(s, length(n) + 1); sub(/^[ \t]*—[ \t]*/, "", rest)
+      form = (rest ~ /^[0-9][0-9][0-9][0-9]( — |[ \t]*$)/) ? "child" : "legacy"
+      sep = " — "; last = 0; off = 0; tmp = rest
+      while ((i = index(tmp, sep)) > 0) { last = off + i; off += i; tmp = substr(rest, off + 1) }
+      if (last) { title = substr(rest, 1, last - 1); tail = substr(rest, last + length(sep)) }
+      else      { title = rest; tail = "" }
+      stage = (tail ~ /^[ \t]*unspecified/) ? "design" : "develop"
+      acs = ""
+      while (match(tail, /AC[0-9]+/)) { acs = acs (acs == "" ? "" : " ") substr(tail, RSTART, RLENGTH); tail = substr(tail, RSTART + RLENGTH) }
+      gsub(/\t/, " ", title); gsub(/\|/, "/", title); sub(/[ \t]+$/, "", title)
+      printf "%s\t%s\t%s\t%s\t%s\t%s\n", n, tick, form, stage, (acs == "" ? "-" : acs), title
+    }
+  ' "$1"
+}
+
+# split_preflight: every refusal --split makes, read from disk; runs before the lock and again
+# under it. Prints the reason and returns 1; sets SPLIT_PLAN and SPLIT_KEYS on success.
+split_preflight() {
+  st="$(fm_value "$item" status)"
+  case "$st" in done|withdrawn) SPLIT_WHY="it is $st — a closed sliced item is a record, and is never split"; return 1 ;; esac
+  h="$(fm_value "$item" claimed_by)"
+  [ -z "$h" ] || { SPLIT_WHY="it is claimed by [$h] — the item is held; split it when nothing holds it"; return 1; }
+  p="$(fm_value "$item" parent | tr -d "\"' ")"
+  [ -z "$p" ] || { SPLIT_WHY="it is itself a slice of $p — the hierarchy is two levels, so its slices cannot become children"; return 1; }
+  SPLIT_PLAN="$(split_plan "$item")"
+  [ -n "$SPLIT_PLAN" ] || { SPLIT_WHY="its Progress section holds no '- [ ] S<n> —' slice lines — nothing to split"; return 1; }
+  if printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' '$3 == "child" { f = 1 } END { exit !f }'; then
+    SPLIT_WHY="its Progress lines already name child ids — it is split"; return 1
+  fi
+  if ! printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' '$2 == "-" { f = 1 } END { exit !f }'; then
+    SPLIT_WHY="every slice line is ticked — close it rather than split it"; return 1
+  fi
+  chk="$("$DIR/next" --ac-digest "$ID" --check 2>&1)" || { SPLIT_WHY="./next --ac-digest $ID --check fails: $chk"; return 1; }
+  SPLIT_KEYS="$(fm_value "$item" ac_digest | tr ' ' '\n' | sed -n 's/=.*//p')"
+  computed="$("$DIR/next" --ac-digest "$ID" | sed 's/^ac_digest: *//')"
+  if [ -z "$SPLIT_KEYS" ] && [ -n "$computed" ]; then
+    SPLIT_WHY="it has criteria and no ac_digest: stamp, so no AC's digest can be carried — restamp it first"; return 1
+  fi
+  bad="$(printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' -v keys="$(printf '%s ' $SPLIT_KEYS)" '
+    BEGIN { n = split(keys, k, " "); for (i = 1; i <= n; i++) stamped[k[i]] = 1 }
+    { m = split($5, a, " "); for (i = 1; i <= m; i++) if (a[i] != "-") { on[a[i]] = on[a[i]] " S" $1; cnt[a[i]]++ } }
+    END {
+      for (i = 1; i <= n; i++) {
+        if (!(k[i] in cnt)) out = out "; " k[i] " is on no slice line"
+        else if (cnt[k[i]] > 1) out = out "; " k[i] " is on" on[k[i]]
+      }
+      for (a2 in cnt) if (!(a2 in stamped)) out = out "; S-line names " a2 ", which is no stamped criterion"
+      print substr(out, 3)
+    }')"
+  [ -z "$bad" ] || { SPLIT_WHY="a stamped AC must sit on exactly one slice line: $bad"; return 1; }
+  return 0
+}
+
 [ -f "$QUEUE" ]  || { echo "no QUEUE.md at $QUEUE" >&2; exit 1; }
 [ -f "$CONFIG" ] || { echo "no config.yml at $CONFIG" >&2; exit 1; }
 [ -x "$DIR/next" ] || { echo "no executable next beside this script — the digest is computed by ./next --ac-digest" >&2; exit 1; }
@@ -226,6 +303,13 @@ if [ "$MODE" = capture ]; then
     [ -f "$RANKING" ] || capture_refuse "--ranking was given and there is no RANKING.md at $RANKING"
   fi
   grep -q '^next_id:' "$CONFIG" || capture_refuse "config.yml has no next_id: line to correct"
+elif [ "$MODE" = split ]; then
+  VERB=split
+  item="$(ls "$DIR/items/$ID-"*.md 2>/dev/null | head -1 || true)"
+  [ -n "$item" ] || capture_refuse "no item file for $ID"
+  fm_closed "$item" || capture_refuse "items/$(basename "$item") has no frontmatter"
+  grep -q '^next_id:' "$CONFIG" || capture_refuse "config.yml has no next_id: line to correct"
+  split_preflight || capture_refuse "$SPLIT_WHY"
 else
   VERB=restamp
   item="$(ls "$DIR/items/$ID-"*.md 2>/dev/null | head -1 || true)"
@@ -296,13 +380,14 @@ git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
   echo "nothing was changed and no lock was taken" >&2
   exit 1
 }
-if [ "$MODE" = capture ]; then
+if [ "$MODE" != restamp ]; then
   owned="QUEUE.md config.yml"
   [ -z "$RANKFILE" ] || owned="$owned RANKING.md"
-  [ -z "$EPIC" ] || owned="$owned items/$(basename "$EPIC")"
+  [ -z "${EPIC:-}" ] || owned="$owned items/$(basename "$EPIC")"
+  [ "$MODE" != split ] || owned="$owned DONE.md items/$(basename "$item")"
   # shellcheck disable=SC2086
   if ! git -C "$DIR" diff --quiet HEAD -- $owned 2>/dev/null; then
-    echo "refusing to capture $ID: $(git -C "$DIR" diff --name-only HEAD -- $owned | tr '\n' ' ')holds uncommitted changes this commit would carry" >&2
+    echo "refusing to $VERB $ID: $(git -C "$DIR" diff --name-only HEAD -- $owned | tr '\n' ' ')holds uncommitted changes this commit would carry" >&2
     echo "commit them by pathspec if they are yours; if they are another session's, leave them alone and wait" >&2
     echo "nothing was changed and no lock was taken" >&2
     exit 1
@@ -326,8 +411,10 @@ CREATED=""
 STAGED=""
 TMPD=""
 cleanup() {
-  [ -z "$STAGED" ] || git -C "$DIR" rm -q --cached -- "$STAGED" 2>/dev/null || true
-  [ -z "$CREATED" ] || rm -f "$CREATED"
+  # shellcheck disable=SC2086
+  [ -z "$STAGED" ] || git -C "$DIR" rm -q --cached -- $STAGED 2>/dev/null || true
+  # shellcheck disable=SC2086
+  [ -z "$CREATED" ] || rm -f $CREATED
   [ -z "$TMPD" ] || rm -rf "$TMPD"
   rm -rf "$LOCK"
 }
@@ -375,6 +462,173 @@ if [ "$MODE" = restamp ]; then
   }
   commit_paths "Restamp $ID ac_digest" "items/$(basename "$item")" || { cat "$backup" > "$item"; exit 1; }
   echo "restamped $ID — $line"
+  echo "$ID"
+  exit 0
+fi
+
+# --- split (0243 FR26) ---------------------------------------------------------------------------
+if [ "$MODE" = split ]; then
+  split_refuse() { echo "refusing to split $ID: $1" >&2; echo "nothing was changed and the lock is released" >&2; exit 1; }
+  split_preflight || split_refuse "$SPLIT_WHY"
+  TODAY="$(date -u +%Y-%m-%d)"
+  item_rel="items/$(basename "$item")"
+  DONE_F="$DIR/DONE.md"
+  QHEAD="$(header_of "$QUEUE")"
+  [ -n "$QHEAD" ] || split_refuse "QUEUE.md has no table header"
+  Q_ID="$(column_in "$QHEAD" ID)"; Q_NEXT="$(column_in "$QHEAD" Next)"; Q_STATUS="$(column_in "$QHEAD" Status)"
+  pre="$("$DIR/next" --ac-digest "$ID" | sed 's/^ac_digest: *//')"
+
+  # Child ids from the disk, one per slice line in order.
+  base="$(ls "$DIR/items" | sed -n 's/^\([0-9][0-9][0-9][0-9]\)-.*\.md$/\1/p' | sort -n | tail -1)"
+  base=$(( ${base:-0} + 1 ))
+  plan="$TMPD/plan"
+  printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' -v base="$base" '{ printf "%s\t%04d\n", $0, base + NR - 1 }' > "$plan"
+  count="$(wc -l < "$plan" | tr -d ' ')"
+  NEXT_ID=$((base + count))
+
+  # AC -> child, from the discharges lists; FR -> child where every AC citing it moved to one child.
+  acmap="$TMPD/acmap"; frmap="$TMPD/frmap"
+  awk -F'\t' '{ m = split($5, a, " "); for (i = 1; i <= m; i++) if (a[i] != "-") print a[i] "\t" $7 }' "$plan" > "$acmap"
+  awk -v acmapf="$acmap" '
+    BEGIN { while ((getline l < acmapf) > 0) { split(l, kv, "\t"); to[kv[1]] = kv[2] } }
+    /^## / { in_ac = ($0 ~ /^## Acceptance criteria/); label = ""; next }
+    !in_ac { next }
+    /^- \[[ xX]\][ \t]+AC[0-9]+([^0-9]|$)/ || /^~~AC[0-9]+([^0-9]|$)/ {
+      line = $0; sub(/^- \[[ xX]\][ \t]+/, "", line); sub(/^~~/, "", line); label = line; sub(/[^A-Z0-9].*$/, "", label)
+    }
+    label != "" && !/^([ \t]|$)/ && !/^- \[[ xX]\][ \t]+AC/ && !/^~~AC/ { label = ""; next }
+    label != "" && (label in to) { t = $0; while (match(t, /FR[0-9]+/)) { print substr(t, RSTART, RLENGTH) "\t" to[label]; t = substr(t, RSTART + RLENGTH) } }
+  ' "$item" | sort -u | awk -F'\t' '{ n[$1]++; c[$1] = $2 } END { for (f in n) if (n[f] == 1) print f "\t" c[f] }' > "$frmap"
+
+  # Route every line of the item: moved AC and FR blocks to their child's files, the rest to the
+  # outcome, whose frontmatter and Progress lines are rewritten on the way.
+  epic_tmp="$TMPD/epic.md"
+  awk -v acmapf="$acmap" -v frmapf="$frmap" -v planf="$plan" -v tmpd="$TMPD" -v epic="$epic_tmp" '
+    BEGIN {
+      while ((getline l < acmapf) > 0) { split(l, kv, "\t"); ac[kv[1]] = kv[2] }
+      while ((getline l < frmapf) > 0) { split(l, kv, "\t"); fr[kv[1]] = kv[2] }
+      while ((getline l < planf) > 0)  { split(l, p, "\t"); cid[p[1]] = p[7]; ttl[p[1]] = p[6]; tk[p[1]] = (p[2] == "x" ? "x" : " ") }
+    }
+    NR == 1 && /^---$/ { fm = 1; print > epic; next }
+    fm && /^---$/      { fm = 0; print > epic; next }
+    fm && /^status:/   { print "status: active" > epic; next }
+    fm && /^next:/     { print "next:" > epic; next }
+    fm && /^ac_digest:/ { print "ac_digest:" > epic; next }
+    fm && /^slice:/    { print "slice:" > epic; next }
+    fm                 { print > epic; next }
+    /^## / { dest = ""; in_ac = ($0 ~ /^## Acceptance criteria/); in_fr = ($0 ~ /^## Functional requirements/); inp = ($0 == "## Progress"); print > epic; next }
+    inp && /^- \[[ xX]\] S[0-9]+[ \t]/ {
+      n = $0; sub(/^- \[[ xX]\] S/, "", n); sub(/[^0-9].*$/, "", n)
+      print "- [" tk[n] "] S" n " — " cid[n] " — " ttl[n] > epic; next
+    }
+    in_ac && (/^- \[[ xX]\][ \t]+AC[0-9]+([^0-9]|$)/ || /^~~AC[0-9]+([^0-9]|$)/) {
+      lb = $0; sub(/^- \[[ xX]\][ \t]+/, "", lb); sub(/^~~/, "", lb); sub(/[^A-Z0-9].*$/, "", lb)
+      dest = (lb in ac) ? tmpd "/" ac[lb] ".ac" : ""
+    }
+    in_fr && /^- FR[0-9]+([^0-9]|$)/ {
+      lb = $0; sub(/^- /, "", lb); sub(/[^A-Z0-9].*$/, "", lb)
+      dest = (lb in fr) ? tmpd "/" fr[lb] ".fr" : ""
+    }
+    dest != "" && (/^([ \t]|$)/ || /^- \[[ xX]\][ \t]+AC/ || /^~~AC/ || /^- FR[0-9]/) { print > dest; next }
+    { dest = ""; print > epic }
+  ' "$item"
+
+  # The children: frontmatter from the outcome's own fields, the moved blocks as their body.
+  e_type="$(fm_value "$item" type)"; e_qa="$(fm_value "$item" qa_level)"; e_cb="$(fm_value "$item" close_by)"
+  e_base="$(basename "$item")"
+  CHILD_RELS=""
+  first_open=""; summary=""
+  while IFS="$(printf '\t')" read -r s_n s_tick s_form s_stage s_acs s_title s_id; do
+    [ -n "$s_title" ] || s_title="S$s_n of $ID"
+    slug="$(printf '%s' "$s_title" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9][^a-z0-9]*/-/g; s/^-//; s/-$//')"
+    [ "${#slug}" -le 60 ] || slug="$(printf '%s' "$slug" | cut -c1-61 | sed 's/-[^-]*$//')"
+    [ -n "$slug" ] || slug=slice
+    rel="items/$s_id-$slug.md"; child="$DIR/$rel"
+    [ -z "$(ls "$DIR/items/$s_id-"*.md 2>/dev/null || true)" ] || split_refuse "$s_id is already on disk"
+    if [ "$s_tick" = x ]; then c_next=""; c_status=done; else c_next="$s_stage"; c_status=ready; fi
+    if [ -z "$first_open" ] && [ "$c_status" != done ]; then first_open="$s_id"; fo_next="$c_next"; fi
+    CREATED="$CREATED $child"
+    {
+      printf -- '---\nid: "%s"\ntitle: %s\ntype: %s\nnext: %s\nstatus: %s\n' "$s_id" "$s_title" "$e_type" "$c_next" "$c_status"
+      printf 'qa_level: %s\nclose_by: %s\nsize:\ncreated: %s\nsource: split\nparent: "%s"\n' "${e_qa:-unit}" "${e_cb:-verify}" "$TODAY" "$ID"
+      printf 'blocked_by: []\nrelates: []\nexpects:\nclaimed_by:\nclaimed_at:\ntouches:\n'
+      [ "$c_status" != done ] || printf 'closed: %s\n' "$TODAY"
+      printf 'ac_digest:\n---\n\n## Outcome\n\n'
+      printf 'Slice S%s of %s. The outcome, the problem and the NFRs are the outcome'"'"'s: [items/%s](%s).\n\n' "$s_n" "$ID" "$e_base" "$e_base"
+      printf '## Functional requirements\n\n'
+      if [ -s "$TMPD/$s_id.fr" ]; then cat "$TMPD/$s_id.fr"; else printf 'None of its own: the FRs it builds are the outcome'"'"'s.\n'; fi
+      printf '\n## Acceptance criteria\n\n'
+      if [ -s "$TMPD/$s_id.ac" ]; then cat "$TMPD/$s_id.ac"
+      elif [ "$c_next" = design ]; then printf 'None yet: this slice is unspecified, and design writes them.\n'
+      else printf 'None of its own.\n'; fi
+      printf '\n## Notes & decisions\n\n- Split from %s on %s (`./capture --split`). Its notes and QA evidence from before the split are the outcome'"'"'s.\n\n## QA evidence\n' "$ID" "$TODAY"
+    } > "$child"
+    if [ -s "$TMPD/$s_id.ac" ]; then
+      line="$(digest_line "$s_id")" || split_refuse "./next --ac-digest $s_id printed no digest"
+      stamp_into "$child" "$line"
+    fi
+    CHILD_RELS="$CHILD_RELS $rel"
+    summary="$summary S$s_n=$s_id($c_status${c_next:+ $c_next})"
+  done < "$plan"
+
+  # --- read the result back: every AC in exactly one child, each with its pre-split digest -------
+  backup_i="$TMPD/item.bak"; cp "$item" "$backup_i"
+  split_undo() { cat "$backup_i" > "$item"; split_refuse "$1"; }
+  cat "$epic_tmp" > "$item"
+  moved=""
+  while IFS="$(printf '\t')" read -r s_n s_tick s_form s_stage s_acs s_title s_id; do
+    [ "$s_acs" != "-" ] || continue
+    got="$("$DIR/next" --ac-digest "$s_id" | sed 's/^ac_digest: *//' | tr ' ' '\n' | sort)"
+    want="$(printf '%s\n' $pre | awk -F= -v want=" $s_acs " 'index(want, " " $1 " ")' | sort)"
+    [ "$got" = "$want" ] || split_undo "child $s_id's criteria do not read back with the item's digests (got: $(echo $got); want: $(echo $want))"
+    "$DIR/next" --ac-digest "$s_id" --check >/dev/null 2>&1 || split_undo "child $s_id's stamp does not match its criteria"
+    moved="$moved $got"
+  done < "$plan"
+  [ "$(printf '%s\n' $moved | sed -n 's/=.*//p' | sort | tr '\n' ' ')" = "$(printf '%s\n' $SPLIT_KEYS | sort | tr '\n' ' ')" ] ||
+    split_undo "the children do not hold every stamped criterion exactly once"
+  [ -z "$("$DIR/next" --ac-digest "$ID" | sed 's/^ac_digest: *//')" ] || split_undo "a stamped criterion was left in the outcome"
+  [ "$(grep -c "^- \[[ xX]\] S[0-9]* — [0-9][0-9][0-9][0-9] — " "$item")" = "$count" ] || split_undo "the outcome's Progress lines were not all rewritten"
+
+  # --- QUEUE.md (FR15), DONE.md for the ticked slices, next_id ----------------------------------
+  backup_q="$TMPD/QUEUE.bak"; cp "$QUEUE" "$backup_q"
+  backup_c="$TMPD/config.bak"; cp "$CONFIG" "$backup_c"
+  paths="QUEUE.md config.yml $item_rel"
+  awk -F'|' -v OFS='|' -v idc="$Q_ID" -v nc="$Q_NEXT" -v sc="$Q_STATUS" -v id="$ID" -v nx="$fo_next" '
+    /^\|/ { v = $idc; gsub(/^ +| +$/, "", v); if (v == id) { $nc = " " nx " "; $sc = " ready " } }
+    { print }
+  ' "$backup_q" > "$QUEUE"
+  awk -v n="$NEXT_ID" '/^next_id:/ && !done { print "next_id: " n; done = 1; next } { print }' "$backup_c" > "$CONFIG"
+  if awk -F'\t' '$2 == "x" { f = 1 } END { exit !f }' "$plan"; then
+    [ -f "$DONE_F" ] || { cat "$backup_q" > "$QUEUE"; cat "$backup_c" > "$CONFIG"; split_undo "a ticked slice needs a DONE.md row and there is no DONE.md"; }
+    backup_d="$TMPD/DONE.bak"; cp "$DONE_F" "$backup_d"
+    DHEAD="$(header_of "$DONE_F")"
+    rows="$TMPD/done-rows"; : > "$rows"
+    for rel in $CHILD_RELS; do
+      [ "$(fm_value "$DIR/$rel" status)" = done ] || continue
+      printf '%s' "$DHEAD" | awk -F'|' -v id="$(fm_value "$DIR/$rel" id)" -v title="$(fm_value "$DIR/$rel" title)" \
+        -v type="$e_type" -v qa="$e_qa" -v today="$TODAY" -v rel="$rel" '{
+          out = "|"
+          for (i = 2; i < NF; i++) { v = $i; gsub(/^ +| +$/, "", v)
+            if (v == "ID") val = id; else if (v == "Title") val = title; else if (v == "Type") val = type
+            else if (v == "QA") val = qa; else if (v == "Closed") val = today; else if (v == "Item") val = "[" rel "](" rel ")"
+            else val = ""
+            out = out " " val " |" }
+          print out }' >> "$rows"
+    done
+    hdr_line="$(awk -v h="$DHEAD" '$0 == h { print NR; exit }' "$backup_d")"
+    awk -v at="$hdr_line" -v rowsf="$rows" 'NR == at + 1 { print; while ((getline r < rowsf) > 0) print r; next } { print }' "$backup_d" > "$DONE_F"
+    paths="$paths DONE.md"
+  fi
+  # shellcheck disable=SC2086
+  git -C "$DIR" add -- $CHILD_RELS
+  STAGED="$CHILD_RELS"
+  # shellcheck disable=SC2086
+  commit_paths "Split $ID into its slices:$summary" $paths $CHILD_RELS || {
+    cat "$backup_q" > "$QUEUE"; cat "$backup_c" > "$CONFIG"; [ -z "${backup_d:-}" ] || cat "$backup_d" > "$DONE_F"
+    split_undo "the commit did not land"
+  }
+  CREATED=""; STAGED=""
+  echo "split $ID into$summary; next_id: $NEXT_ID"
   echo "$ID"
   exit 0
 fi
