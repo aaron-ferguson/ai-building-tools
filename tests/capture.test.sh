@@ -359,7 +359,8 @@ split_fresh() {
 }
 entries() { "$(BL)/next" --ac-digest "$1" | sed 's/^ac_digest: *//'; }
 pick() { printf '%s\n' $1 | awk -F= -v want=" $2 " 'index(want, " " $1 " ")' | tr '\n' ' '; }
-child() { ls "$(BL)/items/$1-"*.md 2>/dev/null | head -1; }
+# /dev/null when absent: an awk given no file name reads stdin, and a refused split mints no child.
+child() { c="$(ls "$(BL)/items/$1-"*.md 2>/dev/null | head -1)"; printf '%s' "${c:-/dev/null}"; }
 
 echo
 echo "0243 AC4 — capture --split mints one child per slice, each AC in one child with its digest, in one commit"
