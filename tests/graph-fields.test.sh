@@ -121,11 +121,11 @@ in_block "relates: is undirected and carries no scheduling meaning" \
   "$RELATES" "no scheduling meaning"
 
 echo
-echo "FR2 — the project/task rule, in \`parent:\`'s own block, so the field is not added without what it means"
-in_block "a ticket with children is a project" "$PARENT" "a ticket with children is a project"
-in_block "a project is never ranked, claimed, or built" "$PARENT" "never ranked, claimed, or built"
-in_block "a project holds the outcome and the scope" "$PARENT" "holds the outcome"
-in_block "a ticket with no children is a task" "$PARENT" "a ticket with no children is a task"
+echo "FR2 — the outcome/slice rule (0243 FR14), in \`parent:\`'s own block, so the field is not added without what it means"
+# 0243 FR14 inverted the rule: only outcomes are ranked, and a child is a slice reached through its
+# parent. The project/task assertions were the wording the person rejected, and per CLAUDE.md,
+# *Tests*, a prose guard that reds on a correct rewording is deleted, not re-anchored.
+in_block "an epic holds the outcome" "$PARENT" "holds the outcome"
 
 echo
 echo "FR4 — children are derived, never stored, and \`parent:\`'s block says why"

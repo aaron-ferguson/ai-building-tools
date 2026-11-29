@@ -4340,6 +4340,121 @@ echo "0242 AC91 — the --drive usage names design's hand-off to queue"
 out="$(run_next --help)" && rc=0 || rc=$?
 assert_contains     "names design beside verify and develop" "$out" 'a verify, develop or design sent to next: queue'
 
+# --- 0243 S1: an outcome's slices are child tickets, and only outcomes are ranked ----------------
+# $1 id, $2 next, $3 status, $4 parent (empty for none)
+add_child() {
+  cat > "$FIX/.tickets/items/$1-fixture.md" <<ITEM
+---
+id: "$1"
+title: Slice $1
+next: $2
+status: $3
+qa_level: unit
+size: s
+parent: ${4:+"$4"}
+blocked_by: []
+expects:
+  - some/file.md  # new
+claimed_by:
+claimed_at:
+touches:
+---
+
+## Acceptance criteria
+
+- [ ] AC1 — slice $1 holds
+ITEM
+}
+# The AC7 fixture: outcome 0010 ranked above an unsliced 0020, slices 0011 (develop) and 0012 (design).
+epic_fixture() {
+  scaffold
+  add_row 0010 "Outcome" develop ready ""
+  add_row 0020 "Plain" develop ready ""
+  cat > "$FIX/.tickets/items/0010-fixture.md" <<'ITEM'
+---
+id: "0010"
+title: Outcome
+next:
+status: active
+parent:
+blocked_by: []
+claimed_by:
+---
+
+## Outcome
+
+The whole of it.
+
+## Progress
+
+- [ ] S1 — 0011 — the first slice
+- [ ] S2 — 0012 — the second slice
+ITEM
+  add_child 0011 develop ready 0010
+  add_child 0012 design ready 0010
+  add_item 0020 ready '[]'
+}
+
+echo "0243 AC7 — an outcome is taken through its first takeable child, at the stage asked"
+epic_fixture
+seal
+out="$(run_next)"
+assert_contains     "bare ./next offers the first open child" "$out" 'TAKEABLE:  0011 | Slice 0011 | develop | ready'
+assert_not_contains "and never the outcome itself" "$out" 'TAKEABLE:  0010'
+assert_contains     "row 1 says the outcome is taken through its slices" "$out" '0010 | Outcome | develop | ready — not takeable: an outcome, taken through its slices'
+out="$(run_next develop)"
+assert_contains     "./next develop takes 0011" "$out" 'TAKE      0011 | Slice 0011 |'
+assert_not_contains "not the outcome" "$out" 'TAKE      0010'
+out="$(run_next design)"
+assert_contains     "./next design takes 0012, under a row whose Next reads develop" "$out" 'TAKE      0012 | Slice 0012 |'
+add_child 0011 develop in-progress 0010
+sed -i 's/^claimed_by:$/claimed_by: aa11/' "$FIX/.tickets/items/0011-fixture.md"
+seal
+out="$(run_next develop)"
+assert_contains     "a held child is skipped, and the next ranked outcome taken" "$out" 'TAKE      0020 |'
+assert_contains     "and the held child shows among the claimed files" "$out" '  0011 [aa11]'
+
+echo "0243 AC8 — --drift reports an epic's family out of shape, and nothing on a well-formed one"
+epic_fixture
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_rc           "a well-formed epic is no drift" "$rc" 0 "$out"
+assert_not_contains "nothing about 0010-0012" "$out" 'DRIFT'
+add_child 0013 develop ready 0010
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_rc_nonzero   "an unlisted child exits non-zero" "$rc" "$out"
+assert_contains     "and is named" "$out" 'DRIFT     0013 | parent: 0010, whose Progress does not list it'
+epic_fixture
+add_row 0012 "Slice 0012" design ready ""
+add_child 0014 develop ready 0011
+sed -i 's/^- \[ \] S2 — 0012 — the second slice$/&\n- [ ] S3 — 0015 — a slice with no file/' "$FIX/.tickets/items/0010-fixture.md"
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_rc_nonzero   "a malformed family exits non-zero" "$rc" "$out"
+assert_contains     "a child holding a row" "$out" 'DRIFT     0012 | a slice of 0010 holds a QUEUE.md row'
+assert_contains     "a third level" "$out" 'DRIFT     0014 | a third level: parent 0011 has parent 0010'
+assert_contains     "a listed id with no item" "$out" 'DRIFT     0010 | Progress lists 0015, and items/0015-*.md resolves to nothing'
+epic_fixture
+add_child 0012 design ready 0099
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_contains     "a listed id naming another parent" "$out" 'DRIFT     0010 | Progress lists 0012, whose parent: is 0099'
+epic_fixture
+add_child 0011 verify ready 0010
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_contains     "the row caches the first open child's stage (FR15)" "$out" 'DRIFT     0010 | row Next develop, item next: verify'
+scaffold
+add_row 0030 "Legacy project child" develop ready 0031
+add_item 0030 ready '[]'
+sed -i 's/^blocked_by:/parent: "0031"\nblocked_by:/' "$FIX/.tickets/items/0030-fixture.md"
+add_child 0031 develop ready 0032
+add_child 0032 develop ready ""
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_not_contains "a legacy parent: tree with no epic in it is left alone" "$out" 'third level'
+
 echo
 echo "$PASS passed, $FAIL failed"
 TALLIED=1

@@ -384,7 +384,9 @@ usage: ./next [<stage> | --waiting | --drift | --ac-digest <id> [--check] | --fi
                      a stamped ac_digest the criteria no longer match, and
                      a closed item keeping a token (done, withdrawn or rejected, claimed_by: set),
                      and an expects: path that exists nowhere and is not marked '# new' (one line
-                     per entry; correct the path, or mark it '# new' if the ticket creates it);
+                     per entry; correct the path, or mark it '# new' if the ticket creates it),
+                     and an epic's family out of shape (a child its ## Progress does not list, a
+                     listed id with no item or another parent, a child holding a row, a third level);
                      one line per row or item, exits 1 if any
   ./next --ac-digest <id> [--check]
                      the digest of the item's acceptance criteria, one key per ACn, as queue and
@@ -948,6 +950,9 @@ leg_state() {
   [ -n "$ls_item" ] || { printf 'unsliced'; return 0; }
   ls_slices="$(progress_slices "$ls_item")"
   [ -n "$ls_slices" ] || { printf 'unsliced'; return 0; }
+  # An epic's slices are child tickets, each with its own stage (0243 FR25): no leg of the epic
+  # itself is ever under way, so the legacy leg rules leave it alone.
+  [ -z "$(progress_children "$ls_item")" ] || { printf 'unsliced'; return 0; }
   ls_slice="$(fm "$ls_item" slice | tr -d "\"' ")"
   printf '%s\n' "$ls_slices" | awk -v s="$ls_slice" '
     $3 == 0 { left = 1 }
@@ -1017,6 +1022,58 @@ held_by() {
   printf '%s' "$hb_tok"
 }
 
+# --- outcomes and their slices (0243 FR12–FR17) --------------------------------------------------
+# A slice of an epic is a CHILD TICKET: its own id and item file, `parent:` naming the epic, and no
+# QUEUE.md row. Only outcomes are ranked (FR14). The epic's `## Progress` is the only record of
+# slice order, one line per child (FR13):
+#   - [ ] S<n> — <child id> — <what lands>
+# so an EPIC is an item with at least one line of that form. A `## Progress` whose lines carry no
+# child id is the legacy single-file shape (FR27), read by `progress_slices` above exactly as before.
+#
+# progress_children <item> — one line per child line, in file order: `<ticked 0|1> <id>`.
+progress_children() {
+  [ -n "$1" ] || return 0
+  awk '
+    /^## / { inp = ($0 == "## Progress"); next }
+    inp && /^- \[[ xX]\] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ {
+      t = (substr($0, 4, 1) != " ")
+      s = $0; sub(/^- \[[ xX]\] S[0-9]+ — /, "", s)
+      print t, substr(s, 1, 4)
+    }
+  ' "$1"
+}
+
+# first_open_child <epic-id> — the first unticked child in `## Progress` order; the epic's row shows
+# its `next:`/`status:` (FR15).
+first_open_child() { progress_children "$(item_for "$1")" | awk '$1 == 0 { print $2; exit }'; }
+
+# Every id a read walks, in rank order, tagged: `R` an outcome with no children, `E` an epic, and
+# under each epic `C` for each unticked child in `## Progress` order. Computed once: the table does
+# not change during a read, and a take loop asks for it per candidate.
+scope_compute() {
+  for sc_id in $(all_ids); do
+    sc_kids="$(progress_children "$(item_for "$sc_id")")"
+    if [ -n "$sc_kids" ]; then
+      printf 'E %s\n' "$sc_id"
+      printf '%s\n' "$sc_kids" | awk '$1 == 0 { print "C", $2 }'
+    else
+      printf 'R %s\n' "$sc_id"
+    fi
+  done
+}
+SCOPE="$(scope_compute)"
+# What a take offers (FR16): an epic's row is replaced by its open children, and the epic itself is
+# never a candidate, since it holds no AC of its own.
+candidate_ids() { printf '%s\n' "$SCOPE" | awk '$1 != "E" && NF { print $2 }'; }
+# What a session can hold: every candidate and every epic (`queue` claims one, FR19).
+owned_ids() { printf '%s\n' "$SCOPE" | awk 'NF { print $2 }'; }
+is_epic_id() { printf '%s\n' "$SCOPE" | awk -v id="$1" '$1 == "E" && $2 == id { f = 1 } END { exit !f }'; }
+
+# A candidate's stage, state and title: its row's cells, or for a child, which has no row, its item's.
+cand_next()   { cd_row="$(row_for "$1")"; if [ -n "$cd_row" ]; then field "$cd_row" "$NEXT";   else fm "$(item_for "$1")" next;   fi; }
+cand_status() { cd_row="$(row_for "$1")"; if [ -n "$cd_row" ]; then field "$cd_row" "$STATUS"; else fm "$(item_for "$1")" status; fi; }
+cand_title()  { cd_row="$(row_for "$1")"; if [ -n "$cd_row" ]; then field "$cd_row" "$TITLE";  else fm "$(item_for "$1")" title;  fi; }
+
 # The first line of an item's `## Waiting on` section — the question, without opening the ticket.
 #
 # A section written as the FR14 decision brief (0231) opens on `### Outcome`, so its first line is a
@@ -1079,8 +1136,8 @@ problem_line() {
 # the item, nothing held collides with its `expects:`, and an exclusive row waits while anything is
 # held. Bare `./next` uses it to answer "what can I take?" beside row 1 (0242 FR27, FR30).
 not_takeable_because() {
-  nt_row="$(row_for "$1")"
-  nt_stage="$(field "$nt_row" "$NEXT")"
+  if is_epic_id "$1"; then printf 'an outcome, taken through its slices'; return 0; fi
+  nt_stage="$(cand_next "$1")"
   case "$nt_stage" in
     queue|design|develop|verify) : ;;
     *) printf "stage '%s' is not one a session takes" "$nt_stage"; return 0 ;;
@@ -1088,7 +1145,7 @@ not_takeable_because() {
   nt_ob="$(open_blockers_of "$1")"
   if [ -n "$nt_ob" ]; then printf 'blocked by %s' "${nt_ob% }"; return 0; fi
   if nt_tok="$(held_by "$1")"; then printf 'held by [%s]' "$nt_tok"; return 0; fi
-  nt_written="$(field "$nt_row" "$STATUS")"
+  nt_written="$(cand_status "$1")"
   case "$nt_written" in
     ready|blocked) : ;;
     waiting)
@@ -1100,7 +1157,7 @@ not_takeable_because() {
   nt_clash="$(collision_report "$1" "$nt_exp" | head -1)"
   if [ -n "$nt_clash" ]; then printf 'collides with a held file: %s' "${nt_clash#COLLIDES  $1 | }"; return 0; fi
   if contains_word '*' "$nt_exp"; then
-    for nt_x in $(all_ids); do
+    for nt_x in $(owned_ids); do
       [ "$nt_x" != "$1" ] || continue
       if held_by "$nt_x" >/dev/null; then printf 'expects "*", an exclusive claim, and %s is held' "$nt_x"; return 0; fi
     done
@@ -1183,11 +1240,11 @@ declared_scope() {
 # listed as `[no token]`, which reads as a claim where `--drift` calls it drift.
 show_claimed() {
   busy=""
-  for cid in $(all_ids); do
+  for cid in $(owned_ids); do
     ctok="$(held_by "$cid")" || continue
     # An empty `touches:` here is ambiguous — not yet declared, or released as the row closes — and
     # nothing can tell them apart, so `declared_scope` says so rather than implying the row is free.
-    busy="$busy  $cid [$ctok] $(declared_scope "$(item_for "$cid")" "$(field "$(row_for "$cid")" "$NEXT")")
+    busy="$busy  $cid [$ctok] $(declared_scope "$(item_for "$cid")" "$(cand_next "$cid")")
 "
   done
   [ -n "$busy" ] || return 0
@@ -1211,7 +1268,7 @@ show_claimed() {
 #
 # $1 the candidate's id, $2 its `expects:` list.
 collision_report() {
-  for hid in $(all_ids); do
+  for hid in $(owned_ids); do
     htok="$(held_by "$hid")" || continue
     htouches="$(fm_list "$(item_for "$hid")" touches)"
     # An EXCLUSIVE CLAIM — `touches: "*"` — holds the whole tree, so it collides with every
@@ -1262,7 +1319,7 @@ fi
 # --- --drift ----------------------------------------------------------------------------------
 # A row and the item behind it are two records of one ticket, and only one of them is authoritative
 # on each field. This names every row where the two disagree, so the staleness is visible without
-# opening a ticket. Nine classes, and this comment is the one place they are listed — `usage()`
+# opening a ticket. Thirteen classes — nine here, 10–13 at the epic walk below — and these comments are the one place they are listed — `usage()`
 # names them in a line, and the prose that cites this mode cites the contract rather than copying
 # it (0115 FR6):
 #
@@ -1310,6 +1367,35 @@ fi
 # class. Prints one line per drifted row and returns 1 if any drifted, 0 if none — the return is
 # the report's verdict, so a caller that only wants the verdict discards the output rather than
 # re-deriving it. `dr_` prefixes because sh has no locals and both callers loop over `id`.
+# family_report — classes 10, 11 and 13 as `<kind> <id> <id> [<id>]` lines, from one pass over
+# `items/`. An id is the file name's, as `item_for` resolves it.
+family_report() {
+  awk '
+    FNR == 1 { id = FILENAME; sub(/.*\//, "", id); id = substr(id, 1, 4); seen[id] = 1
+               fm = ($0 == "---"); inp = 0; next }
+    fm && /^---$/ { fm = 0; next }
+    fm && /^parent:/ { v = $0; sub(/^parent:[ \t]*/, "", v); sub(/[ \t]#.*$/, "", v); gsub(/["\047 \t]/, "", v)
+                       if (v != "") par[id] = v; next }
+    fm { next }
+    /^## / { inp = ($0 == "## Progress"); next }
+    inp && /^- \[[ xX]\] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ {
+      s = $0; sub(/^- \[[ xX]\] S[0-9]+ — /, "", s); k = substr(s, 1, 4)
+      epic[id] = 1; n++; ke[n] = id; kk[n] = k; listed[id SUBSEP k] = 1
+    }
+    END {
+      for (i = 1; i <= n; i++) {
+        if (!(kk[i] in seen)) print "missing", ke[i], kk[i]
+        else if (par[kk[i]] != ke[i]) print "other", ke[i], kk[i], (par[kk[i]] == "" ? "empty" : par[kk[i]])
+      }
+      for (c in par) {
+        p = par[c]
+        if ((p in epic) && !((p SUBSEP c) in listed)) print "unlisted", c, p
+        if ((p in par) && ((p in epic) || (par[p] in epic))) print "third", c, p, par[p]
+      }
+    }
+  ' "$DIR"/items/*.md 2>/dev/null | sort
+}
+
 drift_report() {
   dr_drifted=0
   for dr_id in $(all_ids); do
@@ -1318,6 +1404,16 @@ drift_report() {
     written="$(field "$row" "$STATUS")"
     derived="$(derived_of "$id")"
     item="$(item_for "$id")"
+    # An epic's row caches its first open child's stage and state (0243 FR15), so classes 3–6 read
+    # that child: the epic's own `next:` is empty and its `status:` is `active` by design.
+    dr_src="$item"
+    dr_hid="$id"
+    dr_epic=""
+    if [ -n "$item" ] && [ -n "$(progress_children "$item")" ]; then
+      dr_epic=1
+      dr_hid="$(first_open_child "$id")"
+      dr_src="$(item_for "$dr_hid")"
+    fi
 
     # Only `blocked` is derived. `waiting` is cleared by a person and `in-progress` by a claim, so
     # neither can drift against the graph — but a row sitting at either WITH an open blocker is
@@ -1332,18 +1428,21 @@ drift_report() {
       printf 'DRIFT     %s | written %s, derived blocked — blocked_by still open: %s\n' \
         "$id" "$written" "$(open_blockers_of "$id")"
       dr_drifted=1
-    elif [ "$(field "$row" "$NEXT")" != "$(fm "$item" next)" ]; then
-      printf 'DRIFT     %s | row Next %s, item next: %s — the row and its item disagree about the stage\n' \
-        "$id" "$(field "$row" "$NEXT")" "$(fm "$item" next)"
+    elif [ -n "$dr_epic" ] && [ -z "$dr_hid" ]; then
+      printf 'DRIFT     %s | every slice line under Progress is ticked, and the outcome still holds a row — close it to DONE.md\n' "$id"
       dr_drifted=1
-    elif [ "$written" != "$(fm "$item" status)" ]; then
-      printf 'DRIFT     %s | row Status %s, item status: %s — the row and its item disagree about the status\n' \
-        "$id" "$written" "$(fm "$item" status)"
+    elif [ "$(field "$row" "$NEXT")" != "$(fm "$dr_src" next)" ]; then
+      printf 'DRIFT     %s | row Next %s, item next: %s — the row and its item disagree about the stage%s\n' \
+        "$id" "$(field "$row" "$NEXT")" "$(fm "$dr_src" next)" "${dr_epic:+ (first open slice $dr_hid)}"
       dr_drifted=1
-    elif [ "$written" = "in-progress" ] && ! held_by "$id" >/dev/null; then
+    elif [ "$written" != "$(fm "$dr_src" status)" ]; then
+      printf 'DRIFT     %s | row Status %s, item status: %s — the row and its item disagree about the status%s\n' \
+        "$id" "$written" "$(fm "$dr_src" status)" "${dr_epic:+ (first open slice $dr_hid)}"
+      dr_drifted=1
+    elif [ "$written" = "in-progress" ] && ! held_by "$dr_hid" >/dev/null; then
       printf 'DRIFT     %s | row Status in-progress, item claimed_by: empty — nobody holds it\n' "$id"
       dr_drifted=1
-    elif [ "$written" != "in-progress" ] && dtok="$(held_by "$id")"; then
+    elif [ "$written" != "in-progress" ] && dtok="$(held_by "$dr_hid")"; then
       printf 'DRIFT     %s | row Status %s, item claimed_by: %s — held, and the row does not say so\n' \
         "$id" "$written" "$dtok"
       dr_drifted=1
@@ -1377,6 +1476,34 @@ drift_report() {
     printf 'DRIFT     %s | status %s, item claimed_by: %s — a closed item keeps its token; clear claimed_by:\n' \
       "$dr_cid" "$dr_status" "$dr_tok"
     dr_drifted=1
+  done
+  # Classes 10–13, the two-level shape (0243 FR17), walking `items/` because a child has no row.
+  # Only an EPIC's family is judged: a legacy `parent:` tree of ranked children predates FR14, and
+  # reporting it would stop `--drive` on every backlog written before the change.
+  #  10. a child whose `parent:` names an epic whose `## Progress` does not list it
+  #  11. a `## Progress` id whose item is missing, or whose `parent:` names another ticket
+  #  12. a child of an epic that holds a QUEUE.md row — a slice is reached only through its outcome
+  #  13. a third level: an item whose parent has a parent, where either of the two is an epic
+  # One awk pass over every item rather than three reads per file: this walk is the whole of
+  # `items/`, and per-file reads cost `--drift` (and `--drive`, which shares it) seconds per call.
+  dr_fam="$(family_report)"
+  if [ -n "$dr_fam" ]; then
+    dr_drifted=1
+    printf '%s\n' "$dr_fam" | while read -r dr_kind dr_a dr_b dr_c; do
+      case "$dr_kind" in
+        missing) printf 'DRIFT     %s | Progress lists %s, and items/%s-*.md resolves to nothing\n' "$dr_a" "$dr_b" "$dr_b" ;;
+        other)   printf 'DRIFT     %s | Progress lists %s, whose parent: is %s — a slice names the outcome that lists it\n' "$dr_a" "$dr_b" "$dr_c" ;;
+        unlisted) printf 'DRIFT     %s | parent: %s, whose Progress does not list it — add its S<n> line, or clear parent:\n' "$dr_a" "$dr_b" ;;
+        third)   printf 'DRIFT     %s | a third level: parent %s has parent %s — an outcome holds slices, and a slice holds none\n' "$dr_a" "$dr_b" "$dr_c" ;;
+      esac
+    done
+  fi
+  for dr_k in $(printf '%s\n' "$SCOPE" | awk '$1 == "E" { print $2 }'); do
+    for dr_c in $(progress_children "$(item_for "$dr_k")" | awk '{ print $2 }'); do
+      [ -n "$(row_for "$dr_c")" ] || continue
+      printf 'DRIFT     %s | a slice of %s holds a QUEUE.md row — only outcomes are ranked; remove the row\n' "$dr_c" "$dr_k"
+      dr_drifted=1
+    done
   done
   return "$dr_drifted"
 }
@@ -2486,9 +2613,11 @@ if [ -n "${1:-}" ]; then
 
   took=0
   collided=0
-  for id in $(ids_where "$NEXT" "$stage"); do
-    row="$(row_for "$id")"
-    written="$(field "$row" "$STATUS")"
+  # Candidates, not rows (0243 FR16): an epic's row stands for its open children, each at its own
+  # `next:`, so a child at `design` is found under a row whose Next cell shows a sibling's `develop`.
+  for id in $(candidate_ids); do
+    [ "$(cand_next "$id")" = "$stage" ] || continue
+    written="$(cand_status "$id")"
     # `ready` and `blocked` are both candidates, because `blocked` is derived and the column only
     # caches it. Trusting the cache is the asymmetric half of the defect: a stale `blocked` hides
     # takeable work and no reader ever notices, where a stale `ready` is caught one line below.
@@ -2538,7 +2667,7 @@ if [ -n "${1:-}" ]; then
     # The entry must be exactly `*` — `tests/*.test.sh` is a glob naming files, not the whole tree.
     if contains_word '*' "$exp"; then
       xheld=""
-      for xid in $(all_ids); do
+      for xid in $(owned_ids); do
         [ "$xid" != "$id" ] || continue
         xtok="$(held_by "$xid")" || continue
         xheld="$xheld $xid [$xtok]"
@@ -2557,7 +2686,7 @@ if [ -n "${1:-}" ]; then
     take_close_by="$(fm "$it" close_by)"
     [ -n "$take_close_by" ] || take_close_by=verify
     printf 'TAKE      %s | %s | size %s | qa %s | close %s\n' \
-      "$id" "$(field "$row" "$TITLE")" "$(fm "$it" size)" "$(fm "$it" qa_level)" "$take_close_by"
+      "$id" "$(cand_title "$id")" "$(fm "$it" size)" "$(fm "$it" qa_level)" "$take_close_by"
     printf 'EXPECTS   %s\n' "${exp:-not predicted — check this one by hand}"
     took=1
     break
@@ -2610,13 +2739,13 @@ else
 fi
 if [ -n "$row1_why" ]; then
   first_takeable=""
-  for tid in $(all_ids); do
+  # Candidates, so a ranked epic answers with its first takeable child (0243 FR16), never itself.
+  for tid in $(candidate_ids); do
     [ -n "$(not_takeable_because "$tid")" ] || { first_takeable="$tid"; break; }
   done
   if [ -n "$first_takeable" ]; then
-    trow="$(row_for "$first_takeable")"
-    printf 'TAKEABLE:  %s | %s | %s | %s\n' "$first_takeable" "$(field "$trow" "$TITLE")" \
-      "$(field "$trow" "$NEXT")" "$(field "$trow" "$STATUS")"
+    printf 'TAKEABLE:  %s | %s | %s | %s\n' "$first_takeable" "$(cand_title "$first_takeable")" \
+      "$(cand_next "$first_takeable")" "$(cand_status "$first_takeable")"
   else
     printf 'TAKEABLE:  none — no row is takeable at any stage\n'
   fi

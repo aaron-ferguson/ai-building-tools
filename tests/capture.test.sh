@@ -283,6 +283,67 @@ assert_contains "names the holder" "$ERR" "claimed by [ab12]"
 assert_eq "and changes nothing" "$(fingerprint)" "$fp"
 assert_eq "and commits nothing" "$(commits)" "$before"
 
+echo "0243 AC9 — a slice draft takes no rank, joins its outcome's ## Progress, and two levels is the cap"
+epic_fresh() {
+  fresh
+  printf '| 0010 | Outcome | develop | ready |  |\n' >> "$(BL)/QUEUE.md"
+  printf -- '---\nid: "0010"\ntitle: Outcome\nnext:\nstatus: active\nparent:\nblocked_by: []\nclaimed_by:\n---\n\n## Outcome\n\nAll of it.\n\n## Progress\n\n- [ ] S1 — 0011 — first\n- [ ] S2 — 0012 — second\n\n## Notes & decisions\n' > "$(BL)/items/0010-outcome.md"
+  item_md 0011 "Slice one" develop ready | sed 's/^parent:$/parent: "0010"/' > "$(BL)/items/0011-slice-one.md"
+  item_md 0012 "Slice two" design ready | sed 's/^parent:$/parent: "0010"/' > "$(BL)/items/0012-slice-two.md"
+  git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m epic
+}
+epic_fresh
+item_md NNNN "Grandchild" develop ready | sed 's/^parent:$/parent: "0011"/' > "$FIX/draft"
+fp="$(fingerprint)"; before="$(commits)"
+run "$FIX/draft"
+assert_nonzero "a draft whose parent has a parent exits non-zero" "$RC" "$ERR"
+assert_contains "names the two-level cap" "$ERR" "the hierarchy is two levels"
+assert_eq "mints no id and changes nothing" "$(fingerprint)" "$fp"
+assert_eq "and commits nothing" "$(commits)" "$before"
+item_md NNNN "Third slice" develop ready | sed 's/^parent:$/parent: "0010"/' > "$FIX/draft"
+run "$FIX/draft" top
+assert_nonzero "a slice draft given a rank position exits non-zero" "$RC" "$ERR"
+assert_contains "and says a slice takes none" "$ERR" "takes no rank position"
+assert_eq "and changes nothing" "$(fingerprint)" "$fp"
+run "$FIX/draft"
+assert_eq "a slice draft with no position captures" "$RC" 0
+assert_eq "minted after the disk's highest id" "$(printf '%s\n' "$OUT" | tail -1)" 0013
+assert_contains "its S3 line is appended to the outcome's ## Progress" "$(cat "$(BL)/items/0010-outcome.md")" '- [ ] S2 — 0012 — second
+- [ ] S3 — 0013 — Third slice'
+assert_eq "and no QUEUE.md row is added" "$(data_ids)" "0001 0003 0010 "
+assert_eq "all in one commit" "$(commits)" "$((before + 1))"
+assert_eq "which carries the item, the outcome and config.yml (the row is unchanged: 0011 is still first open)" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sort | tr '\n' ' ')" \
+  ".tickets/config.yml .tickets/items/0010-outcome.md .tickets/items/0013-third-slice.md "
+assert_eq "and leaves the tree clean" "$(git -C "$FIX/repo" status --porcelain)" ""
+assert_contains "and the item keeps its parent:" "$(cat "$(BL)/items/0013-third-slice.md")" 'parent: "0010"'
+
+echo "0243 FR15/FR29 — the first open slice sets its outcome's row; a single-file parent is refused"
+fresh
+printf '| 0010 | Outcome | develop | ready |  |\n' >> "$(BL)/QUEUE.md"
+printf -- '---\nid: "0010"\ntitle: Outcome\nnext:\nstatus: active\nparent:\nclaimed_by:\n---\n\n## Progress\n\n- [x] S1 — 0011 — done one\n' > "$(BL)/items/0010-outcome.md"
+item_md 0011 "Done one" develop done | sed 's/^parent:$/parent: "0010"/' > "$(BL)/items/0011-done-one.md"
+git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m epic
+item_md NNNN "Next one" design ready | sed 's/^parent:$/parent: "0010"/' > "$FIX/draft"
+run "$FIX/draft"
+assert_eq "captures" "$RC" 0
+assert_contains "the outcome's row now shows the new first open slice" "$(cat "$(BL)/QUEUE.md")" '| 0010 | Outcome | design | ready |  |'
+fresh
+printf -- '---\nid: "0003"\ntitle: Three\nnext: develop\nstatus: ready\nparent:\nclaimed_by:\n---\n\n## Progress\n\n- [ ] S1 — a legacy slice — discharges AC1\n' > "$(BL)/items/0003-three.md"
+git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m legacy
+item_md NNNN "Child of legacy" develop ready | sed 's/^parent:$/parent: "0003"/' > "$FIX/draft"
+fp="$(fingerprint)"
+run "$FIX/draft"
+assert_nonzero "a parent in the single-file sliced shape is refused" "$RC" "$ERR"
+assert_contains "and names the split" "$ERR" "./capture --split 0003"
+assert_eq "changing nothing" "$(fingerprint)" "$fp"
+fresh
+item_md NNNN "Unranked" develop ready > "$FIX/draft"
+fp="$(fingerprint)"
+run "$FIX/draft"
+assert_nonzero "an outcome draft with no position is still refused" "$RC" "$ERR"
+assert_eq "changing nothing" "$(fingerprint)" "$fp"
+
 echo
 echo "capture: $PASS passed, $FAIL failed"
 TALLIED=1

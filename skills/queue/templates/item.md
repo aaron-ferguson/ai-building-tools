@@ -16,7 +16,7 @@ next: queue | design | develop | verify
 # `waiting` and `blocked` are not one value because
 # different things clear them: a person answering, versus another ticket closing. Merged,
 # telling which would mean opening the ticket. Two values sit off the stack rank and so out of
-# this list: a project is `active` (see `parent:` below — its `next:` stays empty), and a dormant
+# this list: an epic is `active` (see `parent:` below — its `next:` stays empty), and a dormant
 # ticket in `SCHEDULED.md` is `scheduled` with a `wake:` date.
 status: ready | waiting | blocked | in-progress | done | withdrawn
 # What is checked, and by which runner. `unit`/`integration`/`e2e` are `testing-conventions.md`'s
@@ -59,10 +59,15 @@ source: user | agent | external:<report-id>
 # The graph. `parent:` points UP at the ticket this one belongs to — 0 or 1 id, never a list, and
 # the only stored edge in the hierarchy. Children are DERIVED, never stored: one `grep` over
 # `items/` finds them, and a stored reverse edge is a second place to update and the one that
-# goes stale. A ticket with children is a PROJECT — it holds the outcome, the scope and the
-# measure, and it is never ranked, claimed, or built, because its children carry the stages and
-# its row leaves `QUEUE.md`. A ticket with no children is a TASK, and tasks are where all the
-# work lives; a task becomes a project the moment it gains a child.
+# goes stale. Only OUTCOMES are ranked (0243 FR14): a ticket with no `parent:` is an outcome, has
+# a `QUEUE.md` row, and stays the same ticket in the same place when it gains children. A ticket
+# with a `parent:` is a SLICE of that outcome: it has no row, it is reached only through its
+# parent, and it carries its own stage, claim, criteria and evidence. An outcome with slices is an
+# EPIC: it holds the outcome, the problem, the NFRs and any FR its slices share, no AC of its own,
+# `status: active` and an empty `next:`; its row shows its first open slice's Next and Status, and
+# its `## Progress` is the only record of slice order, one `- [ ] S<n> — <child id> — <what lands>`
+# line per slice. Two levels only: a slice holds no slices, and `capture` refuses a draft whose
+# parent has a parent.
 parent:
 # The tickets that must close FIRST — a list of ids. These are this ticket's dependencies, and
 # never its dependents. This is what DERIVES `status: blocked` above, so an entry naming a ticket

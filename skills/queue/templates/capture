@@ -5,6 +5,7 @@
 # unlock, as one step (0242 FR5). `--restamp` re-stamps an existing item's ac_digest (FR9).
 #
 # Usage:  .tickets/capture <draft> <top|above:<row-id>|below:<row-id>> [--ranking <file>]
+#         .tickets/capture <draft-with-parent> [--ranking <file>]
 #         .tickets/capture --restamp <id>
 #         .tickets/capture --help
 #
@@ -34,6 +35,12 @@
 # that is no row; QUEUE.md, config.yml or RANKING.md uncommitted; a linked worktree; a branch other
 # than the shared one. A busy lock is retried for BACKLOG_LOCK_TRIES seconds (default 10), then
 # refused — never broken.
+#
+# **A draft with a `parent:` is a slice of that outcome** (0243 FR14, FR29): it takes no rank position
+# and refuses one, writes no QUEUE.md row, and appends `- [ ] S<n> — <id> — <title>` to the parent's
+# `## Progress` in the minting commit. When it is the parent's first open slice, the parent's row
+# takes its Next and Status (FR15). Two levels only: a parent that itself has a `parent:` is refused,
+# and so is a parent whose `## Progress` is still the single-file shape (split it first).
 #
 # See references/CONCURRENCY.md — 'Lock every write to the backlog directory'.
 
@@ -80,10 +87,12 @@ COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
 
 capture_usage() {
   echo "usage: capture <draft> <top|above:<row-id>|below:<row-id>> [--ranking <file>]"
+  echo "       capture <draft-with-parent> [--ranking <file>]"
   echo "       capture --restamp <id>"
   echo "  draft      a whole item file; its id: is replaced by the minted one, and it needs title:,"
   echo "             next:, status: and a '- [ ] AC1 —' line"
-  echo "  position   where the row goes in QUEUE.md — a queue judgement, so never defaulted"
+  echo "  position   where the row goes in QUEUE.md — a queue judgement, so never defaulted;"
+  echo "             a draft with parent: is a slice of that outcome, takes none and gets no row"
   echo "  --ranking  a file whose text is appended to RANKING.md: why the row sits there"
   echo "  --restamp  re-stamp ac_digest: on an unclaimed item from its criteria now, and commit it"
   echo "prints the new id as its last line"
@@ -106,8 +115,8 @@ case "${1:-}" in
     ;;
   ""|-*) capture_usage >&2; exit 2 ;;
   *)
-    [ $# -ge 2 ] || { capture_usage >&2; exit 2; }
-    DRAFT="$1"; POSITION="$2"; shift 2
+    DRAFT="$1"; shift
+    case "${1:-}" in ""|--ranking) : ;; *) POSITION="$1"; shift ;; esac
     while [ $# -gt 0 ]; do
       case "$1" in
         --ranking) [ $# -ge 2 ] && [ -n "$2" ] || { capture_usage >&2; exit 2; }; RANKFILE="$2"; shift 2 ;;
@@ -190,7 +199,23 @@ if [ "$MODE" = capture ]; then
   case "$D_NEXT" in queue|design|develop|verify) : ;; *) capture_refuse "the draft's next: is '$D_NEXT' — expected queue, design, develop or verify" ;; esac
   D_STATUS="$(fm_value "$DRAFT" status)"
   case "$D_STATUS" in ready|waiting|blocked) : ;; *) capture_refuse "the draft's status: is '$D_STATUS' — expected ready, waiting or blocked" ;; esac
+  D_PARENT="$(fm_value "$DRAFT" parent | tr -d "\"' ")"
+  EPIC=""
+  if [ -n "$D_PARENT" ]; then
+    case "$D_PARENT" in [0-9][0-9][0-9][0-9]) : ;; *) capture_refuse "the draft's parent: is '$D_PARENT' — expected a four-digit id" ;; esac
+    [ -z "$POSITION" ] || capture_refuse "it names parent: $D_PARENT, so it is a slice of that outcome and takes no rank position — drop '$POSITION'; only outcomes are ranked"
+    EPIC="$(ls "$DIR/items/$D_PARENT-"*.md 2>/dev/null | head -1 || true)"
+    [ -n "$EPIC" ] || capture_refuse "its parent: $D_PARENT has no item file"
+    gp="$(fm_value "$EPIC" parent | tr -d "\"' ")"
+    [ -z "$gp" ] || capture_refuse "its parent $D_PARENT is itself a slice of $gp — the hierarchy is two levels, an outcome and its slices; name $gp as the parent"
+    if awk '/^## /{ inp = ($0 == "## Progress"); next } inp && /^- \[[ xX]\] S[0-9]+[ \t]/ && !/^- \[[ xX]\] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ { f = 1 } END { exit !f }' "$EPIC"; then
+      capture_refuse "its parent $D_PARENT still holds its slices in one file (## Progress lines with no child id) — split it with ./capture --split $D_PARENT first"
+    fi
+    ANCHOR=""; SIDE=""; POSITION="parent:$D_PARENT"
+  fi
   case "$POSITION" in
+    parent:*) : ;;
+    "") capture_refuse "no position — expected 'top', 'above:<row-id>' or 'below:<row-id>', or a parent: in the draft" ;;
     top) ANCHOR=""; SIDE="" ;;
     above:[0-9][0-9][0-9][0-9]) ANCHOR="${POSITION#above:}"; SIDE=above ;;
     below:[0-9][0-9][0-9][0-9]) ANCHOR="${POSITION#below:}"; SIDE=below ;;
@@ -274,6 +299,7 @@ git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
 if [ "$MODE" = capture ]; then
   owned="QUEUE.md config.yml"
   [ -z "$RANKFILE" ] || owned="$owned RANKING.md"
+  [ -z "$EPIC" ] || owned="$owned items/$(basename "$EPIC")"
   # shellcheck disable=SC2086
   if ! git -C "$DIR" diff --quiet HEAD -- $owned 2>/dev/null; then
     echo "refusing to capture $ID: $(git -C "$DIR" diff --name-only HEAD -- $owned | tr '\n' ' ')holds uncommitted changes this commit would carry" >&2
@@ -416,6 +442,7 @@ new_row="$(printf '%s' "$QHEAD" | awk -F'|' -v id="$NEW" -v title="$TITLE" -v nx
     print out
   }')"
 queue_tmp="$TMPD/QUEUE.md"
+if [ -z "$EPIC" ]; then
 awk -F'|' -v hdr="$QHEAD" -v side="$SIDE" -v anchor="$ANCHOR" -v idc="$Q_ID" -v row="$new_row" '
   $0 == hdr && !seen { seen = 1; print; hdr_at = NR; next }
   side == "" && hdr_at && NR == hdr_at + 1 { print; print row; next }
@@ -424,6 +451,34 @@ awk -F'|' -v hdr="$QHEAD" -v side="$SIDE" -v anchor="$ANCHOR" -v idc="$Q_ID" -v 
     if (v == anchor && side == "below") { print; print row; next } }
   { print }
 ' "$QUEUE" > "$queue_tmp"
+else
+  # A slice (0243 FR29): no row of its own. Its line goes after the parent's last slice line, or
+  # closes the `## Progress` section, or opens one at the end of the file when there is none.
+  epic_tmp="$TMPD/epic.md"
+  awk -v id="$NEW" -v title="$TITLE" '
+    { line[NR] = $0 }
+    /^## / { if (inp) he = NR - 1; inp = ($0 == "## Progress"); if (inp) hs = NR; next }
+    inp && /^- \[[ xX]\] S[0-9]+[ \t]/ { last = NR; s = $0; sub(/^- \[[ xX]\] S/, "", s); sub(/[^0-9].*$/, "", s); if (s + 0 > max) max = s + 0 }
+    END {
+      if (inp && !he) he = NR
+      new = "- [ ] S" (max + 1) " — " id " — " title
+      if (!hs) { for (i = 1; i <= NR; i++) print line[i]; print ""; print "## Progress"; print ""; print new; exit }
+      at = last
+      if (!at) { at = he; while (at > hs && line[at] ~ /^[ \t]*$/) at-- }
+      for (i = 1; i <= NR; i++) { print line[i]; if (i == at) { if (!last && at == hs) print ""; print new } }
+    }
+  ' "$EPIC" > "$epic_tmp"
+  # The parent's row, when it has one, shows its first open slice's Next and Status (FR15).
+  first_open="$(awk '/^## /{ inp = ($0 == "## Progress"); next } inp && /^- \[ \] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ { s = $0; sub(/^- \[ \] S[0-9]+ — /, "", s); print substr(s, 1, 4); exit }' "$epic_tmp")"
+  if [ "$first_open" = "$NEW" ]; then fo_next="$D_NEXT"; fo_status="$D_STATUS"
+  else fo_item="$(ls "$DIR/items/$first_open-"*.md 2>/dev/null | head -1 || true)"
+       fo_next="$(fm_value "$fo_item" next)"; fo_status="$(fm_value "$fo_item" status)"; fi
+  Q_NEXT="$(column_in "$QHEAD" Next)"; Q_STATUS="$(column_in "$QHEAD" Status)"
+  awk -F'|' -v OFS='|' -v idc="$Q_ID" -v nc="$Q_NEXT" -v sc="$Q_STATUS" -v id="$D_PARENT" -v nx="$fo_next" -v st="$fo_status" '
+    /^\|/ { v = $idc; gsub(/^ +| +$/, "", v); if (v == id) { $nc = " " nx " "; $sc = " " st " " } }
+    { print }
+  ' "$QUEUE" > "$queue_tmp"
+fi
 
 if [ -n "$RANKFILE" ]; then
   ranking_tmp="$TMPD/RANKING.md"
@@ -434,8 +489,13 @@ fi
 unapplied=""
 [ "$(fm_value "$item" id)" = "$NEW" ] || unapplied="$unapplied id"
 "$DIR/next" --ac-digest "$NEW" --check >/dev/null 2>&1 || unapplied="$unapplied ac_digest"
-[ "$(awk -F'|' -v c="$Q_ID" -v id="$NEW" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) n++ } END { print n + 0 }' "$queue_tmp")" = 1 ] \
-  || unapplied="$unapplied QUEUE.row"
+rows_for_new="$(awk -F'|' -v c="$Q_ID" -v id="$NEW" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) n++ } END { print n + 0 }' "$queue_tmp")"
+if [ -z "$EPIC" ]; then
+  [ "$rows_for_new" = 1 ] || unapplied="$unapplied QUEUE.row"
+else
+  [ "$rows_for_new" = 0 ] || unapplied="$unapplied QUEUE.no-row"
+  [ "$(grep -c "^- \[ \] S[0-9]* — $NEW — " "$epic_tmp")" = 1 ] || unapplied="$unapplied Progress"
+fi
 grep -qx "next_id: $NEXT_ID" "$config_tmp" || unapplied="$unapplied next_id"
 [ -z "$unapplied" ] || { echo "the capture did not apply to:$unapplied — nothing has been written" >&2; exit 1; }
 
@@ -445,6 +505,12 @@ backup_c="$TMPD/config.bak"; cp "$CONFIG" "$backup_c"
 cat "$queue_tmp" > "$QUEUE"
 cat "$config_tmp" > "$CONFIG"
 paths="QUEUE.md config.yml $item_rel"
+if [ -n "$EPIC" ]; then
+  epic_rel="items/$(basename "$EPIC")"
+  backup_e="$TMPD/epic.bak"; cp "$EPIC" "$backup_e"
+  cat "$epic_tmp" > "$EPIC"
+  paths="$paths $epic_rel"
+fi
 if [ -n "$RANKFILE" ]; then
   backup_r="$TMPD/RANKING.bak"; cp "$RANKING" "$backup_r"
   cat "$ranking_tmp" > "$RANKING"
@@ -453,6 +519,7 @@ fi
 restore() {
   cat "$backup_q" > "$QUEUE"; cat "$backup_c" > "$CONFIG"
   [ -z "$RANKFILE" ] || cat "$backup_r" > "$RANKING"
+  [ -z "$EPIC" ] || cat "$backup_e" > "$EPIC"
 }
 # A path git has never seen cannot be named in `git commit -- <path>`; add it, and only it.
 git -C "$DIR" add -- "$item_rel"

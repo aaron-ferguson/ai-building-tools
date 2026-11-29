@@ -13,9 +13,10 @@ this file has drifted from that one before. `blocked` is derived from `blocked_b
 authored — this column only caches it, `./next --drift` reports where cache and graph disagree,
 and the graph wins.
 
-**Only tasks appear here.** A ticket with children is a *project*: never ranked, claimed or built,
-and its row leaves this file the moment it gains one (`templates/item.md`, `parent:`). Completed
-tickets move to `DONE.md`; dormant scheduled ones live in `SCHEDULED.md`.
+**Only outcomes appear here.** A ticket with a `parent:` is a *slice* of that outcome: it has no
+row, and `./next` reaches it through its outcome's `## Progress` (`templates/item.md`, `parent:`).
+An outcome keeps its row when it gains slices, and the row's Next and Status show its first open
+slice. Completed tickets move to `DONE.md`; dormant scheduled ones live in `SCHEDULED.md`.
 
 The columns are `ID`, `Title`, `Next`, `Status` and `Parent`, and there are no more: **the `ID`
 resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURRENCY.md`,
