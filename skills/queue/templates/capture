@@ -587,7 +587,7 @@ if [ "$MODE" = split ]; then
     "$DIR/next" --ac-digest "$s_id" --check >/dev/null 2>&1 || split_undo "child $s_id's stamp does not match its criteria"
     moved="$moved $got"
   done < "$plan"
-  [ "$(printf '%s\n' $moved | sed -n 's/=.*//p' | sort | tr '\n' ' ')" = "$(printf '%s\n' $SPLIT_KEYS | sort | tr '\n' ' ')" ] ||
+  [ "$(printf '%s\n' $moved | sed -n 's/=.*//p' | sort | tr '\n' ' ')" = "$(printf '%s\n' $SPLIT_KEYS | sed -n 's/^\(AC[0-9]*\).*/\1/p' | sort | tr '\n' ' ')" ] ||
     split_undo "the children do not hold every stamped criterion exactly once"
   [ -z "$("$DIR/next" --ac-digest "$ID" | sed 's/^ac_digest: *//')" ] || split_undo "a stamped criterion was left in the outcome"
   [ "$(grep -c "^- \[[ xX]\] S[0-9]* — [0-9][0-9][0-9][0-9] — " "$item")" = "$count" ] || split_undo "the outcome's Progress lines were not all rewritten"

@@ -444,6 +444,14 @@ run --split 0003
 assert_eq "with 0019 the highest id on disk (no octal reading), the split exits 0" "$RC" 0
 assert_eq "and mints 0020, 0021 and 0022" "$(ls "$(BL)/items" | sed -n 's/^\(002[0-9]\)-.*/\1/p' | tr '\n' ' ')" "0020 0021 0022 "
 
+split_fresh
+awk '/^## Progress/{print; print ""; print "- [ ] S1 — a decision — unspecified"; print "- [ ] S2 — another — unspecified"; skip=1; next} /^## /{skip=0} !skip' "$(BL)/items/0003-three.md" |
+  awk '/^## Acceptance criteria/{print; print ""; print "None yet."; skip=1; next} /^## /{skip=0} !skip' | sed 's/^ac_digest:.*/ac_digest:/' > "$FIX/t" && cat "$FIX/t" > "$(BL)/items/0003-three.md"
+git -C "$FIX/repo" commit -q -am "no criteria yet"
+run --split 0003
+assert_eq "an item with no criteria and only unspecified slices splits (exit 0)" "$RC" 0
+assert_eq "into two children at design" "$(grep -l '^next: design' "$(BL)/items/000"[89]-*.md 2>/dev/null | wc -l | tr -d ' ')" 2
+
 echo
 echo "0243 AC14 — capture --split refuses, names the cause, and leaves tree and history unchanged"
 split_refuses() { # split_refuses <label> <needle> [env...] — run the split on the committed fixture
