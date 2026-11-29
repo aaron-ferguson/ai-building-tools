@@ -3,7 +3,7 @@ id: "0244"
 title: Make sprint judge loops and likely loops itself, instead of ending a run on a bounce count
 type: feature
 next:
-status: active
+status: done
 qa_level: unit
 close_by: verify
 size: l
@@ -27,6 +27,7 @@ claimed_at:
 touches:
 slice:
 ac_digest:
+closed: 2026-11-29
 ---
 
 ## Outcome
@@ -157,7 +158,7 @@ FR1–FR6 are the outcome-level requirements queue wrote, kept. FR3 was reshaped
 one develop session's work (`product-definition-conventions.md` → "Slice Vertically and Thinly").
 
 - [x] S1 — 0248 — the loop signals, computed by `tools/sprint-ledger.sh loops` from the run log and the items at each outcome's commits; additive, so `--drive` still counts until S2 (FR7–FR13, FR6's S1 line)
-- [ ] S2 — 0249 — the switch: `--drive` stops counting and ignores `--bounces`, `skills/sprint/SKILL.md` makes judgement the default and names the run-log events, `bounce_max:`'s comment and the CHANGELOG (FR1, FR3–FR5, FR6's S2 line, FR14–FR17)
+- [x] S2 — 0249 — the switch: `--drive` stops counting and ignores `--bounces`, `skills/sprint/SKILL.md` makes judgement the default and names the run-log events, `bounce_max:`'s comment and the CHANGELOG (FR1, FR3–FR5, FR6's S2 line, FR14–FR17)
 
 ## QA plan
 

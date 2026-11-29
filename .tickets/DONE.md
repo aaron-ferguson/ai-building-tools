@@ -2,6 +2,8 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0244 | Make sprint judge loops and likely loops itself, instead of ending a run on a bounce count | feature | unit | 2026-11-29 | [items/0244-make-sprint-judge-loops-and-likely-loops-itself-instead-of.md](items/0244-make-sprint-judge-loops-and-likely-loops-itself-instead-of.md) |
+| 0249 | the switch: `--drive` stops counting and ignores `--bounces`, `skills/sprint/SKILL.md` makes judgement the default and names the run-log events, `bounce_max:`'s comment and the CHANGELOG (FR1, FR3–FR5, FR6's S2 line, FR14–FR17) | feature | unit | 2026-11-29 | [items/0249-the-switch-drive-stops-counting-and-ignores-bounces-skills.md](items/0249-the-switch-drive-stops-counting-and-ignores-bounces-skills.md) |
 | 0248 | the loop signals, computed by `tools/sprint-ledger.sh loops` from the run log and the items at each outcome's commits; additive, so `--drive` still counts until S2 (FR7–FR13, FR6's S1 line) | feature | unit | 2026-11-29 | [items/0248-the-loop-signals-computed-by-tools-sprint-ledger-sh-loops.md](items/0248-the-loop-signals-computed-by-tools-sprint-ledger-sh-loops.md) |
 | 0243 | Give each slice of an epic its own file, so claims, locks and revisits work per slice | feature | unit | 2026-11-29 | [items/0243-give-each-slice-of-an-epic-its-own-file-so-claims-locks-and.md](items/0243-give-each-slice-of-an-epic-its-own-file-so-claims-locks-and.md) |
 | 0247 | Name the child copy's failing case in sprint.test.sh's 0165 AC2 red, and remove the nondeterminism behind it | bug | unit | 2026-11-28 | [items/0247-name-the-child-copy-s-failing-case-in-sprint-test-sh-s-0165.md](items/0247-name-the-child-copy-s-failing-case-in-sprint-test-sh-s-0165.md) |

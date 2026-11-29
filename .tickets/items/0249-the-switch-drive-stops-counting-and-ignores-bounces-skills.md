@@ -2,8 +2,8 @@
 id: "0249"
 title: the switch: `--drive` stops counting and ignores `--bounces`, `skills/sprint/SKILL.md` makes judgement the default and names the run-log events, `bounce_max:`'s comment and the CHANGELOG (FR1, FR3–FR5, FR6's S2 line, FR14–FR17)
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 size:
@@ -13,10 +13,11 @@ parent: "0244"
 blocked_by: []
 relates: []
 expects:
-claimed_by: "617d"
-claimed_at: 2026-11-29T20:11:42Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=59f07451 AC3=729acd33 AC4=11a144c3 AC5=9bc207d6
+closed: 2026-11-29
 ---
 
 ## Outcome
@@ -67,21 +68,21 @@ Slice S2 of 0244. The outcome, the problem and the NFRs belong to the outcome: [
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a `tests/next.test.sh` fixture with an in-scope row bounced from verify to
+- [x] AC1 — Given a `tests/next.test.sh` fixture with an in-scope row bounced from verify to
   `next: develop` / `ready`, `bounce_max: 2`, and `--completed verify:<id> --bounces <id>=3`, when
   `./next --drive` runs, then it exits 0, prints `DISPATCH  develop <id>` and the `--bounces is ignored`
   NOTE, and prints no ESCALATE line; and with the row instead at `next: design` / `ready` it exits 0
   with no ESCALATE line. Red: today's `past_bound` arms exit 4.
-- [ ] AC3 — Given 0242's case, a `--completed design:<id>` hand-off to `next: queue` / `ready` in scope
+- [x] AC3 — Given 0242's case, a `--completed design:<id>` hand-off to `next: queue` / `ready` in scope
   with `--bounces <id>=3` and `bounce_max: 2`, when `./next --drive` runs, then it dispatches `queue`
   and prints no ESCALATE line. The same row out of scope, with no `--scope`, or after `--completed
   queue:<id>` still exits 4 on the stale-contract line. Red: 0242 FR72's bounded arm (0242 AC87's
   past-bound case).
-- [ ] AC4 — Given `skills/sprint/SKILL.md`, `skills/queue/templates/config.yml` and `./next --help` after
+- [x] AC4 — Given `skills/sprint/SKILL.md`, `skills/queue/templates/config.yml` and `./next --help` after
   the change, when verify reads the routing, escalation and run-log sections, then they state FR3, FR5,
   FR15, FR16 and FR17, no sentence ends a run on a bounce count, and the `--bounces` instruction is gone.
   A reading, not a guard (`CLAUDE.md`, *Tests*).
-- [ ] AC5 — Given the tree after S2, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then
+- [x] AC5 — Given the tree after S2, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then
   it exits 0. The 0234 and 0242 AC87 fixtures that asserted a `bounce_max` ESCALATE now assert the
   dispatch. Red: a fixture left asserting the escalation.
 
@@ -114,3 +115,37 @@ Slice S2 of 0244. The outcome, the problem and the NFRs belong to the outcome: [
     `bounce_max`", which this ticket makes false. One sentence changed.
 
 ## QA evidence
+
+**2026-11-29 (verify `617d`) — PASS.** Verified at `27c90d4` (HEAD after develop's hand-off).
+
+Conventions: ../ai-building-conventions
+Level: `qa_level: unit`. Commands run verbatim: `for t in tests/*.test.sh; do "$t" || exit 1; done`
+(configured `commands.unit`), plus `commands.unit_by_file` for attribution. No lint/typecheck configured.
+Copy executed: the repo copy (`skills/queue/templates/next`, which `tests/next.test.sh` runs); the
+installed plugin (0.9.52) is not under test. `ac_digest` matches (`./next --ac-digest 0249 --check`).
+Tree: `git status --porcelain` empty at Step 2 and at verdict; dirty set empty, so not advisory.
+No NFR table in this item or its outcome (0244); always-on pass from `CONVENTIONS_CORE.md` run on
+the diff (no machine-specific paths added, no new prose guard, company-agnostic).
+
+Clause table:
+
+| AC | Clause | Guard |
+|---|---|---|
+| AC1 | Given in-scope verify→`develop`/`ready`, `bounce_max: 2`, `--completed verify:<id> --bounces <id>=3` | `0249 AC1` fixture |
+| AC1 | exits 0 / prints `DISPATCH  develop <id>` / prints the `--bounces is ignored` NOTE / no ESCALATE | `0249 AC1` asserts each |
+| AC1 | row at `next: design`/`ready`: exits 0, no ESCALATE | `0249 AC1 — the row instead at next: design` (after verify, in scope, after develop) |
+| AC3 | Given `--completed design:<id>` → `queue`/`ready`, in scope, `--bounces <id>=3`, `bounce_max: 2` | `0249 AC3` fixture |
+| AC3 | dispatches `queue`, no ESCALATE | `0249 AC3` |
+| AC3 | out of scope / no `--scope` / after `--completed queue:<id>` → exit 4 stale-contract | `0242 AC87 / 0249 AC3` |
+| AC4 | routing, escalation and run-log sections state FR3, FR5, FR15–FR17; no count ends a run; `--bounces` instruction gone | reading |
+| AC5 | whole suite exits 0; 0234/0242 AC87 bound fixtures assert the dispatch | suite run |
+
+| AC | How checked | Result |
+|---|---|---|
+| AC1 | `tests/next.test.sh` `0249 AC1` cases (both). Mutation in a detached worktree at HEAD: `decide()` in `skills/queue/templates/next` escalates (exit 4) whenever `--bounces` was passed — the old past-bound behaviour at the AC's altitude. Red: all `0249 AC1` assertions (exits 0, re-dispatches develop, no ESCALATE, design-row arms). Control after restore-by-path: `848 passed, 0 failed`. | PASS |
+| AC3 | `0249 AC3` and `0242 AC87 / 0249 AC3` cases. Same `decide()` mutation reddened `0249 AC3` (exits 0, dispatches queue, no ESCALATE). Second mutation, the stale-contract `ESCALATE … went back to next: queue` arm turned into `DISPATCH  queue`: reddened all four `0242 AC87 / 0249 AC3` branches (out of scope, no `--scope`, after queue, after another stage). Mutation run tally: `807 passed, 41 failed`; control `848 passed, 0 failed`. | PASS |
+| AC4 | Read `skills/sprint/SKILL.md` Step 2 ("A re-entry is routed, never counted" + judgement guidance: `loops` after every outcome, LIKELY-LOOP addressed by re-dispatch/queue/design, escalate on recurrence after ADDRESSED or a person's fix, REVIEW and spend never an ending, escalations name ticket/evidence/what was tried, a person's fixed rule is followed), Step 5 (`loop_addressed` with `signal`/`action`/`reason`, `escalation_answered`, `scope_amended`, `tickets` array), Step 8 ("a loop it cannot address (Step 2)" replaces "repeated failure past `bounce_max`"). `grep -n -i 'bounces\|bounce_max'` over the skill: only "passed no `--bounces`, which it ignores" and "Weigh `REVIEW` (re-entries past `bounce_max`) … neither is an ending" — no instruction to pass `--bounces`, no sentence ending a run on a count. `./next --help`: "Every RE-ENTRY is routed and none is counted … the SUPERVISOR's judgement … bounce_max … an attention mark, never a cap"; `--bounces` accepted and ignored. `skills/queue/templates/config.yml` `bounce_max:` comment: attention not a cap, read by `loops` only, not `./next` (FR17). CHANGELOG `## Unreleased` carries the S2 notes. Step 8 states the loop escalation by cross-reference to Step 2 rather than restating it. | PASS (reading) |
+| AC5 | `for t in tests/*.test.sh; do "$t" \|\| exit 1; done` → `UNIT-DONE rc=0`. By-file run: 50 files, 50 tallies at `0 failed`, 0 `ABORTED`; `tests/next.test.sh`: `848 passed, 0 failed`. Fixtures `0249 AC5 (was 0234 AC14)` and `0249 AC3 (was 0242 AC87's past-bound case)` assert the dispatch, and the `decide()` mutation reddened them. | PASS |
+
+Release note: develop's three S2 lines under `## Unreleased` are the note (FR's scope names the
+CHANGELOG); checked against the behaviour and closed without `--note`.
