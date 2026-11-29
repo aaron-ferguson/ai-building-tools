@@ -2,8 +2,8 @@
 id: "0243"
 title: Give each slice of an epic its own file, so claims, locks and revisits work per slice
 type: feature
-next: verify
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 size: l
@@ -41,8 +41,8 @@ expects:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
   - CHANGELOG.md
-claimed_by: "b985"
-claimed_at: 2026-11-29T16:37:24Z
+claimed_by:
+claimed_at:
 touches:
 slice: S1
 ac_digest: AC1=17efa2a3 AC2=8fc3064d AC3=b068c01f AC4=5a85d7be AC5=38c21a6e AC6=11fcfb0d AC7=8c9edf6a AC8=32c3d92f AC9=4f596816 AC10=5a668450 AC11=c2ead87f AC12=bea9eaca AC13=63945aa0 AC14=5baec811
@@ -299,7 +299,7 @@ Outcome-level and fixed regardless of the shape; design sharpens their fixtures 
 **One outcome is one ticket, even across many sessions**; its slices are worked in order, each about
 one develop session's work (`product-definition-conventions.md` → "Slice Vertically and Thinly").
 
-- [ ] S1 — a slice is a child ticket, and the readers: `next` takes an outcome's first takeable child, `QUEUE.md` ranks only outcomes, `--drift` and `capture` know the two-level shape, and an unsliced ticket is unchanged (FR12–FR17, FR29) — discharges AC7, AC8, AC9
+- [x] S1 — a slice is a child ticket, and the readers: `next` takes an outcome's first takeable child, `QUEUE.md` ranks only outcomes, `--drift` and `capture` know the two-level shape, and an unsliced ticket is unchanged (FR12–FR17, FR29) — discharges AC7, AC8, AC9
 - [ ] S2 — claim, lock and release per child, an epic claim for `queue`, `close` ticking and closing the epic, and reopen as the revisit (FR18–FR21) — discharges AC1, AC3, AC10, AC11
 - [ ] S3 — the waiting exit, one build leg per outcome, and `--drive` per child in slice order with design beside develop (FR22–FR25) — discharges AC2, AC5, AC12, AC13
 - [ ] S4 — `capture --split` and the migration of the open sliced items, the legacy shape still reading, the skills, `CONCURRENCY.md` and 0242 S13's rules on the child model, and the CHANGELOG (FR26–FR28, FR8, FR11) — discharges AC4, AC6, AC14
@@ -470,3 +470,82 @@ script's own `tests/<script>.test.sh`.
     | AC9 "adds no `QUEUE.md` row" | row inserted for a child | red |
     | FR15 row shows first open child | row rewrite disabled | red |
     | AC9 "all in one commit" | asserted on `rev-list --count` (`before + 1`), not mutated | reasoned |
+
+## QA evidence
+
+### S1 leg — verify `b985`, 2026-11-29 — PASS (leg; no AC ticked)
+
+Conventions: ../ai-building-conventions (CONVENTIONS_CORE.md, via CLAUDE.md `@../ai-building-conventions/CONVENTIONS_CORE.md`)
+Level: `qa_level: unit`. Command, as configured: `for t in tests/*.test.sh; do "$t" || exit 1; done` → exit 0.
+Attribution run, `unit_by_file` form: 50 files, 50 tallies, none with a non-zero failed count, no `ABORTED`;
+`tests/next.test.sh` "834 passed, 0 failed", `tests/capture.test.sh` "capture: 87 passed, 0 failed".
+Copy executed: the repo templates at `00ef800` (tests copy `skills/queue/templates/{next,capture}` into
+fixtures); `.tickets/next` and `.tickets/capture` are byte-identical to them (`cmp`). The installed 0.9.52
+plugin differs in `next`, `capture`, `item.md` and `QUEUE.md`, as expected before a release.
+`./next --ac-digest 0243 --check`: "0243: ac_digest matches".
+Tree: `git status --porcelain` empty at Step 2 and after the last run, so the dirty set is empty and the
+intersection with the evidence set is empty: not advisory.
+
+Evidence set: `skills/queue/templates/next`, `skills/queue/templates/capture`, `.tickets/next`,
+`.tickets/capture`, `tests/next.test.sh` (0243 S1 block), `tests/capture.test.sh` (0243 AC9 and FR15/FR29
+blocks).
+
+**Clause table (leg ACs)**
+
+| AC | Clause | Kind |
+|---|---|---|
+| AC7 | Given the AC3 fixture with 0011 at develop `ready` and 0012 at design `ready`, and `QUEUE.md` holding only 0010's row | Given |
+| AC7 | `./next` runs … prints 0011 | predicate/object |
+| AC7 | `./next design` prints 0012 | predicate/object |
+| AC7 | Red: no candidate, because neither child has a row | red |
+| AC7 | Red: 0010 itself offered | red |
+| AC8 | Given the AC7 fixture plus a child 0013 with `parent: "0010"` that is absent from 0010's `## Progress` | Given |
+| AC8 | `./next --drift` names 0013 and exits non-zero | predicate/object |
+| AC8 | On the AC7 fixture alone it reports nothing about 0010–0012 | predicate |
+| AC9 | Given the AC7 fixture | Given |
+| AC9 | draft with `parent: "0011"`: exits non-zero, names the two-level cap, mints no id | predicate ×3 |
+| AC9 | draft with `parent: "0010"` and no rank position: mints the child | qualifier/predicate |
+| AC9 | appends its `S3` line to 0010's `## Progress` | predicate/object |
+| AC9 | adds no `QUEUE.md` row | predicate |
+| AC9 | all in one commit | qualifier |
+
+**Literal fixture.** The test fixtures for AC7 and AC9 hold extra unsliced rows (0020; 0001/0003) beyond
+"QUEUE.md holding only 0010's row". So the Given was also built verbatim in a scratch backlog (only 0010's row,
+the HEAD templates) and run:
+`./next` → `TAKEABLE:  0011 | Slice 0011 | develop | ready`, with row 1 `0010 … not takeable: an outcome, taken
+through its slices`; `./next design` → `TAKE      0012`; `./next --drift` → "no drift", rc 0; plus 0013 →
+`DRIFT     0013 | parent: 0010, whose Progress does not list it …`, rc 1; capture of a `parent: "0011"`
+draft → rc 1 "the hierarchy is two levels", no item, no commit, `next_id` unchanged; capture of a
+`parent: "0010"` draft with no position → rc 0, one commit touching only `items/0010-outcome.md` and
+`items/0013-third-slice.md`, `- [ ] S3 — 0013 — Third slice` appended, QUEUE.md still one row.
+
+**Mutations, each re-run by this pass in a detached worktree at HEAD (the shared tree was never mutated);
+each diff confirmed non-empty, each run tallied:**
+
+| Clause | Mutation (template) | Result |
+|---|---|---|
+| AC7 prints 0011 / no candidate | `candidate_ids` keeps only `R` (children dropped) | red, 831/3: "bare ./next offers the first open child", "./next develop takes 0011", "./next design takes 0012" |
+| AC7 0010 itself offered | `candidate_ids` keeps the epic | red, 829/5: "not the outcome", "./next develop takes 0011" |
+| AC7 `./next design` prints 0012 | take loop's stage filter removed | red, 829/5: "./next design takes 0012 …" |
+| AC8 names 0013, non-zero | `unlisted` never printed | red, 832/2: "an unlisted child exits non-zero", "and is named" |
+| AC8 reports nothing on a well-formed epic | every child reported as unlisted | red, 832/2: "a well-formed epic is no drift", "nothing about 0010-0012" |
+| AC9 names the cap, mints no id | grandparent refusal disabled | red, 77/10: "a draft whose parent has a parent exits non-zero", "names the two-level cap", "mints no id …" |
+| AC9 no rank position | position refusal disabled | red, 81/6: "a slice draft given a rank position exits non-zero" |
+| AC9 appends S3 | append removed from the Progress awk | red, 79/8: "its S3 line is appended …" (read-back also refuses) |
+| AC9 adds no row | row appended for the child | red, 79/8 (read-back refuses the capture) |
+| AC9 adds no row, read-back also off | row appended and `QUEUE.no-row` check disabled | red, 85/2: "and no QUEUE.md row is added" |
+| AC9 all in one commit | an extra empty commit after the capture commit | red, 77/10, including "all in one commit" in the 0243 block |
+
+Control: the unmutated suite above is that run's green.
+
+**NFR — Migration** (`migration-conventions.md`): for this leg, the legacy single-file shape keeps reading. The
+live backlog holds 0243 itself in that shape: `.tickets/next` offers its row normally (no "outcome, taken
+through its slices"), and `.tickets/next --drift` reports "no drift" over this repo's legacy `parent:` tree,
+which the test "a legacy parent: tree with no epic in it is left alone" pins. `capture --split` and the
+migration are S4's.
+
+**Always-on (CONVENTIONS_CORE.md):** refusals are loud and change nothing; no secret, egress or log field
+added; no UI. Nothing to flag.
+
+**Leg verdict:** S1 passes AC7, AC8 and AC9 and the whole suite. ACs are not ticked on a leg (verify Step 5);
+handed back `develop --slice S1` for S2.
