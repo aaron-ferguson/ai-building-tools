@@ -58,9 +58,7 @@ except Exception: pass' "$1" 2>/dev/null || true
 }
 THIS_PLUGIN="$(json_field name < "$PLUGIN_ROOT/.claude-plugin/plugin.json")"
 
-# The backlog directory: .tickets, or a legacy location.
 BACKLOG=".tickets"
-for _d in .tickets .backlog .claude/backlog; do [ -d "$_d" ] && { BACKLOG="$_d"; break; }; done
 
 # The shared branch, resolved exactly as skills/queue/templates/claim's refuse_off_shared_branch
 # resolves it: shared_branch: in config.yml, then origin/HEAD, then main.
@@ -206,7 +204,7 @@ if es: print(es[0].get("version", ""), es[0].get("gitCommitSha", ""))' "$RECORD"
       elif "$RELEASE" verify --record "$RECORD" --checkout "$(pwd)" --plugin "$KEY" --commit "$REC_SHA" > "$TMP/verify" 2>&1; then
         line "FINDING install-bytes the install holds $(git rev-parse --short "$REC_SHA"), the commit it was released at"; line "OK"
       else
-        _paths="$(sed -n 's/^ *\(differs\|missing\)  //p' "$TMP/verify" | tr '\n' ' ')"
+        _paths="$(sed -n -e 's/^ *differs  //p' -e 's/^ *missing  //p' "$TMP/verify" | tr '\n' ' ')"
         [ -n "$_paths" ] || _paths="$(grep -v '^ *$' "$TMP/verify" | tail -1)"
         line "FINDING install-bytes the install does not hold $(git rev-parse --short "$REC_SHA"): $_paths"
         line "ASK reinstall before the first dispatch (needs approval): $_upd"

@@ -413,6 +413,7 @@ tests/scaffold-close.test.sh             # a backlog scaffolded from the queue t
 tests/self-sufficient-refusal.test.sh    # develop requires a script refusal that precedes its skill to explain itself
 tests/shared-dirty-tree.test.sh         # a suite result over a shared dirty tree is attributed before it is believed
 tests/sprint-ledger.test.sh              # the sprint estimate ledger
+tests/sprint-preflight.test.sh           # the sprint preflight: stale checkout and install
 tests/sprint.test.sh                     # the sprint skill and the stage outcome schema
 tests/transient-mutation.test.sh         # develop declares a file it breaks on purpose and restores
 ```

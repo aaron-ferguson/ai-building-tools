@@ -57,11 +57,25 @@ return will not deliver.
 
 ---
 
-## Step 1 — Four checks before anything is dispatched
+## Step 1 — Five checks before anything is dispatched
 
-All four happen before the first stage process, and the first two can end the run.
+All five happen before the first stage process; checks 2 and 3 can end the run, and check 1 never does.
 
-**1. Probe the CLI, by actually dispatching.** `command -v claude` is not the check: an
+**1. Preflight: is this run set up for its goal?** Every stage is a fresh process that resolves
+skills from the install at its own start, so this runs **before** the probe, from the project root:
+
+```sh
+# step-1-preflight
+<plugin root>/skills/sprint/preflight --repair --scope <the default scope's ids>
+```
+
+It reports and never refuses (0246): one `FINDING` per state — branch, fetch, currency against
+`origin/<shared>`, the reasons a repair is unsafe, and in this plugin's own checkout the install's
+version and bytes and any `## Unreleased` — then `REPAIR`, `ASK` or `OK`. `--repair` applies only
+`git switch <shared>` and `git merge --ff-only`; every `ASK` is the person's, carried to the
+proposal. A `SCOPE` line names a rule the scope expects that the stages will not be running.
+
+**2. Probe the CLI, by actually dispatching.** `command -v claude` is not the check: an
 unauthenticated CLI and a nested session that may not spawn one both look like a present binary,
 and whether a nested dispatch works at all is the premise everything below rests on. Run a trivial
 one — using the real schema file, so a schema the CLI rejects stops the run here rather than at
@@ -116,7 +130,7 @@ What it prints is `$RUN_MODEL` for the whole run (Step 3), logged on `scope_conf
 probe whose transcript names no model, or more than one, stops the run before the first stage, as any
 other failed probe does — there is then no single id to pin.
 
-**2. Refuse to be the second supervisor.** One supervisor per backlog, and the marker is a
+**3. Refuse to be the second supervisor.** One supervisor per backlog, and the marker is a
 directory because `mkdir` is atomic. **The run id is minted once, at the run's start —
 `RUN_ID=run-$(date -u +%Y%m%dT%H%M%SZ)` — and names the run log and the first field of `held-by`.**
 A supervisor continuing a run reuses that id and that run log; `/sprint resume <run-id>` adopts it
@@ -169,7 +183,7 @@ say who holds it rather than double-driving the queue. Older than `lock_stale_se
 so, name the run id and age, and take it over — which ends the run it names, once, as `superseded`
 (Step 6). Remove the directory when the run ends.
 
-**3. Report the depth, in one line, from the read you make anyway.** `./next --drive` prints how
+**4. Report the depth, in one line, from the read you make anyway.** `./next --drive` prints how
 many takeable gates deep the backlog is and where it runs dry. Say it before dispatching anything:
 
 > *"Nine develop gates takeable; runs dry at 0080, which is `next: queue` and needs a person."*
@@ -178,7 +192,7 @@ This is what stops the first run reading as broken when it halts. It costs nothi
 line and the depth line come from the same call. A `next: design` row is not where a run runs dry:
 design is autonomous work and `--drive` dispatches it.
 
-**4. Run the baseline: the unit suite at `HEAD`, in a throwaway worktree.** `git worktree add
+**5. Run the baseline: the unit suite at `HEAD`, in a throwaway worktree.** `git worktree add
 --detach` it as a **sibling of the checkout** (`../<repo>-baseline`), never in a scratch directory,
 because `config.yml`'s relative paths must resolve from it: placed in the session scratchpad,
 `conventions.path: ../ai-building-conventions` resolved nothing and a green `HEAD` read red.
@@ -195,8 +209,8 @@ that run met had to be separated from the old one by hand.
 
 ## The proposal — what a person confirms before any stage runs
 
-**Dispatch no stage session until a person has confirmed the scope.** The four checks above still
-happen first — the probe, the marker, the depth read, the baseline — and what is gated is the first *stage*:
+**Dispatch no stage session until a person has confirmed the scope.** The five checks above still
+happen first — the preflight, the probe, the marker, the depth read, the baseline — and what is gated is the first *stage*:
 `--drive`'s exit 0 is a decision, not permission. The gate behind it is a **conflict** unit, and
 presenting a conflict unit as a plan is how a person approves thirteen tickets meaning to approve
 four.
@@ -263,6 +277,13 @@ tickets nobody chose — and it is a decision a person can only make if they are
 **Three answers, and two of them are not yes.** Confirm it · **amend** it, where the rule above says
 what the amendment leaves behind · or **decline**, which ends the run with no stage session and
 releases the marker: remove `.tickets/runs/.active`, exactly as the end of a run does.
+
+**The proposal quotes every preflight `FINDING`, `SCOPE` and `ASK` line, with the supervisor's
+recommendation per `ASK` for this scope** — update the install before the first dispatch when a
+`SCOPE` line names a skill the stages will run; proceed when the only finding is unreleased work no
+scope ticket touches — and takes the person's answer with the confirmation, so nothing staler than
+they chose is dispatched. A stale checkout or install never refuses the run: a confirmation over an
+unanswered `ASK` is recorded in `scope_confirmed` as `preflight_waived` with the lines.
 
 **A red baseline blocks the proposal. It does not end the run** — ending it sends a person to fix
 the red by hand, which is how `da524ce` landed under `0176`'s claim with no row. The proposal then
