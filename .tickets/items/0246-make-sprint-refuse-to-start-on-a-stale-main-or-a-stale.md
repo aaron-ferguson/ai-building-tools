@@ -3,7 +3,7 @@ id: "0246"
 title: Make sprint reason about a stale main or a stale plugin before its first dispatch
 type: bug
 next: verify
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -19,8 +19,8 @@ expects:
   - skills/sprint/SKILL.md
   - CHANGELOG.md
   - README.md # the tests/ registry citations.test.sh checks
-claimed_by:
-claimed_at:
+claimed_by: "9edd"
+claimed_at: 2026-11-29T20:41:11Z
 touches:
 slice:
 ac_digest: AC1=340d9d1f AC2=1c1eca5c AC3=cbfc89ad AC4=e931af01 AC5=2245799a AC6=2b3d863f AC7=b45ffcea AC8=a2507154 AC9=db55495c AC10=476be790
