@@ -539,6 +539,71 @@ script's own `tests/<script>.test.sh`.
     Disabling the non-slice refusal makes `fm_value ""` read stdin, so that run hung until stdin was
     closed; the tests now run that case with `< /dev/null`.
 
+- **2026-11-29 (develop `7b4f`) — S3 built, `f82bed6` and `b983891`.** FR22–FR25; discharges AC2, AC5,
+  AC12, AC13. Tests: the `0243 S3` block at the end of `tests/next.test.sh` (`s3_fixture`, built on S1's
+  `epic_fixture`) and the `0243 S3` block at the end of `tests/reopen.test.sh` (S2's `sl_fixture`).
+  - *A defect S1 left, fixed here.* S1's child table was the global `SCOPE`. `--drive` resets
+    `SCOPE=""` for `--scope`, so inside `--drive` the functions `candidate_ids` and `owned_ids`, and
+    `--drift`'s epic-family pass, read nothing. Renamed `FAMILY`. Mutation M8 below restores the bug
+    and gets 253 reds.
+  - *FR23, `lane_holder` (`next`).* A child at develop or verify is held back by a sibling at develop
+    or verify that is `in-progress`. It is also held back by such a sibling that is `ready`/`blocked`,
+    has no open blocker, **and comes earlier in `## Progress`**. The rule is "earlier", not "any": read
+    literally, FR23 has two `ready` build siblings exclude each other, and AC3 needs `./next develop`
+    to offer 0011 when both are at develop. A `waiting` sibling holds nothing (FR6). The check is
+    applied in five places: the `./next <stage>` take loop (a `SKIP … one build leg per outcome`
+    line), bare `./next`'s TAKEABLE reason, `--drive`'s walk, `takeable_develop` and
+    `started_verify_pool`.
+  - *Not done, decided here:* `claim` does not refuse a lane-held slice named by explicit id. FR23
+    says "takeable", which is `next`'s word, and AC13 names only `./next develop` and
+    `--drive --propose`. `queue` may want the claim-side refusal as its own row.
+  - *FR24/FR25, `--drive` per child.* Its readers walk `candidate_ids`, which lists children in place
+    of epics. They read rows through `crow_for`, which builds an open child's row from its item's
+    `next:`/`status:`/`title:` in the table's own column positions, so the walk and every helper read
+    a child as a row. A done child gets no synthesised row, so `--completed verify:<child>` reaches
+    the existing DONE.md note and then the walk (AC5). A `--scope` that names an epic gains its open
+    children. A waiting child is stepped over even with no scope. It is remembered in `WAITED` and
+    escalated only if nothing else is dispatched. This carries FR6 into `--drive`: without it, AC12's
+    sibling was takeable in `./next` but parked in `--drive`. FR25's `handoff --slice` refusal on a
+    child was built in S2 and is unchanged.
+  - *FR22, `./reopen <id> --resume [<stage>]`.* Works on any ticket. It refuses an item that is not
+    `waiting`, a held one, and a stage that is not one. It writes `next:`, `status: ready` and the
+    row in one commit of the item and QUEUE.md (a slice's row is its epic's, via `epic_row_state`).
+    `## Waiting on` is left in place as the record. No reason is required, because the commit message
+    names the resume.
+  - *Prose guard deleted, not re-anchored* (`CLAUDE.md`, *Tests*): in `tests/next.test.sh`, 0038 AC9
+    asserted the word `project` in the NOTE printed for an id with an item but no row. That NOTE now
+    reads "…is no open slice of an outcome", because the "became a project" model is the one FR14
+    rejects.
+  - *Clause table and mutation sweep.* Each mutation was **run** in a detached worktree at `f82bed6`
+    (M4 again at `b983891`), so the shared tree was never mutated, and each needle matched once. The
+    runs went in parallel. Under that load, two unrelated findings-buffer cases in `tests/next.test.sh`
+    went red in most runs ("counts both buffers — 2 + 3", "exits 5 — the findings gate"). They are
+    excluded below. They pass in the sequential control. That is parked in FINDINGS.md.
+
+    | AC clause | Mutation | Result |
+    |---|---|---|
+    | AC13 Given 0011 at `next: verify`, `ready`, and 0012 at develop `ready` | fixture `s3_fixture verify ready develop ready` | — |
+    | AC13 "`./next develop` … neither offers 0012" | M1 `lane_holder` always answers 1 | red |
+    | AC13, the same, in the take loop only | M3 take-loop lane check off | red, 5 |
+    | AC13 "`./next --drive --propose` … neither offers 0012" | M5 walk lane check off | red ("--drive keeps 0012 out of the gate") |
+    | AC13, the same, in the develop pool | M4 `takeable_develop` lane check off | **green** at `f82bed6`; red after `b983891` ("and 0012 does not join it") |
+    | AC13 "until 0011 is `done`, or is at `queue` or `design`" | asserted positively: three "0012 is offered" cases | run (green on the unmutated code) |
+    | AC13 Red: two build legs open at once, and AC3's "first is takeable" | M2 "earlier" condition dropped | red ("of two ready build slices, the first is takeable", "verify 0011") |
+    | AC2 "dispatches design on 0012 beside the running develop leg" | M9 `crow_for` returns the bare row | red ("design on 0012, not a wait on 0011") |
+    | AC2 Red: "`--drive` dispatching per epic" | M8 `SCOPE`/`FAMILY` collision restored | red, 253 |
+    | AC2 under a scope naming the outcome | M7 scope expansion off | red |
+    | AC5 "the next … dispatch … is design on 0012, with no develop session between" | M9 | red ("exits 0 — a dispatch") |
+    | AC12 "`./next develop` … offers 0012" (0011 waiting at design) | not mutated: the lane never reads a child at design | reasoned |
+    | FR6 in `--drive` | M6 waiting-slice branch off | red ("develop 0012 is dispatched past the waiting 0011") |
+    | FR22 resumes at the stage given | R3 given stage ignored | red, 2 (unsliced case) |
+    | AC12 "in one commit" | R4 extra commit before the resume | red ("in one commit") |
+    | AC12 "on a `ready` item exits non-zero and changes nothing" | R1 waiting check off | red ("and says why") |
+    | AC12 "0011 is at `next: design`, `ready`", and the row (FR15) | R2 row write off | red, 3 |
+
+    Control: `next` 861/0 and `reopen` 131/0 at `b983891`. The whole suite (50 files) is green on the
+    clean shared tree at `b983891`.
+
 ## QA evidence
 
 ### S1 leg — verify `b985`, 2026-11-29 — PASS (leg; no AC ticked)
