@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0246 | Make sprint refuse to start on a stale main or a stale plugin | bug | unit | 2026-11-29 | [items/0246-make-sprint-refuse-to-start-on-a-stale-main-or-a-stale.md](items/0246-make-sprint-refuse-to-start-on-a-stale-main-or-a-stale.md) |
 | 0244 | Make sprint judge loops and likely loops itself, instead of ending a run on a bounce count | feature | unit | 2026-11-29 | [items/0244-make-sprint-judge-loops-and-likely-loops-itself-instead-of.md](items/0244-make-sprint-judge-loops-and-likely-loops-itself-instead-of.md) |
 | 0249 | the switch: `--drive` stops counting and ignores `--bounces`, `skills/sprint/SKILL.md` makes judgement the default and names the run-log events, `bounce_max:`'s comment and the CHANGELOG (FR1, FR3–FR5, FR6's S2 line, FR14–FR17) | feature | unit | 2026-11-29 | [items/0249-the-switch-drive-stops-counting-and-ignores-bounces-skills.md](items/0249-the-switch-drive-stops-counting-and-ignores-bounces-skills.md) |
 | 0248 | the loop signals, computed by `tools/sprint-ledger.sh loops` from the run log and the items at each outcome's commits; additive, so `--drive` still counts until S2 (FR7–FR13, FR6's S1 line) | feature | unit | 2026-11-29 | [items/0248-the-loop-signals-computed-by-tools-sprint-ledger-sh-loops.md](items/0248-the-loop-signals-computed-by-tools-sprint-ledger-sh-loops.md) |

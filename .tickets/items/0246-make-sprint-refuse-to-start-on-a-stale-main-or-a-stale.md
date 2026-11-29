@@ -2,8 +2,8 @@
 id: "0246"
 title: Make sprint reason about a stale main or a stale plugin before its first dispatch
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -19,11 +19,12 @@ expects:
   - skills/sprint/SKILL.md
   - CHANGELOG.md
   - README.md # the tests/ registry citations.test.sh checks
-claimed_by: "9edd"
-claimed_at: 2026-11-29T20:41:11Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=340d9d1f AC2=1c1eca5c AC3=cbfc89ad AC4=e931af01 AC5=2245799a AC6=2b3d863f AC7=b45ffcea AC8=a2507154 AC9=db55495c AC10=476be790
+closed: 2026-11-29
 ---
 
 ## Problem
@@ -181,16 +182,16 @@ All fixtures are built by `tests/sprint-preflight.test.sh`: a bare `origin`, a c
 plugin-source cases a `.claude-plugin/plugin.json`, a `CHANGELOG.md`, an install directory and a
 fixture install record passed with `--record`.
 
-- [ ] AC1 — Given a clean clone on branch `claude/x` with no commits beyond `origin/main`, when `preflight` runs, then it exits 0, prints a `FINDING` naming `claude/x` and `main` followed by `REPAIR git switch main`, and `git symbolic-ref HEAD` is still `refs/heads/claude/x`; with `--repair`, `HEAD` is then `refs/heads/main`. Red: print `ASK` for a harness branch, or have the run without `--repair` switch.
-- [ ] AC2 — Given a clean clone on `main` and a commit pushed to the bare `origin` from a second clone *after* the first clone's last fetch, when `preflight` runs, then it exits 0 naming *behind 1* with `REPAIR git merge --ff-only origin/main`, and local `main` still points at its old commit; with `--repair`, local `main` equals `origin/main`. A second case with one local and one remote commit names *diverged 1/1* with `ASK`, and `--repair` leaves local `main` unchanged. Red: compare against the existing `origin/main` ref without fetching — the stale ref then matches and the case prints `OK`.
-- [ ] AC3 — Given a clone whose `origin` URL points at a path that does not exist, when `preflight` runs, then it exits 0, prints a `FINDING` naming the failed fetch, and prints no `OK` for the checkout. Red: make the fetch `|| true` and fall through to the comparison.
-- [ ] AC4 — Given AC1's fixture but on branch `topic` (not `claude/*`), when `preflight --repair` runs, then the output names `topic` with `ASK`, not `REPAIR`, and `HEAD` is still `refs/heads/topic`. Red: treat every non-shared branch as a harness branch.
-- [ ] AC5 — Given AC2's *behind 1* fixture with one modified tracked file, when `preflight --repair` runs, then it prints a `FINDING` naming the uncommitted change, the checkout line is `ASK`, and local `main` and the modified file are both unchanged. A second case replaces the modified file with a `.tickets/QUEUE.md` row whose state is `in-progress` and is likewise `ASK`. Red: drop the reason checks — the fast-forward then runs over the dirty tree or the held row.
-- [ ] AC6 — Given a current plugin-source clone whose fixture record names version `0.1.0` while `origin/main`'s `plugin.json` says `0.1.1`, when `preflight --repair` runs, then it exits 0 with an `ASK` naming both versions, and the fixture record and install directory are unchanged. Red: drop the version comparison, or have `--repair` touch the install.
-- [ ] AC7 — Given versions that agree and a fixture install directory differing from the record's `gitCommitSha` in one tracked file, when `preflight` runs, then the output carries that file's path with `ASK`. A second case adds one later commit on `origin/main` changing only `.tickets/QUEUE.md`, over an install whose bytes match its record, and an empty `## Unreleased`: the install and unreleased lines are `OK`. Red: pass `--commit origin/main` to `tools/release verify` — the second case then reports the queue file.
-- [ ] AC8 — Given the second case of AC7 plus one bullet under `## Unreleased` on `origin/main` and a commit after the release changing `skills/x/SKILL.md`, and an item `0001` in the fixture backlog whose `expects:` names `skills/x/SKILL.md`, when `preflight --scope 0001` runs, then the output names `tools/release` with `ASK`, lists `skills/x/SKILL.md`, prints `SCOPE 0001 skills/x/SKILL.md`, and the clone's `HEAD`, `plugin.json` and `origin` refs are unchanged; without `--scope` no `SCOPE` line is printed. Red: delete the unreleased check, or the `expects:` intersection.
-- [ ] AC9 — Given a current clone with no `.claude-plugin/plugin.json` and no install record, when `preflight` runs, then it exits 0, prints two `SKIPPED` lines and no `ASK`; and given a plugin-source clone with the `--record` file absent, it prints a `FINDING` naming the missing record and no `OK` for the install. Red: run the install check unconditionally, or read a missing record as current.
-- [ ] AC10 — Given `skills/sprint/SKILL.md`, when Step 1 and *The proposal* are read, then Step 1 runs `skills/sprint/preflight --repair --scope` before the CLI probe; the proposal quotes the `FINDING`, `SCOPE` and `ASK` lines with a recommendation per `ASK` for the scope, takes the person's answer with the confirmation, and records a confirmation over an unanswered `ASK` as `preflight_waived`; nothing in either section refuses the run on a stale checkout or install; and the check counts match. Red: the step absent or after the probe, a refusal on staleness left in, or the counts left at four.
+- [x] AC1 — Given a clean clone on branch `claude/x` with no commits beyond `origin/main`, when `preflight` runs, then it exits 0, prints a `FINDING` naming `claude/x` and `main` followed by `REPAIR git switch main`, and `git symbolic-ref HEAD` is still `refs/heads/claude/x`; with `--repair`, `HEAD` is then `refs/heads/main`. Red: print `ASK` for a harness branch, or have the run without `--repair` switch.
+- [x] AC2 — Given a clean clone on `main` and a commit pushed to the bare `origin` from a second clone *after* the first clone's last fetch, when `preflight` runs, then it exits 0 naming *behind 1* with `REPAIR git merge --ff-only origin/main`, and local `main` still points at its old commit; with `--repair`, local `main` equals `origin/main`. A second case with one local and one remote commit names *diverged 1/1* with `ASK`, and `--repair` leaves local `main` unchanged. Red: compare against the existing `origin/main` ref without fetching — the stale ref then matches and the case prints `OK`.
+- [x] AC3 — Given a clone whose `origin` URL points at a path that does not exist, when `preflight` runs, then it exits 0, prints a `FINDING` naming the failed fetch, and prints no `OK` for the checkout. Red: make the fetch `|| true` and fall through to the comparison.
+- [x] AC4 — Given AC1's fixture but on branch `topic` (not `claude/*`), when `preflight --repair` runs, then the output names `topic` with `ASK`, not `REPAIR`, and `HEAD` is still `refs/heads/topic`. Red: treat every non-shared branch as a harness branch.
+- [x] AC5 — Given AC2's *behind 1* fixture with one modified tracked file, when `preflight --repair` runs, then it prints a `FINDING` naming the uncommitted change, the checkout line is `ASK`, and local `main` and the modified file are both unchanged. A second case replaces the modified file with a `.tickets/QUEUE.md` row whose state is `in-progress` and is likewise `ASK`. Red: drop the reason checks — the fast-forward then runs over the dirty tree or the held row.
+- [x] AC6 — Given a current plugin-source clone whose fixture record names version `0.1.0` while `origin/main`'s `plugin.json` says `0.1.1`, when `preflight --repair` runs, then it exits 0 with an `ASK` naming both versions, and the fixture record and install directory are unchanged. Red: drop the version comparison, or have `--repair` touch the install.
+- [x] AC7 — Given versions that agree and a fixture install directory differing from the record's `gitCommitSha` in one tracked file, when `preflight` runs, then the output carries that file's path with `ASK`. A second case adds one later commit on `origin/main` changing only `.tickets/QUEUE.md`, over an install whose bytes match its record, and an empty `## Unreleased`: the install and unreleased lines are `OK`. Red: pass `--commit origin/main` to `tools/release verify` — the second case then reports the queue file.
+- [x] AC8 — Given the second case of AC7 plus one bullet under `## Unreleased` on `origin/main` and a commit after the release changing `skills/x/SKILL.md`, and an item `0001` in the fixture backlog whose `expects:` names `skills/x/SKILL.md`, when `preflight --scope 0001` runs, then the output names `tools/release` with `ASK`, lists `skills/x/SKILL.md`, prints `SCOPE 0001 skills/x/SKILL.md`, and the clone's `HEAD`, `plugin.json` and `origin` refs are unchanged; without `--scope` no `SCOPE` line is printed. Red: delete the unreleased check, or the `expects:` intersection.
+- [x] AC9 — Given a current clone with no `.claude-plugin/plugin.json` and no install record, when `preflight` runs, then it exits 0, prints two `SKIPPED` lines and no `ASK`; and given a plugin-source clone with the `--record` file absent, it prints a `FINDING` naming the missing record and no `OK` for the install. Red: run the install check unconditionally, or read a missing record as current.
+- [x] AC10 — Given `skills/sprint/SKILL.md`, when Step 1 and *The proposal* are read, then Step 1 runs `skills/sprint/preflight --repair --scope` before the CLI probe; the proposal quotes the `FINDING`, `SCOPE` and `ASK` lines with a recommendation per `ASK` for the scope, takes the person's answer with the confirmation, and records a confirmation over an unanswered `ASK` as `preflight_waived`; nothing in either section refuses the run on a stale checkout or install; and the check counts match. Red: the step absent or after the probe, a refusal on staleness left in, or the counts left at four.
 
 ## Out of scope
 
@@ -297,3 +298,64 @@ fixture install record passed with `--record`.
   | the check counts match | heading "Five checks", "All five", "The five checks above" |
   Sprint SKILL.md is 73,993 bytes against an argued-at 70,331 plus the 5,000 margin, so
   `tests/skill-size.test.sh` stays green without a re-argument. About 1,300 bytes of headroom are left.
+- 2026-11-29 — **Verified (verify, token 9edd): PASS.** Evidence below. Every mutation the build
+  notes recorded was re-run rather than trusted, and six more were added. The build's AC6 "`--repair`
+  touches the install" mutation was run first at the repair loop, a path AC6 never reaches (no
+  `REPAIR` line there). It reddened AC1 instead, so it was re-placed unconditionally and then reddened
+  AC6. Observed outside the ACs: in a non-plugin project the script writes `cannot open
+  .claude-plugin/plugin.json` to stderr (line 165: a failed `<` redirect is reported by the shell
+  before the substitution's `2>/dev/null` applies). Stdout and the exit code are unaffected. Parked
+  as a finding.
+
+## QA evidence
+
+Conventions: ../ai-building-conventions
+
+Level `unit` (frontmatter, no drift). The command ran verbatim as `config.yml`'s
+`commands.unit_by_file`: `for t in tests/*.test.sh; do "$t" || true; done`. Result: 51 files, none
+`ABORTED`, none with a non-zero `failed` count. `tests/sprint-preflight.test.sh`: `48 passed, 0
+failed`. Tree clean at Step 2 and at the verdict, so the intersection is empty and the verdict is
+not advisory. `./next --ac-digest 0246 --check`: `0246: ac_digest matches`. The executed copy is the
+repo's `skills/sprint/preflight`. The test resolves it from `ROOT`, not from the 0.9.52 install.
+
+Mutations ran on committed `fb36f3b`, one at a time. Each was confirmed by a non-empty `git diff`,
+then restored with `git checkout -- skills/sprint/preflight`. Control: `48 passed, 0 failed`.
+
+| AC / clause | Mutation (requirement, at AC altitude) | Red cases |
+|---|---|---|
+| AC1 harness branch → `REPAIR git switch main` | REPAIR line replaced by `ASK` | AC1 followed by REPAIR; AC1 with --repair HEAD is main |
+| AC1 no switch without `--repair` | repair block runs regardless of `--repair` | AC1 HEAD still claude/x; AC2 main unchanged without --repair |
+| AC2 fetched before comparing | fetch removed (stale ref compared) | 10, incl. AC2 behind 1, REPAIR ff-only, --repair equals origin, diverged 1/1 |
+| AC2 diverged is ASK, main unchanged | covered by the no-fetch row (diverged reads current) | AC2 diverged names diverged 1/1 |
+| AC3 failed fetch, no OK | fetch `\|\| true` | AC3 FINDING names failed fetch; AC3 no OK |
+| AC4 `topic` is ASK, HEAD unchanged | `claude/*)` → `*)` | AC4 names topic with ASK; AC4 HEAD still topic |
+| AC5 reasons turn REPAIR into ASK | `show_reasons` emptied | all 6 AC5 cases |
+| AC5 dirty tracked file | dirty reason alone disabled | AC5 dirty: FINDING, ASK, main unchanged |
+| AC5 `in-progress` row | held-row reason alone disabled | AC5 in-progress: FINDING 0007, ASK, main unchanged |
+| AC6 ASK names both versions | version comparison always equal | AC6 ASK names both versions |
+| AC6 record unchanged under `--repair` | `--repair` appends to the record | AC6 record and install directory unchanged |
+| AC6 install dir unchanged under `--repair` | `--repair` writes a file into `installPath` | AC6 record and install directory unchanged |
+| AC7 differing file's path with ASK | bytes verify always succeeds | AC7 differing file's path with ASK |
+| AC7 backlog-only later commit reads OK | `--commit "$UP"` | AC7 install-bytes OK (through the record half, as the build notes say) |
+| AC8 unreleased → `tools/release` ASK, lists path | unreleased check deleted | AC8 ASK tools/release; lists SKILL.md; SCOPE line |
+| AC8 `SCOPE` from the `expects:` intersection | intersection dropped | AC8 no SCOPE for a non-differing expects path |
+| AC8 `--scope` honoured | scope loop disabled | AC8 prints SCOPE 0001 skills/x/SKILL.md |
+| AC8 HEAD unchanged | empty commit in the plugin section | AC8 HEAD, plugin.json and origin refs unchanged |
+| AC8 plugin.json unchanged | plugin.json appended in the plugin section | same case |
+| AC9 non-plugin: two SKIPPED, no ASK | install check run unconditionally | AC9 two SKIPPED; AC9 no ASK |
+| AC9 missing record never OK | missing-record ASK replaced by `OK` | AC9 missing record: no OK |
+| AC10 (prose, reading; no guard per CLAUDE.md *Tests*) | read `skills/sprint/SKILL.md` Step 1 and *The proposal* against the build's clause table | holds: check 1 `# step-1-preflight` runs `preflight --repair --scope` before check 2 (probe). The proposal quotes FINDING/SCOPE/ASK, gives a recommendation per ASK with two worked cases, takes the answer with the confirmation and records `preflight_waived`. "reports and never refuses" / "check 1 never does". Counts: "Five checks", "All five", "The five checks above" (five named). No stale check-number citation in `skills/`, `references/`, `docs/`, `tools/` or `README.md` |
+
+Not cumulative-AC but checked: FR3's held `.tickets/runs/.active` and local-only-commits reasons
+have no AC and no test (unguarded). A scratch fixture showed both work (`ASK resolve the reasons
+above`; `ASK 'claude/y' has 1 commit(s) not on origin/main`, HEAD unchanged under `--repair`). A
+read-only run against this checkout printed sensible lines (ahead 1 from this pass's unpushed claim
+commit, install 0.9.52 OK, unreleased with `SCOPE 0246` lines) and exited 0.
+
+| NFR | Check | Result |
+|---|---|---|
+| Security (fail-closed) | AC3, AC5, AC9 mutation rows above. `--repair` re-checks each command against the two permitted forms | holds, guarded |
+| Observability | AC1/2/4/6/7/8 assertions each name the observed state; their mutation rows red | holds, guarded |
+| Privacy & data | fixtures under `mktemp -d` with `HOME` redirected; no home path in either new file (grep empty); `tests/measurement.test.sh` green in the suite | holds |
+| Documentation | `CHANGELOG.md` `## Unreleased` carries the 0246 entry, written by develop, so closed without `--note` | holds (prose, read) |
+| Always-on (`CONVENTIONS_CORE.md`) | enforcement over instruction: a script with a behaviour test; trailers on the build commits; no push or install made | holds |
