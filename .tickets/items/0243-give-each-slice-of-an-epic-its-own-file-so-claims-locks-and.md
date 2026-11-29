@@ -65,6 +65,7 @@ touches:
   - tests/reopen.test.sh
   - tests/capture.test.sh
   - tests/backlog-scripts-installed.test.sh
+  - tests/declared-copies.test.sh
   - references/CONCURRENCY.md
   - skills/queue/SKILL.md
   - skills/design/SKILL.md
@@ -498,6 +499,65 @@ script's own `tests/<script>.test.sh`.
     | AC9 "adds no `QUEUE.md` row" | row inserted for a child | red |
     | FR15 row shows first open child | row rewrite disabled | red |
     | AC9 "all in one commit" | asserted on `rev-list --count` (`before + 1`), not mutated | reasoned |
+
+- **2026-11-29 (develop `a30f`) — S2 built, `090d769` and `92998ef`.** FR18–FR21; discharges AC1, AC3,
+  AC10, AC11. Tests: the `0243 S2` blocks at the end of `tests/{claim,handoff,close,reopen}.test.sh`,
+  one shared fixture (`sl_fixture`: outcome 0010, slices 0011/0012 with no row, an unsliced 0020).
+  - *Shared code.* Two new declared copies: `progress-children` (now `next` and the four scripts;
+    `next`'s own definition was wrapped, unchanged) and `epic-of` (`epic_of`, `epic_row_state`,
+    `set_row_cells`) in claim/handoff/close/reopen. `claim` gains the `fm-value` copy.
+    `tests/declared-copies.test.sh` pinned `fm-value: 6 copies` as a literal; re-anchored to 7 and the
+    two new blocks added. That file was outside the declared `touches:`; recorded here.
+  - *What a slice is, to the writers.* An item whose `parent:` names an item whose `## Progress` lists
+    its id (`epic_of`). A legacy `parent:` child its parent does not list keeps its row and is acted
+    on as before. A slice's row is its epic's, written only while it is the epic's **first open
+    child**; a later slice's claim/hand-off leaves the row alone (FR15).
+  - *Epic claim (FR19).* `claim <epic>` reads the epic's own `status:` (the row shows a child's), maps
+    `active` to claimable, takes `stage=queue` so no build scope is seeded and the develop rule does not
+    apply, and writes no row. `handoff <epic> <tok> queue` is the only accepted release (any other
+    stage or `waiting` is refused) and writes `next:` empty, `status: active`.
+  - *One develop session (0234) with slices.* An epic row whose Next reads `develop` is skipped in the
+    row loop (its token is `queue`'s); a held develop slice is read from its item (`status: in-progress`,
+    `next: develop`, `epic_of` non-empty).
+  - *close (FR20).* A slice gets its own DONE.md row (title from its item). The last open slice
+    closing closes the epic and moves its row; that close **refuses if the epic is held** (queue's
+    claim), rather than writing a held file. Otherwise the epic's row takes its next open child's state.
+  - *reopen (FR21).* `./reopen <slice> <queue|design> <reason>`: open or done, refused while held or while
+    the epic is held (unless the epic is done). Dependents are re-blocked only for a done slice.
+    **Decision, not in the FRs:** a done epic reopened by its slice comes back at the **bottom** of
+    QUEUE.md, and the output says queue should re-rank it — FR21 gives a slice no rank position and
+    says nothing about where the epic's row goes. `queue` may want to revisit that.
+  - *Left for S3, noticed here.* `--resume` (FR22) and FR23's one-build-leg rule are not built; `claim`
+    does not yet refuse a develop slice while a sibling is at verify. `./handoff`'s epic release prints
+    `handed off 0010:  -> queue, status active` (an empty from-stage); cosmetic.
+  - *Mutation sweep, each RUN in a detached worktree at `090d769` (shared tree never mutated), the
+    affected test file run per mutation:*
+
+    | AC clause | Mutation | Result |
+    |---|---|---|
+    | AC1 "`./claim 0012` … succeeds" | slice never detected (`epic_of` skipped) | red (abort, "no row") |
+    | AC1 "0011's item file and claim are byte-unchanged" / FR15 | later slice writes the epic row | red |
+    | AC10 "succeeds" (Red: "`active` epic refused as not ready") | `active` not mapped to claimable | red, 3 |
+    | AC10 "holds only 0010" | epic claim writes its row | **green**, then red after `92998ef` added the no-slice-held case |
+    | AC10 "`./claim 0012` still succeeds after it" | covered by the AC1 detection mutation | red |
+    | FR18 develop rule reads slices | children loop disabled | red |
+    | FR18 handoff by id / FR15 | later slice's hand-off writes the epic row | red, 3 |
+    | FR19 release restores active | `active` override removed | red |
+    | FR25 `--slice` refused on a slice | refusal disabled | **green** (the legacy path also refuses), red after `92998ef` asserts the message |
+    | AC11 "0012's line is ticked" | tick disabled | red, 7 |
+    | AC11 "the epic is done … moved to DONE.md" | epic never closes | red, 4 |
+    | AC11 "With a second child still open, the epic stays active" | epic always closes | red, 3 |
+    | AC11 "row has moved to DONE.md" | DONE insert skipped | red |
+    | AC11 "all in one commit" | asserted on `rev-list --count` and the commit's file list | reasoned |
+    | AC3 "`./reopen 0012 design` … at next: design" | `queue|design` position removed | red, 10 |
+    | AC3 "line is unticked" | untick disabled | red, 7 |
+    | AC3 "Red: reopen demanding a rank position for a child" | same as the position mutation | red |
+    | AC3 "0011's item file is byte-unchanged and `./next develop` offers 0011" | not mutated: no write path reaches 0011 | reasoned |
+    | FR21 non-slice given a stage is refused | refusal disabled | **green** (fails later), red after `92998ef` asserts message and no commit |
+    | FR21 done epic reopens | epic reopen disabled | red, 7 |
+
+    Disabling the non-slice refusal makes `fm_value ""` read stdin, so that run hung until stdin was
+    closed; the tests now run that case with `< /dev/null`.
 
 ## QA evidence
 
