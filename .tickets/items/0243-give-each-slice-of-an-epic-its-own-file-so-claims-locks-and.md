@@ -2,8 +2,8 @@
 id: "0243"
 title: Give each slice of an epic its own file, so claims, locks and revisits work per slice
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 size: l
@@ -41,11 +41,12 @@ expects:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
   - CHANGELOG.md
-claimed_by: "1767"
-claimed_at: 2026-11-29T19:06:55Z
+claimed_by:
+claimed_at:
 touches:
 slice: S4
 ac_digest: AC1=17efa2a3 AC2=8fc3064d AC3=b068c01f AC4=5a85d7be AC5=38c21a6e AC6=11fcfb0d AC7=8c9edf6a AC8=32c3d92f AC9=4f596816 AC10=5a668450 AC11=c2ead87f AC12=bea9eaca AC13=63945aa0 AC14=5baec811
+closed: 2026-11-29
 ---
 
 ## Outcome
@@ -238,58 +239,58 @@ file: a slice is a child ticket.
 
 Outcome-level and fixed regardless of the shape; design sharpens their fixtures and adds the rest.
 
-- [ ] AC1 — Given a fixture outcome 0010 whose `## Progress` lists `S1 — 0011` and `S2 — 0012`,
+- [x] AC1 — Given a fixture outcome 0010 whose `## Progress` lists `S1 — 0011` and `S2 — 0012`,
   with 0011 claimed at develop by token A and 0012 at `next: design`, `ready`, when `./claim 0012`
   runs, then it succeeds, and 0011's item file and claim are byte-unchanged. Red: a claim refused
   because a sibling or the epic is held, or 0011's file changed.
-- [ ] AC2 — Given the AC1 fixture, when `./next --drive` runs after 0011's develop dispatch, then it
+- [x] AC2 — Given the AC1 fixture, when `./next --drive` runs after 0011's develop dispatch, then it
   dispatches design on 0012 beside the running develop leg rather than waiting. Red: `--drive`
   dispatching per epic, or waiting on 0011.
-- [ ] AC3 — Given a fixture outcome 0010 with children 0011 and 0012, both at develop and `ready`,
+- [x] AC3 — Given a fixture outcome 0010 with children 0011 and 0012, both at develop and `ready`,
   when `./reopen 0012 design "<reason>"` runs, then 0012 is at `next: design` and its `## Progress`
   line is unticked, and 0011's item file is byte-unchanged and `./next develop` offers 0011. Red: a
   status written to the epic or to 0011, or reopen demanding a rank position for a child.
-- [ ] AC4 — Given a fixture single-file sliced item with three slices (one ticked, one specified,
+- [x] AC4 — Given a fixture single-file sliced item with three slices (one ticked, one specified,
   one `unspecified`) and a matching `ac_digest:`, when `./capture --split <id>` runs, then the
   following hold. Every stamped AC lands in exactly one child, and each child's `./next --ac-digest
   <child>` entries equal the item's pre-split entries for those ACs. The children are done, at
   develop `ready`, and at design, in that order. The epic's `## Progress` lists their ids in FR13's
   form. It is all one commit. Red: an AC lost, duplicated or re-digested, or more than one commit.
-- [ ] AC5 — Given a fixture outcome whose child 0011 is claimed at verify and whose next child 0012
+- [x] AC5 — Given a fixture outcome whose child 0011 is claimed at verify and whose next child 0012
   is at `next: design`, when verify passes 0011 (`close_by: verify`), then the next `./next --drive`
   dispatch for that outcome is design on 0012, with no develop session between. Red: a develop
   dispatch that only forwards, or `handoff`'s verify → design `--slice` refusal.
-- [ ] AC6 — Given the tree after the change, when `for t in tests/*.test.sh; do "$t" || exit 1; done`
+- [x] AC6 — Given the tree after the change, when `for t in tests/*.test.sh; do "$t" || exit 1; done`
   runs, then it exits 0. Red: any script or fixture left on the single-file assumption.
-- [ ] AC7 — Given the AC3 fixture with 0011 at develop `ready` and 0012 at design `ready`, and
+- [x] AC7 — Given the AC3 fixture with 0011 at develop `ready` and 0012 at design `ready`, and
   `QUEUE.md` holding only 0010's row, when `./next` runs, then it prints 0011, and `./next design`
   prints 0012. Red: no candidate, because neither child has a row, or 0010 itself offered.
-- [ ] AC8 — Given the AC7 fixture plus a child 0013 with `parent: "0010"` that is absent from
+- [x] AC8 — Given the AC7 fixture plus a child 0013 with `parent: "0010"` that is absent from
   0010's `## Progress`, when `./next --drift` runs, then it names 0013 and exits non-zero. On the
   AC7 fixture alone it reports nothing about 0010–0012. Red: an unlisted child that goes unreported,
   or a false report on a well-formed epic.
-- [ ] AC9 — Given the AC7 fixture, when `./capture` runs on a draft with `parent: "0011"`, then it
+- [x] AC9 — Given the AC7 fixture, when `./capture` runs on a draft with `parent: "0011"`, then it
   exits non-zero, names the two-level cap, and mints no id. When it runs on a draft with
   `parent: "0010"` and no rank position, it mints the child, appends its `S3` line to 0010's
   `## Progress`, and adds no `QUEUE.md` row, all in one commit. Red: a grandchild minted, or a child
   ranked.
-- [ ] AC10 — Given the AC1 fixture with 0011 held, when `./claim 0010` runs, then it succeeds and
+- [x] AC10 — Given the AC1 fixture with 0011 held, when `./claim 0010` runs, then it succeeds and
   holds only 0010, and `./claim 0012` still succeeds after it. Red: an `active` epic refused as
   "not ready", or the epic's claim refusing a child's.
-- [ ] AC11 — Given an outcome whose children are all `done` except 0012, held at verify, when
+- [x] AC11 — Given an outcome whose children are all `done` except 0012, held at verify, when
   `./close 0012 <token>` runs, then 0012's line is ticked, the epic is `done`, and the epic's row
   has moved to `DONE.md`, all in one commit. With a second child still open, the epic stays
   `active`. Red: an epic left open with every child done, or closed early.
-- [ ] AC12 — Given an outcome whose child 0011 is `waiting` at design and whose child 0012 is at
+- [x] AC12 — Given an outcome whose child 0011 is `waiting` at design and whose child 0012 is at
   develop `ready`, when `./next develop` runs, then it offers 0012. When `./reopen 0011 --resume`
   runs, 0011 is at `next: design`, `ready`, in one commit. The same command on a `ready` item exits
   non-zero and changes nothing. Red: a waiting child parking its sibling, or a `waiting` row that
   only a hand edit can clear.
-- [ ] AC13 — Given an outcome whose child 0011 is at `next: verify`, `ready`, and whose child 0012
+- [x] AC13 — Given an outcome whose child 0011 is at `next: verify`, `ready`, and whose child 0012
   is at develop `ready`, when `./next develop` and `./next --drive --propose` run, then neither offers
   0012 until 0011 is `done`, or is at `queue` or `design`. Red: two build legs of one outcome open at
   once.
-- [ ] AC14 — Given AC4's fixture, when `./capture --split <id>` runs with the item claimed, or with
+- [x] AC14 — Given AC4's fixture, when `./capture --split <id>` runs with the item claimed, or with
   its `ac_digest:` not matching `./next --ac-digest <id>`, or with a stamped AC named on no slice
   line, then it exits non-zero, names the cause, and leaves the backlog's tree and history unchanged.
   Red: a partial split, or a split that re-digests silently.
@@ -302,7 +303,7 @@ one develop session's work (`product-definition-conventions.md` → "Slice Verti
 - [x] S1 — a slice is a child ticket, and the readers: `next` takes an outcome's first takeable child, `QUEUE.md` ranks only outcomes, `--drift` and `capture` know the two-level shape, and an unsliced ticket is unchanged (FR12–FR17, FR29) — discharges AC7, AC8, AC9
 - [x] S2 — claim, lock and release per child, an epic claim for `queue`, `close` ticking and closing the epic, and reopen as the revisit (FR18–FR21) — discharges AC1, AC3, AC10, AC11
 - [x] S3 — the waiting exit, one build leg per outcome, and `--drive` per child in slice order with design beside develop (FR22–FR25) — discharges AC2, AC5, AC12, AC13
-- [ ] S4 — `capture --split` and the migration of the open sliced items, the legacy shape still reading, the skills, `CONCURRENCY.md` and 0242 S13's rules on the child model, and the CHANGELOG (FR26–FR28, FR8, FR11) — discharges AC4, AC6, AC14
+- [x] S4 — `capture --split` and the migration of the open sliced items, the legacy shape still reading, the skills, `CONCURRENCY.md` and 0242 S13's rules on the child model, and the CHANGELOG (FR26–FR28, FR8, FR11) — discharges AC4, AC6, AC14
 
 ## QA plan
 
@@ -655,6 +656,8 @@ script's own `tests/<script>.test.sh`.
     The test helper `child()` returns `/dev/null` for a missing child. A refused split mints none, and
     awk given an empty name read stdin: the first sweep hung on M1, the same hang S2 recorded.
 
+- **2026-11-29 (verify `1767`) — S4, the closing leg: PASS.** AC1–AC14 were checked on the whole tree at `576e809`. The suite was green (50 files), and AC4, AC14 and AC9 were re-mutated against the current `capture`, every mutation red. See `## QA evidence`, *S4 closing leg*. The release notes are develop's, under `## Unreleased`, so the close carries no `--note`. Still open for queue (develop's note): whether 0240 should leave 0128 and then be split.
+
 ## QA evidence
 
 ### S1 leg — verify `b985`, 2026-11-29 — PASS (leg; no AC ticked)
@@ -895,3 +898,63 @@ FR23 says "takeable" and AC13 names only `./next develop` and `--drive --propose
 
 **Leg verdict:** S3 passes AC2, AC5, AC12 and AC13 and the whole suite. ACs are not ticked on a leg (verify Step 5).
 Handed back `develop --slice S3` for S4.
+
+### S4 closing leg — verify `1767`, 2026-11-29 — PASS (closing verify: every AC)
+
+Conventions: ../ai-building-conventions (CONVENTIONS_CORE.md, via CLAUDE.md `@../ai-building-conventions/CONVENTIONS_CORE.md`)
+Level: `qa_level: unit`. The command run was the `commands.unit_by_file` form, for attribution: `for t in tests/*.test.sh; do "$t" || true; done`.
+It reported 50 files and 50 tallies, every one `0 failed`, with no `ABORTED`. So the configured fail-fast
+`for t in tests/*.test.sh; do "$t" || exit 1; done` exits 0 on the same tree. Pasted tallies: `capture: 160 passed, 0 failed`, `close` "348 passed, 0 failed", `next` "861 passed, 0 failed".
+Copy executed: the repo templates at `576e809`, which the tests copy into fixtures. `.tickets/{next,claim,handoff,close,reopen,capture}` are byte-identical to them (`cmp`). This was not the installed 0.9.52 plugin.
+`./next --ac-digest 0243 --check`: "0243: ac_digest matches".
+Tree: `git status --porcelain` was empty at Step 2 (fused with the suite run) and again after the last mutation run. So the dirty set is empty, and its intersection with the evidence set is empty: not advisory.
+
+Evidence set: `skills/queue/templates/capture`, `tests/capture.test.sh` (the `0243 S4` block, `split_fresh`, and the 0243 AC9 block), and the S1–S3 evidence sets above. The live migration: `.tickets/items/{0244,0248,0249,0238,0250,0251,0240}-*.md`, commits `675643a` and `1396a42`. The prose and `CHANGELOG.md` are from `e08fabb`.
+
+**Why S1–S3's ACs stand at the closing leg.** Since the S3 verify (`79553dc`), only `skills/queue/templates/capture` and `tests/capture.test.sh` changed among the scripts and tests (`git diff --stat 79553dc HEAD -- skills/queue/templates tests`). The guards and code those legs' mutations reddened for AC1, AC2, AC3, AC5, AC7, AC8 and AC10–AC13 are byte-identical, and green in this run. AC9 lives in `capture`, which did change, so two of its mutations were re-run here (below).
+
+**Clause table (S4's ACs; S1–S3's tables are above and reused)**
+
+| AC | Clause | Kind | Guard |
+|---|---|---|---|
+| AC4 | Given a single-file sliced item with three slices (one ticked, one specified, one `unspecified`) and a matching `ac_digest:` | Given | `split_fresh` (S1 ticked, S2 specified, S3 unspecified, stamp from `--ac-digest`) |
+| AC4 | `./capture --split <id>` runs | predicate | `run --split 0003`, "exits 0" |
+| AC4 | Every stamped AC lands in exactly one child | predicate/quantifier (3 ACs, 2 children) | "AC1/AC2 sits in exactly one item file", per-child entries |
+| AC4 | each child's `./next --ac-digest <child>` entries equal the item's pre-split entries for those ACs | object/quantifier | "S1's child carries AC1 …", "S2's child carries AC2 and AC3 …", "stamp checks (matches)" |
+| AC4 | The children are done, at develop `ready`, and at design, in that order | object | "the children are done, at develop ready, and at design ready, in that order" |
+| AC4 | The epic's `## Progress` lists their ids in FR13's form | object | "the outcome's Progress lists them in FR13's form" |
+| AC4 | It is all one commit | qualifier | "makes exactly one commit", the commit's file list |
+| AC6 | the whole suite exits 0 | predicate | the run above |
+| AC14 | Given AC4's fixture | Given | `split_fresh` per case |
+| AC14 | with the item claimed | qualifier | "the item claimed: …" |
+| AC14 | with its `ac_digest:` not matching `./next --ac-digest <id>` | qualifier | "ac_digest not matching: …" |
+| AC14 | with a stamped AC named on no slice line | qualifier | "a stamped AC on no slice line: …" |
+| AC14 | exits non-zero, names the cause | predicate ×2 | per case |
+| AC14 | leaves the backlog's tree and history unchanged | object ×2 | per case: fingerprint and HEAD |
+
+**Mutations.** This pass ran every one itself, in detached worktrees at `576e809`, so the shared tree was never mutated. Each needle matched exactly once, each diff was non-empty, and each mutation was restored by path:
+
+| Clause | Mutation (`capture`) | Result |
+|---|---|---|
+| AC4 every stamped AC in exactly one child | X1: a moved AC line is also printed to the outcome | red, 127/33 (the split's read-back refuses: "exits 0", "makes exactly one commit", …) |
+| AC4 each child's entries equal the pre-split entries | X2: the child's stamp is not written | red, 158/2: "0008's stamp checks (matches)", "0009's …" |
+| AC4 done, develop, design, in that order | X3: a ticked slice's child is not done | red, 154/6: "… in that order", "the ticked slice's child has a DONE.md row", … |
+| AC4 same, the `unspecified` → design | X4: the stage is always develop | red, 155/5: "… in that order", "./next design now takes the outcome through its child 0010", … |
+| AC4 Progress in FR13's form | X5: Progress lines are left as they were, with the read-back's Progress check also off | red, 156/4: "the outcome's Progress lists them in FR13's form", … |
+| AC4 all one commit | X6: an extra commit of config.yml before the split commit | red, 158/2: "makes exactly one commit", "the commit carries …" |
+| AC14 with the item claimed | X7: the claim check is off | red, 156/4: all four "the item claimed: …" |
+| AC14 `ac_digest:` not matching | X8: the `--check` result is ignored | red, 156/4: all four "ac_digest not matching: …" |
+| AC14 a stamped AC on no slice line | X9: the no-slice-line check is off | red, 159/1: "names the cause". The refusal and the unchanged tree still held, because the read-back refuses, so the message assertion is what catches it. Not a gap under the gap test |
+| AC9 names the two-level cap, mints no id (re-run: `capture` changed) | the grandparent refusal is off | red: "a draft whose parent has a parent exits non-zero", "names the two-level cap", "mints no id and changes nothing", … |
+| AC9 appends its S3 line (re-run) | the new line is not printed in the append branch | red: "its S3 line is appended to the outcome's ## Progress", "all in one commit", … |
+
+A first AC9 append mutation hit the no-`## Progress` branch. The AC9 fixture never reaches that branch, so the mutation stayed green (160/0). It tested the wrong branch, not the guard, and was retargeted (row above).
+Control: `capture: 160 passed, 0 failed` in the worktree after the restores. The worktrees were then removed: `git worktree list` shows only the main checkout.
+
+**NFR — Migration** (`migration-conventions.md`): holds, and is guarded. The old single-file shape still reads: 0240 (legacy, under 0128) and 0243 itself are offered and handed off as before, and the S1–S3 legs pin this. The migration was done by script, one commit each: `675643a` (0244 → 0248, 0249) and `1396a42` (0238 → 0250, 0251). 0244's pre-split stamp `AC1…AC10` is exactly the union of 0248's `AC2 AC6–AC10` and 0249's `AC1 AC3–AC5`, each digest unchanged, and `--check` matches on both. 0238 had no criteria, so its children are stampless (`absent`), which is its shape. `./next --drift`: "no drift", rc 0. AC4's fixture and the split's own read-back are what would red.
+
+**Prose (FR8, FR11, FR28), checked by reading** (no guard, per `CLAUDE.md` *Tests*): `e08fabb` states the child model in `references/CONCURRENCY.md` (*A stage writes only the ticket it holds*) and in design, develop, verify, queue and sprint. Design's own-slice rule is now a sibling consequence naming the child id, with the legacy exception kept. Verify names how a slice closes. The text agrees with the scripts' behaviour shown above. The `CHANGELOG.md` `## Unreleased` entries (seven, written by develop) describe the behaviour this pass checked, including the upgrade step for `--split`. So the close adds no `--note`.
+
+**Always-on (CONVENTIONS_CORE.md):** refusals are loud and change nothing (AC14). No secret, egress or log field was added, and there is no UI. The repo stays company-agnostic. Nothing to flag. **Newly reachable:** `--split` writes several items in one commit, under the backlog lock and only while nothing is held. AC14's held case and the lock case pin this.
+
+**Verdict:** PASS on AC1–AC14 and the Migration NFR. Closed by `./close`.

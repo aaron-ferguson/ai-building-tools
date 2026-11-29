@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0243 | Give each slice of an epic its own file, so claims, locks and revisits work per slice | feature | unit | 2026-11-29 | [items/0243-give-each-slice-of-an-epic-its-own-file-so-claims-locks-and.md](items/0243-give-each-slice-of-an-epic-its-own-file-so-claims-locks-and.md) |
 | 0247 | Name the child copy's failing case in sprint.test.sh's 0165 AC2 red, and remove the nondeterminism behind it | bug | unit | 2026-11-28 | [items/0247-name-the-child-copy-s-failing-case-in-sprint-test-sh-s-0165.md](items/0247-name-the-child-copy-s-failing-case-in-sprint-test-sh-s-0165.md) |
 | 0064 | Make the copy of a skill that runs provably the released one | bug | unit | 2026-11-27 | [items/0064-stage-skill-name-collisions.md](items/0064-stage-skill-name-collisions.md) |
 | 0192 | Stop an unpriced session reading as free in the sprint ledger and the harvest | bug | unit | 2026-11-27 | [items/0192-stop-an-unpriced-session-reading-as-free-in-the-ledger.md](items/0192-stop-an-unpriced-session-reading-as-free-in-the-ledger.md) |
