@@ -3,7 +3,7 @@ id: "0248"
 title: the loop signals, computed by `tools/sprint-ledger.sh loops` from the run log and the items at each outcome's commits; additive, so `--drive` still counts until S2 (FR7–FR13, FR6's S1 line)
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 size:
@@ -13,9 +13,12 @@ parent: "0244"
 blocked_by: []
 relates: []
 expects:
-claimed_by:
-claimed_at:
+claimed_by: "ec42"
+claimed_at: 2026-11-29T19:22:59Z
 touches:
+  - tools/sprint-ledger.sh
+  - tests/sprint-ledger.test.sh
+  - CHANGELOG.md
 ac_digest: AC2=83a7a2ba AC6=1e44df79 AC7=ca21624e AC8=c972eec3 AC9=93ec846d AC10=fb878eed
 ---
 
