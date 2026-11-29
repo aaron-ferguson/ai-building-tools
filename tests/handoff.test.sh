@@ -1162,6 +1162,7 @@ sl_is "and leaves the epic's row, which shows its sibling" "$(sl_cell 0010 4)|$(
 sl_is "in one commit" "$(sl_commits)" "$((sl_n + 1))"
 sl_run handoff 0011 "$sl_a" verify --slice S1 && sl_rc=0 || sl_rc=$?
 sl_is "--slice on a slice is refused (FR25)" "$sl_rc" "1"
+case "$(sl_out)" in *"a slice of 0010, a ticket of its own"*) ok "naming it a slice, a ticket of its own" ;; *) bad "naming it a slice, a ticket of its own"; sl_out | sed 's/^/         /' ;; esac
 sl_run handoff 0011 "$sl_a" verify && sl_rc=0 || sl_rc=$?
 sl_is "the first open slice hands off" "$sl_rc" "0"
 sl_is "and the epic's row shows it at its new stage" "$(sl_cell 0010 4)|$(sl_cell 0010 5)" "verify|ready"

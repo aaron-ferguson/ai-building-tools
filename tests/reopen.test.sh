@@ -586,8 +586,11 @@ sl_is "no status is written to the epic" "$(sl_fm 0010 status)" "active"
 sl_is "in one commit" "$(sl_commits)" "$((sl_n + 1))"
 (cd "$FIX" && .tickets/next develop) > "$FIX/.git/sl.out" 2>&1 || true
 case "$(sl_out)" in *"TAKE      0011"*) ok "./next develop offers 0011" ;; *) bad "./next develop offers 0011"; sl_out | sed 's/^/         /' ;; esac
-sl_run reopen 0020 design "a ranked ticket" && sl_rc=0 || sl_rc=$?
+sl_n="$(sl_commits)"
+sl_run reopen 0020 design "a ranked ticket" < /dev/null && sl_rc=0 || sl_rc=$?
 sl_is "a stage in place of a position is refused for a ticket that is not a slice" "$sl_rc" "1"
+case "$(sl_out)" in *"it is not a slice of an epic"*) ok "naming why, and the ranked form" ;; *) bad "naming why, and the ranked form"; sl_out | sed 's/^/         /' ;; esac
+sl_is "and commits nothing" "$(sl_commits)" "$sl_n"
 
 echo "0243 FR21 — reopening a done slice of a done epic reopens the epic"
 sl_fixture verify verify

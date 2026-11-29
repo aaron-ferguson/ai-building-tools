@@ -1087,6 +1087,10 @@ sl_is "the epic's claim writes no row" "$(cat "$FIX/.tickets/QUEUE.md")" "$sl_q"
 sl_is "only the epic's item is in the claim commit" "$(git -C "$FIX" show --name-only --format= HEAD)" ".tickets/items/0010-outcome.md"
 sl_run claim 0012 && sl_rc=0 || sl_rc=$?
 sl_is "./claim 0012 still succeeds after it" "$sl_rc" "0"
+sl_fixture develop design
+sl_q="$(cat "$FIX/.tickets/QUEUE.md")"
+sl_run claim 0010
+sl_is "with no slice held, the epic's claim still writes no row" "$(cat "$FIX/.tickets/QUEUE.md")" "$sl_q"
 
 echo "0243 FR18 — a held develop slice is the one develop session, read from its item"
 sl_fixture develop develop
