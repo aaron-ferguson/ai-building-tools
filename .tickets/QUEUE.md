@@ -23,6 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
+| 0252 | Make ./next --drive --scope step over out-of-scope develop and verify rows as it does design rows | develop | ready |  |
 | 0240 | Make a sprint's cost measured, estimated and tunable | develop | ready | 0128 |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | design | ready |  |
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | design | ready |  |

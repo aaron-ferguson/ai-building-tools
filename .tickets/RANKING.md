@@ -537,3 +537,12 @@ that runs the unit level can red, and a red that cannot be attributed is read as
 that is silently wrong about the tree. It sits above 0243 because nothing in the queue can be gated
 cleanly until the baseline is green; a repair-first row for a red baseline goes first by the sprint's
 own rule.
+
+
+## 2026-11-29 — the `--drive --scope` step-over for develop and verify rows, at the top
+
+Placed first, above 0240 and every other develop row, at the person's direction (2026-11-29). Tier 1,
+Bleeding: `--drive` names a dispatch the person never confirmed, which is output that is silently
+wrong about what the run should do — observed four times across three sprints, and twice in
+run-20261129T153938Z alone, each time costing a supervisor a by-hand override that sprint Step 2
+forbids.
