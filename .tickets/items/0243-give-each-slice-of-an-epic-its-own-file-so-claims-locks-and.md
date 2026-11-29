@@ -424,3 +424,57 @@ script's own `tests/<script>.test.sh`.
     `size: l` stands at four slices.
   - *No sibling consequence.* 0242 is not written. FR8 and FR28 move its S13 rules in this item's
     own S4, after 0242 closes (Out of scope).
+
+- **2026-11-29 (develop `9970`) — S1 built, `bc5c0a7`.** FR12–FR17 and FR29; discharges AC7, AC8, AC9.
+  - *What `next` now does.* `scope_compute` tags every row once per call: `R` an outcome with no
+    children, `E` an epic (an item with at least one `- [ ] S<n> — <4-digit id> —` line under
+    `## Progress`), `C` each unticked child under it. `candidate_ids` (the take loops, bare `./next`'s
+    TAKEABLE) replaces an epic by its open children, which are read by their item's `next:`/`status:`
+    (`cand_next`/`cand_status`/`cand_title`), because a child has no row. `owned_ids` (CLAIMED FILES,
+    collisions, the exclusive-claim wait) adds the epics, so a held child is scope. Bare `./next`
+    prints an epic row 1 as `— not takeable: an outcome, taken through its slices` and the TAKEABLE
+    line under it names the child. FR16's "not excluded by FR23" is S3's and not built here.
+  - *`--drift`.* Classes 3–6 read an epic's row against its first open child (FR15), and an epic
+    with every line ticked still holding a row is reported. Classes 10–13 (FR17) are one awk pass
+    over `items/` (`family_report`) plus a row check per child: three reads per item had cost the
+    live `--drift` 2.6 s (1.7 s → 4.3 s, run); one pass brings it to 1.8 s (run). **Only an epic's
+    family is judged**: this repo holds a legacy `parent:` tree (0002 onward) of ranked children,
+    and reporting it would stop `--drive` on every backlog written before FR14 — the case at the
+    end of AC8's block asserts it stays quiet.
+  - *`capture`.* A draft with `parent:` takes no position and refuses one; its parent must exist,
+    must have no `parent:` (the two-level cap), and must not hold legacy single-file slice lines
+    (refused, naming `./capture --split`, which is S4's). The `S<n>` line goes after the parent's
+    last slice line, or ends the section, or opens a `## Progress` at end of file. When the new
+    child is the first open slice the parent's row takes its Next/Status (FR15), else QUEUE.md is
+    unchanged and left out of the commit's diff. A bare outcome draft with no position is still
+    refused.
+  - *Prose.* `item.md`'s `parent:` comment and the `QUEUE.md` template header state the outcome/slice
+    rule. `tests/graph-fields.test.sh` asserted the task/project wording FR14 names as rejected;
+    three of its four FR2 assertions are deleted, not re-anchored (`CLAUDE.md`, *Tests*), and
+    "holds the outcome" kept. That file was edited outside the declared `touches:`; recorded here.
+    The live `.tickets/QUEUE.md` header still carries the old paragraph: it is a backlog file, and
+    `queue` re-syncs it (not hand-edited under this claim).
+  - *Quote guard.* `tests/backlog-scripts-installed.test.sh` reads ` #` inside any single-quoted
+    string as an awk comment, so a printf message may not say `## Progress`; the drift messages say
+    `Progress`.
+  - *Left for later slices, noticed here.* `--drive` still walks rows: an epic row would be
+    dispatched by its own id, and its "became a project" NOTE (`next`, the `lrow` branch) now
+    describes the rejected model — both S3 (FR24). `claim`/`handoff`/`close` do not yet write the
+    epic row on a child's change — S2 (FR15, FR18).
+  - *Mutation sweep, each RUN against the template at `bc5c0a7`, restored by `git checkout`; control run green after (capture 87/87, next 834/834):*
+
+    | AC clause | Mutation | Result |
+    |---|---|---|
+    | AC7 "`./next` … prints 0011" | children dropped from candidates | red |
+    | AC7 "Red: … 0010 itself offered" | epic kept as a candidate | red |
+    | AC7 "`./next design` prints 0012" | stage filter removed from the take loop | red |
+    | AC8 "names 0013 and exits non-zero" | `unlisted` never printed | red |
+    | AC8 "reports nothing about 0010–0012" | epic row read against the epic's own `next:` | red |
+    | FR17 third level | `third` never printed | red |
+    | FR16 held child is scope | children left out of `owned_ids` | red |
+    | AC9 "names the two-level cap … mints no id" | cap refusal disabled | red |
+    | AC9 "no rank position" (FR29 refuses one) | position refusal disabled | red |
+    | AC9 "appends its `S3` line" | append removed | red |
+    | AC9 "adds no `QUEUE.md` row" | row inserted for a child | red |
+    | FR15 row shows first open child | row rewrite disabled | red |
+    | AC9 "all in one commit" | asserted on `rev-list --count` (`before + 1`), not mutated | reasoned |
