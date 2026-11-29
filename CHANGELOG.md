@@ -14,6 +14,14 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- **A slice of an outcome is now its own ticket** (0243). The outcome (the epic) keeps the outcome, the problem, the NFRs and `## Progress`, whose lines read `- [ ] S<n> — <child id> — <what lands>`; each slice is an item with `parent: "<epic>"` and its own `next:`, `status:`, claim, criteria and `ac_digest:`. Only outcomes have a `QUEUE.md` row, which shows the first open slice's stage and status. Two levels only: `./capture` refuses a grandchild.
+- `./next` and `./next <stage>` take an outcome through its first takeable slice, and `--drift` reports a slice its epic does not list, a listed id with no item, a slice holding a row, and a third level (0243).
+- `./claim`, `./handoff`, `./close` and `./reopen` act on a slice by its id, and a claim on one slice never refuses a claim on its sibling or on the epic. `./claim <epic>` holds the epic file alone, for `queue`. `./close <slice>` ticks its `## Progress` line and closes the epic on the last one (0243).
+- "Needs revisiting" is `./reopen <slice> <queue|design> "<reason>"`: one slice goes back, open or done, with no rank position and no sibling changed. `./reopen <id> --resume [<stage>]` takes any `waiting` item back to `ready` in one commit, replacing the hand edit (0243).
+- One build leg per outcome: a slice at develop or verify is not offered while an earlier sibling is at develop or verify. `design` or `queue` on a sibling may run beside it, and `--drive` dispatches per slice in slice order, so a passed slice whose next sibling is unspecified goes straight to `design` (0243).
+- New `./capture --split <id>` migrates an open single-file sliced item into an epic and one child per slice, in one commit, every AC keeping its digest. It refuses a held, closed or mismatched item and an AC on no slice line or on two. **On upgrade:** run it once per open sliced item while nothing is held, after `queue` re-syncs the scripts. An item you do not split keeps reading, and handing off with `--slice`, as before. A sliced item that is itself a child (it has a `parent:`) cannot be split under the two-level cap (0243).
+- `queue`, `design`, `develop`, `verify` and `sprint` now say a session loads the epic plus the one slice it holds, and any sibling a `### Sibling consequences` entry names. A consequence for another slice is a sibling consequence naming the child's id. A sprint ranks and drives only outcomes (0243).
+
 - When the sprint suite's clean child copy goes red, its FAIL now names the child's own failing case instead of saying only that the file is red. The intermittent heartbeat-survivor red, a zombie that `kill -0` read as alive, is gone (0247).
 
 ## 0.9.52 — 2026-11-27

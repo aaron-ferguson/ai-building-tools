@@ -296,6 +296,11 @@ loses it is the first stage killing the supervisor that had not written it down 
 
 ## Step 2 — The cycle
 
+**A sprint is outcome-oriented, and it never returns to a task-ranked queue** (the person's
+constraint, 0243). It ranks and drives only outcomes. `--drive` dispatches an outcome's slices as
+child tickets, in slice order and one build leg at a time, and may dispatch `design` or `queue` on a
+sibling beside that leg. Legs advance the outcome and never alternate between siblings.
+
 One call decides everything:
 
 ```sh

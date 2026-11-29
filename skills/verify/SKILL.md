@@ -57,6 +57,10 @@ of work you notice goes to `queue`; an unplaceable finding goes in `FINDINGS.md`
 
 ## Step 1 — Get the contract, refuse what is not yours, then claim it
 
+**A slice is a child ticket** (0243): verify and close it like any ticket, reading its epic (its
+`parent:`) for the NFRs, and no other slice's file. `./close` ticks the epic's `## Progress` line, and
+closes the epic when it ticks the last one.
+
 With an ID: read `.tickets/items/<id>-*.md` and take the **Acceptance criteria**,
 **Non-functional requirements** and **QA plan**. With no argument, `./next verify` prints the topmost
 `next: verify` / `status: ready` row.
