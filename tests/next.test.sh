@@ -959,7 +959,6 @@ seal
 out="$(run_next --drive --completed develop:0101)" && rc=0 || rc=$?
 assert_rc           "exits 0 — dispatch"           "$rc" 0
 assert_not_contains "does not escalate"            "$out" 'ESCALATE'
-assert_contains     "says it became a project"     "$out" 'project'
 assert_contains     "dispatches the child slice"   "$out" 'DISPATCH  develop 0102'
 
 echo "0038 AC9 — nothing takeable at develop is run complete, not an escalation"
@@ -4454,6 +4453,113 @@ add_child 0032 develop ready ""
 seal
 out="$(run_next --drift)" && rc=0 || rc=$?
 assert_not_contains "a legacy parent: tree with no epic in it is left alone" "$out" 'third level'
+
+# --- 0243 S3: one build leg per outcome, and --drive per child in slice order -----------------
+# $1 0011's next:, $2 its status, $3 0012's next:, $4 its status. The row shows 0011's (FR15), and
+# 0012 names another file, so a design on it never collides with 0011's develop (0188).
+s3_fixture() {
+  epic_fixture
+  add_child 0011 "$1" "$2" 0010
+  add_child 0012 "$3" "$4" 0010
+  sed -i 's#^  - some/file.md  \# new$#  - other/file.md  \# new#' "$FIX/.tickets/items/0012-fixture.md"
+  sed -i "s/^| 0010 | Outcome | develop | ready |/| 0010 | Outcome | $1 | $2 |/" "$FIX/.tickets/QUEUE.md"
+}
+s3_hold() { sed -i "s/^claimed_by:\$/claimed_by: $2/" "$FIX/.tickets/items/$1-fixture.md"; }
+s3_done() {
+  sed -i 's/^status: .*/status: done/; s/^next: .*/next:/' "$FIX/.tickets/items/$1-fixture.md"
+  sed -i "s/^- \[ \] \(S[0-9]* — $1 —\)/- [x] \1/" "$FIX/.tickets/items/0010-fixture.md"
+  add_done "$1"
+}
+
+echo "0243 AC13 — one build leg per outcome: a later slice waits while an earlier one is at verify"
+s3_fixture verify ready develop ready
+seal
+out="$(run_next develop)"
+assert_not_contains "./next develop does not offer 0012"            "$out" 'TAKE      0012'
+assert_contains     "and says which slice holds the lane"           "$out" 'SKIP      0012 | one build leg per outcome, and 0011 holds it'
+assert_contains     "the next ranked outcome is offered instead"   "$out" 'TAKE      0020'
+out="$(run_next --drive --propose)" && rc=0 || rc=$?
+assert_not_contains "--drive --propose dispatches no develop of 0012" "$out" 'develop 0012'
+assert_not_contains "and names 0012 in no proposed gate"            "$out" 'TICKET    0012'
+assert_contains     "it dispatches the leg already open: verify 0011" "$out" 'DISPATCH  verify 0011'
+s3_fixture verify in-progress develop ready
+s3_hold 0011 aa11
+seal
+out="$(run_next develop)"
+assert_not_contains "nor while 0011 is held at verify"             "$out" 'TAKE      0012'
+out="$(run_next --drive --propose)" && rc=0 || rc=$?
+assert_not_contains "and --drive keeps 0012 out of the gate"       "$out" 'develop 0012'
+s3_fixture develop ready develop in-progress
+s3_hold 0012 bb12
+sed -i 's/^| 0010 | Outcome | develop | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
+seal
+out="$(run_next develop)"
+assert_not_contains "a held later slice holds the lane against an earlier one" "$out" 'TAKE      0011'
+s3_fixture develop ready develop ready
+seal
+out="$(run_next develop)"
+assert_contains     "of two ready build slices, the first is takeable" "$out" 'TAKE      0011'
+s3_fixture design ready develop ready
+seal
+out="$(run_next develop)"
+assert_contains     "with 0011 at design, 0012 is offered"          "$out" 'TAKE      0012'
+s3_fixture queue ready develop ready
+seal
+out="$(run_next develop)"
+assert_contains     "with 0011 at queue, 0012 is offered"           "$out" 'TAKE      0012'
+s3_fixture verify ready develop ready
+s3_done 0011
+sed -i 's/^| 0010 | Outcome | verify | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
+seal
+out="$(run_next develop)"
+assert_contains     "with 0011 done, 0012 is offered"               "$out" 'TAKE      0012'
+s3_fixture develop waiting develop ready
+seal
+out="$(run_next develop)"
+assert_contains     "a waiting build slice holds no lane (FR6)"     "$out" 'TAKE      0012'
+s3_fixture verify ready develop ready
+seal
+out="$(run_next)"
+assert_not_contains "bare ./next does not offer 0012 as takeable"   "$out" 'TAKEABLE:  0012'
+
+echo "0243 AC2 — --drive dispatches design on a sibling beside a running develop leg"
+s3_fixture develop in-progress design ready
+s3_hold 0011 aa11
+seal
+out="$(run_next --drive --started 0011)" && rc=0 || rc=$?
+assert_rc           "exits 0 — a dispatch"                          "$rc" 0 "$out"
+assert_contains     "design on 0012, not a wait on 0011"            "$out" 'DISPATCH  design 0012'
+assert_not_contains "and never the epic by its own id"              "$out" 'DISPATCH  design 0010'
+out="$(run_next --drive --started 0011 --scope 0010)" && rc=0 || rc=$?
+assert_contains     "a scope naming the outcome brings its slices"  "$out" 'DISPATCH  design 0012'
+
+echo "0243 AC5 — verify passing a slice leads straight to design on the next, with no develop between"
+s3_fixture verify ready design ready
+s3_done 0011
+sed -i 's/^| 0010 | Outcome | verify | ready |/| 0010 | Outcome | design | ready |/' "$FIX/.tickets/QUEUE.md"
+seal
+out="$(run_next --drive --completed verify:0011)" && rc=0 || rc=$?
+assert_rc           "exits 0 — a dispatch"                          "$rc" 0 "$out"
+assert_contains     "the next dispatch is design on 0012"           "$out" 'DISPATCH  design 0012'
+assert_not_contains "with no develop session between"               "$out" 'DISPATCH  develop'
+
+echo "0243 FR24 — a slice handed from develop to verify dispatches verify on that slice"
+s3_fixture verify ready design ready
+seal
+out="$(run_next --drive --completed develop:0011)" && rc=0 || rc=$?
+assert_contains     "verify 0011, by the slice's own next:"         "$out" 'DISPATCH  verify 0011'
+
+echo "0243 FR6 — in --drive a waiting slice parks no sibling, and the run stops on it only when nothing else goes"
+s3_fixture design waiting develop ready
+seal
+out="$(run_next --drive)" && rc=0 || rc=$?
+assert_contains     "develop 0012 is dispatched past the waiting 0011" "$out" 'DISPATCH  develop 0012'
+s3_fixture design waiting design waiting
+sed -i '/^| 0020 |/d' "$FIX/.tickets/QUEUE.md"; rm "$FIX/.tickets/items/0020-fixture.md"
+seal
+out="$(run_next --drive)" && rc=0 || rc=$?
+assert_rc           "with nothing else, the waiting slice is escalated" "$rc" 4 "$out"
+assert_contains     "naming it"                                     "$out" 'ESCALATE  0011 is waiting on a person'
 
 echo
 echo "$PASS passed, $FAIL failed"

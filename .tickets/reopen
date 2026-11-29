@@ -11,6 +11,12 @@
 #
 # Usage:  .tickets/reopen <id> <top|above:<row-id>> <reason>
 #         .tickets/reopen <slice-id> <queue|design> <reason>
+#         .tickets/reopen <id> --resume [<stage>]
+#
+# **`--resume` is `waiting`'s scripted exit** (0243 FR22), for any ticket, slice or not: the person
+# answered, so the item goes back to `status: ready` at its own `next:`, or at the stage given, and
+# its row (a slice's is its epic's) shows it, in one locked commit. It refuses an item that is not
+# `waiting`, and a held one. Nothing else changes: `## Waiting on` stays as the record of the question.
 #
 # **A slice of an epic is revisited by the second form** (0243 FR21): it has no row, so it takes no
 # rank position, and the reopener names the stage it goes back to. It may be open or done, never
@@ -98,9 +104,23 @@ COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
 ID="${1:-}"
 POSITION="${2:-}"
 REASON="${3:-}"
+RESUME=""
+RESUME_STAGE=""
+if [ "$POSITION" = "--resume" ]; then
+  RESUME=1
+  RESUME_STAGE="${3:-}"
+  [ $# -le 3 ] || { echo "usage: reopen <id> --resume [<stage>]" >&2; exit 2; }
+  case "$RESUME_STAGE" in
+    ""|queue|design|develop|verify) : ;;
+    *) echo "'$RESUME_STAGE' is not a stage — --resume takes queue, design, develop or verify, or none for the item's own next:" >&2; exit 2 ;;
+  esac
+  REASON="resume"
+fi
 
-[ -n "$ID" ] && [ -n "$POSITION" ] && [ $# -ge 3 ] || {
+[ -n "$ID" ] && [ -n "$POSITION" ] && { [ $# -ge 3 ] || [ -n "$RESUME" ]; } || {
   echo "usage: reopen <id> <top|above:<row-id>> <reason>" >&2
+  echo "       reopen <slice-id> <queue|design> <reason>" >&2
+  echo "       reopen <id> --resume [<stage>]" >&2
   echo "  position  where the row goes back in QUEUE.md — a queue judgement, so never defaulted" >&2
   echo "  reason    why the close is distrusted; appended, dated, to '## Notes & decisions'" >&2
   exit 2
@@ -112,6 +132,7 @@ REASON="${3:-}"
 }
 SLICE_STAGE=""
 case "$POSITION" in
+  --resume) ABOVE="" ;;
   top) ABOVE="" ;;
   above:?*) ABOVE="${POSITION#above:}" ;;
   queue|design) ABOVE=""; SLICE_STAGE="$POSITION" ;;
@@ -377,6 +398,64 @@ set_row_cells() {
 EPIC=""
 EPIC_ITEM=""
 EPIC_REOPENS=""
+
+# --- --resume: waiting's exit (0243 FR22) -------------------------------------------------------
+if [ -n "$RESUME" ]; then
+  rs_status="$(fm_value "$item" status)"
+  [ "$rs_status" = waiting ] || {
+    echo "refusing to resume $ID: the item reads status: $rs_status, and only a waiting item is resumed" >&2
+    echo "nothing was changed" >&2
+    exit 1
+  }
+  [ -z "$(fm_value "$item" claimed_by)" ] || {
+    echo "refusing to resume $ID: it is held by token '$(fm_value "$item" claimed_by)'; its session hands it off" >&2
+    exit 1
+  }
+  rs_stage="${RESUME_STAGE:-$(fm_value "$item" next)}"
+  case "$rs_stage" in
+    queue|design|develop|verify) : ;;
+    *) echo "refusing to resume $ID: its next: reads '$rs_stage', not a stage a session takes — name one: ./reopen $ID --resume <stage>" >&2; exit 1 ;;
+  esac
+  rs_epic="$(epic_of "$item")"
+  rs_row_id="$ID"
+  rs_cells="$rs_stage|ready"
+  if [ -n "$rs_epic" ]; then
+    rs_row_id="$rs_epic"
+    rs_cells="$(epic_row_state "$(ls "$DIR/items/$rs_epic-"*.md | head -1)" "$ID" "$rs_stage" ready)"
+  fi
+  [ -n "$(row_in "$QUEUE" "$rs_row_id" "$Q_ID")" ] || {
+    echo "refusing to resume $ID: QUEUE.md holds no row for $rs_row_id" >&2
+    exit 1
+  }
+  rs_item_tmp="$(mktemp)"; rs_queue_tmp="$(mktemp)"
+  trap 'rm -f "$rs_item_tmp" "$rs_queue_tmp"; rm -rf "$LOCK"' EXIT INT TERM
+  awk -v stage="$rs_stage" '
+    NR == 1 && /^---$/ { fm = 1; print; next }
+    fm && /^---$/ { fm = 0; print; next }
+    fm && /^next:/   { print "next: " stage; next }
+    fm && /^status:/ { print "status: ready"; next }
+    { print }
+  ' "$item" > "$rs_item_tmp"
+  set_row_cells "$QUEUE" "$Q_ID" "$Q_NEXT" "$Q_STATUS" "$rs_row_id" "${rs_cells%%|*}" "${rs_cells#*|}" > "$rs_queue_tmp"
+  [ "$(fm_value "$rs_item_tmp" next)" = "$rs_stage" ] && [ "$(fm_value "$rs_item_tmp" status)" = ready ] || {
+    echo "$ID: the resume did not apply to the item — nothing has been written" >&2
+    exit 1
+  }
+  mv "$rs_item_tmp" "$item"
+  mv "$rs_queue_tmp" "$QUEUE"
+  trap 'rm -rf "$LOCK"' EXIT INT TERM
+  git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
+    echo "not a git repository ($DIR) — QUEUE.md and the item are edited but uncommitted" >&2
+    exit 1
+  }
+  n=0
+  until git -C "$DIR" commit -q -m "Resume $ID at $rs_stage" -m "$COAUTHOR" -- "$QUEUE" "$item" 2>/dev/null; do
+    n=$((n + 1))
+    [ "$n" -lt 30 ] || { echo "could not commit the resume (git busy) — the files are edited but uncommitted" >&2; exit 1; }
+  done
+  echo "resumed $ID: next $rs_stage, status ready${rs_epic:+ (its row is $rs_epic's)}"
+  exit 0
+fi
 if [ -n "$SLICE_STAGE" ]; then
   EPIC="$(epic_of "$item")"
   [ -n "$EPIC" ] || {

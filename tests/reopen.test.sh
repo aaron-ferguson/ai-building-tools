@@ -605,6 +605,40 @@ sl_is "its row is back, showing 0011" "$(sl_cell 0010 4)|$(sl_cell 0010 5)" "que
 grep -q '^| 0010 |' "$FIX/.tickets/DONE.md" && bad "the epic's DONE.md row is removed" || ok "the epic's DONE.md row is removed"
 grep -q '^| 0011 |' "$FIX/.tickets/DONE.md" && bad "and the slice's" || ok "and the slice's"
 
+# --- 0243 S3: waiting has a scripted exit (FR22), and a waiting slice parks no sibling (FR6) -----
+echo "0243 AC12 — a waiting slice parks no sibling, and ./reopen --resume is its exit"
+sl_fixture design develop
+sed -i 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0011-slice.md"
+sed -i 's/^| 0010 | Outcome | design | ready |/| 0010 | Outcome | design | waiting |/' "$FIX/.tickets/QUEUE.md"
+git -C "$FIX" commit -qam "0011 waits"
+sl_run next develop
+sl_is "./next develop offers 0012 beside the waiting 0011" "$(sl_out | grep '^TAKE' | cut -c1-14)" "TAKE      0012"
+sl_c0="$(sl_commits)"
+sl_run reopen 0011 --resume && sl_rc=0 || sl_rc=$?
+sl_is "./reopen 0011 --resume succeeds" "$sl_rc" "0"
+sl_is "0011 is at next: design, ready" "$(sl_fm 0011 next)|$(sl_fm 0011 status)" "design|ready"
+sl_is "the epic's row shows it" "$(sl_cell 0010 4)|$(sl_cell 0010 5)" "design|ready"
+sl_is "in one commit" "$(sl_commits)" "$((sl_c0 + 1))"
+sl_is "which carries the item and QUEUE.md only" "$(git -C "$FIX" show --name-only --format= HEAD | sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/items/0011-slice.md "
+sl_is "and leaves the tree clean" "$(git -C "$FIX" status --porcelain)" ""
+sl_c0="$(sl_commits)"; sl_s0="$(sl_sum 0011)"; sl_q0="$(cksum < "$FIX/.tickets/QUEUE.md")"
+sl_run reopen 0011 --resume && sl_rc=0 || sl_rc=$?
+[ "$sl_rc" -ne 0 ] && ok "the same command on a ready item exits non-zero" || bad "the same command on a ready item exits non-zero"
+sl_is "and says why" "$(sl_out | grep -c 'only a waiting item is resumed')" "1"
+sl_is "and changes nothing" "$(sl_commits)|$(sl_sum 0011)|$(cksum < "$FIX/.tickets/QUEUE.md")" "$sl_c0|$sl_s0|$sl_q0"
+[ ! -d "$FIX/.tickets/.lock" ] && ok "and leaves no lock" || bad "and leaves no lock"
+
+echo "0243 FR22 — --resume is for any ticket, and takes the stage it is given"
+sl_fixture develop develop
+sed -i 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0020-slice.md"
+sed -i 's/^| 0020 | Plain | develop | ready |/| 0020 | Plain | develop | waiting |/' "$FIX/.tickets/QUEUE.md"
+git -C "$FIX" commit -qam "0020 waits"
+sl_run reopen 0020 --resume design && sl_rc=0 || sl_rc=$?
+sl_is "an unsliced ticket resumes at the stage given" "$sl_rc|$(sl_fm 0020 next)|$(sl_fm 0020 status)" "0|design|ready"
+sl_is "and its own row shows it" "$(sl_cell 0020 4)|$(sl_cell 0020 5)" "design|ready"
+sl_run reopen 0020 --resume nowhere && sl_rc=0 || sl_rc=$?
+[ "$sl_rc" -ne 0 ] && ok "a stage that is not one is refused" || bad "a stage that is not one is refused"
+
 echo
 echo "reopen: $PASS passed, $FAIL failed"
 TALLIED=1
