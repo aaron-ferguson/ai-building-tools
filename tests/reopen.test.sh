@@ -486,6 +486,122 @@ assert_contains "the row is still in DONE.md" "$(data_rows DONE.md)" '| 0101 |'
 assert_not_contains "and absent from QUEUE.md" "$(data_rows QUEUE.md)" '| 0101 |'
 assert_eq "no commit is added" "$(git -C "$FIX" rev-list --count HEAD)" "$before_n"
 
+
+# --- 0243 S2: a slice of an epic is a ticket of its own (FR18-FR21) ------------------------------
+# The fixture outcome 0010 lists S1 0011 and S2 0012 in its `## Progress`; neither child has a row,
+# and 0010's row shows its first open child. Every backlog script is copied, so a case can claim,
+# hand off, close and reopen in one fixture. $1 is 0011's next:, $2 is 0012's.
+sl_fixture() {
+  cleanup
+  FIX="$(mktemp -d)"
+  mkdir -p "$FIX/.tickets/items"
+  git -C "$FIX" init -q -b main
+  git -C "$FIX" config user.email test@example.invalid
+  git -C "$FIX" config user.name "slice test"
+  for sl_s in next claim handoff close reopen; do
+    cp "$ROOT/skills/queue/templates/$sl_s" "$FIX/.tickets/$sl_s"; chmod +x "$FIX/.tickets/$sl_s"
+  done
+  printf '# Backlog\n\n| ID | Title | Next | Status | Parent |\n|---|---|---|---|---|\n| 0010 | Outcome | %s | ready |  |\n| 0020 | Plain | develop | ready |  |\n' "$1" > "$FIX/.tickets/QUEUE.md"
+  printf '# Done\n\n| ID | Title | Type | QA | Closed | Item |\n|---|---|---|---|---|---|\n' > "$FIX/.tickets/DONE.md"
+  cat > "$FIX/.tickets/items/0010-outcome.md" <<'SLITEM'
+---
+id: "0010"
+title: Outcome
+type: feature
+next:
+status: active
+parent:
+blocked_by: []
+claimed_by:
+claimed_at:
+touches:
+---
+
+## Outcome
+
+The whole of it.
+
+## Progress
+
+- [ ] S1 — 0011 — the first slice
+- [ ] S2 — 0012 — the second slice
+SLITEM
+  sl_child 0011 "$1" "0010"
+  sl_child 0012 "$2" "0010"
+  sl_child 0020 develop ""
+  git -C "$FIX" add -A
+  git -C "$FIX" commit -q -m fixture
+}
+sl_child() {
+  cat > "$FIX/.tickets/items/$1-slice.md" <<SLITEM
+---
+id: "$1"
+title: Slice $1
+type: feature
+next: $2
+status: ready
+qa_level: unit
+close_by: verify
+parent: ${3:+"$3"}
+blocked_by: []
+expects:
+  - some/file.md
+claimed_by:
+claimed_at:
+touches:
+---
+
+## Acceptance criteria
+
+- [ ] AC1 — slice $1 holds
+
+## QA evidence
+
+Conventions: ../conventions
+
+## Notes & decisions
+SLITEM
+}
+# One script run in the fixture; its output lands in the fixture's .git, so it is never in a status.
+sl_run() { sl_script="$1"; shift; (cd "$FIX" && ".tickets/$sl_script" "$@") > "$FIX/.git/sl.out" 2>&1; }
+sl_out() { cat "$FIX/.git/sl.out"; }
+sl_tok() { sed -n 's/^claimed_by: "\(.*\)"/\1/p' "$FIX/.tickets/items/$1-"*.md; }
+sl_sum() { cksum < "$(ls "$FIX/.tickets/items/$1-"*.md)"; }
+sl_cell() { awk -F'|' -v id="$1" -v c="$2" '/^\|/ { v = $2; gsub(/ /, "", v); if (v == id) { w = $c; gsub(/^ +| +$/, "", w); print w } }' "$FIX/.tickets/QUEUE.md"; }
+sl_fm() { awk -v k="$2" 'NR == 1 { next } /^---$/ { exit } index($0, k ":") == 1 { sub("^" k ": *", ""); gsub(/"/, ""); print; exit }' "$(ls "$FIX/.tickets/items/$1-"*.md)"; }
+sl_line() { grep -- "— $1 —" "$FIX/.tickets/items/0010-outcome.md"; }
+sl_commits() { git -C "$FIX" rev-list --count HEAD; }
+sl_is() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1"; echo "         want: $3"; echo "         saw:  $2"; sl_out | sed 's/^/         out:  /'; fi; }
+
+echo "0243 AC3 — a slice is revisited by a reopen to a named stage, with no rank position"
+sl_fixture develop develop
+sl_before="$(sl_sum 0011)"
+sl_n="$(sl_commits)"
+sl_run reopen 0012 design "the second slice needs another look" && sl_rc=0 || sl_rc=$?
+sl_is "./reopen 0012 design succeeds" "$sl_rc" "0"
+sl_is "0012 is at next: design, ready" "$(sl_fm 0012 next)|$(sl_fm 0012 status)" "design|ready"
+sl_is "its Progress line is unticked" "$(sl_line 0012)" "- [ ] S2 — 0012 — the second slice"
+sl_is "0011's item file is byte-unchanged" "$(sl_sum 0011)" "$sl_before"
+sl_is "no status is written to the epic" "$(sl_fm 0010 status)" "active"
+sl_is "in one commit" "$(sl_commits)" "$((sl_n + 1))"
+(cd "$FIX" && .tickets/next develop) > "$FIX/.git/sl.out" 2>&1 || true
+case "$(sl_out)" in *"TAKE      0011"*) ok "./next develop offers 0011" ;; *) bad "./next develop offers 0011"; sl_out | sed 's/^/         /' ;; esac
+sl_run reopen 0020 design "a ranked ticket" && sl_rc=0 || sl_rc=$?
+sl_is "a stage in place of a position is refused for a ticket that is not a slice" "$sl_rc" "1"
+
+echo "0243 FR21 — reopening a done slice of a done epic reopens the epic"
+sl_fixture verify verify
+for sl_c in 0011 0012; do sl_run claim "$sl_c"; sl_run close "$sl_c" "$(sl_tok "$sl_c")"; done
+sl_is "(the epic closed with its last slice)" "$(sl_fm 0010 status)" "done"
+sl_run reopen 0011 queue "the first slice is wrong" && sl_rc=0 || sl_rc=$?
+sl_is "./reopen 0011 queue succeeds" "$sl_rc" "0"
+sl_is "0011 is at next: queue, ready" "$(sl_fm 0011 next)|$(sl_fm 0011 status)" "queue|ready"
+sl_is "its line is unticked, its sibling's is not" "$(sl_line 0011)|$(sl_line 0012)" "- [ ] S1 — 0011 — the first slice|- [x] S2 — 0012 — the second slice"
+sl_is "the epic is active again" "$(sl_fm 0010 status)" "active"
+sl_is "its row is back, showing 0011" "$(sl_cell 0010 4)|$(sl_cell 0010 5)" "queue|ready"
+grep -q '^| 0010 |' "$FIX/.tickets/DONE.md" && bad "the epic's DONE.md row is removed" || ok "the epic's DONE.md row is removed"
+grep -q '^| 0011 |' "$FIX/.tickets/DONE.md" && bad "and the slice's" || ok "and the slice's"
+
 echo
 echo "reopen: $PASS passed, $FAIL failed"
 TALLIED=1
