@@ -23,7 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0244 | Make sprint judge loops and likely loops itself, instead of ending a run on a bounce count | develop | in-progress |  |
+| 0244 | Make sprint judge loops and likely loops itself, instead of ending a run on a bounce count | verify | ready |  |
 | 0240 | Make a sprint's cost measured, estimated and tunable | develop | ready | 0128 |
 | 0246 | Make sprint refuse to start on a stale main or a stale plugin | develop | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | design | ready |  |

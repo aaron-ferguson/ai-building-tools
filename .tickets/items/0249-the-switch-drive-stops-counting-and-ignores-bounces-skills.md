@@ -2,8 +2,8 @@
 id: "0249"
 title: the switch: `--drive` stops counting and ignores `--bounces`, `skills/sprint/SKILL.md` makes judgement the default and names the run-log events, `bounce_max:`'s comment and the CHANGELOG (FR1, FR3–FR5, FR6's S2 line, FR14–FR17)
 type: feature
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 size:
@@ -13,16 +13,9 @@ parent: "0244"
 blocked_by: []
 relates: []
 expects:
-claimed_by: "6fdb"
-claimed_at: 2026-11-29T19:57:06Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/templates/next
-  - .tickets/next
-  - tests/next.test.sh
-  - skills/sprint/SKILL.md
-  - skills/queue/templates/config.yml
-  - CHANGELOG.md
-  - README.md
 ac_digest: AC1=59f07451 AC3=729acd33 AC4=11a144c3 AC5=9bc207d6
 ---
 
