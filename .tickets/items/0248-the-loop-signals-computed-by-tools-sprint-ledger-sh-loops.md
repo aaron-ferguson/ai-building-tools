@@ -2,8 +2,8 @@
 id: "0248"
 title: the loop signals, computed by `tools/sprint-ledger.sh loops` from the run log and the items at each outcome's commits; additive, so `--drive` still counts until S2 (FR7–FR13, FR6's S1 line)
 type: feature
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 size:
@@ -13,12 +13,9 @@ parent: "0244"
 blocked_by: []
 relates: []
 expects:
-claimed_by: "ec42"
-claimed_at: 2026-11-29T19:22:59Z
+claimed_by:
+claimed_at:
 touches:
-  - tools/sprint-ledger.sh
-  - tests/sprint-ledger.test.sh
-  - CHANGELOG.md
 ac_digest: AC2=83a7a2ba AC6=1e44df79 AC7=ca21624e AC8=c972eec3 AC9=93ec846d AC10=fb878eed
 ---
 
@@ -62,5 +59,60 @@ Slice S1 of 0244. The outcome, the problem and the NFRs belong to the outcome: [
 ## Notes & decisions
 
 - Split from 0244 on 2026-11-29 (`./capture --split`). Its notes and QA evidence from before the split stay in the outcome.
+- **2026-11-29 (develop `ec42`) — built.** `b91b3ce` (the `loops` mode, its tests, the CHANGELOG
+  `## Unreleased` line that is FR6's S1 half), `c3b7a0b` (two guards tightened after mutation).
+  The FRs this slice builds are 0244's FR7–FR12 plus FR13 here. Whole suite green at `c3b7a0b`, clean
+  tree.
+- **Where FR10 reads two ways, AC6 settles it, and the code follows AC6.** FR10 says a no-progress re-entry
+  has "no progress since the ticket's previous outcome". Read literally, AC6's S2-tick case fails: the
+  slice is ticked by the *develop* outcome, and the verify outcome after it cites no commit, so the
+  one-step comparison into the second re-entry sees no change. So progress is counted **since the
+  ticket's previous re-entry**, or since its window start for the first one. A re-entry spends the
+  progress before it (the `no-reset` mutation below pins that). This only removes an ambiguity, so it is
+  recorded here rather than sent to design. `usd_since_progress` sums `cost_usd` over the outcomes
+  *after* the one at which progress was seen. The window's opening `pass` outcome counts, which is why
+  AC7's fixture reads 1.25.
+- **Shape choices the FRs leave open**, each one in the code comment as well:
+  - `commits` and `cost_usd` are read at the outcome event's top level, where the stage-outcome schema
+    puts them. A batched outcome's `cost_usd` is attributed whole to every ticket it names.
+  - A commit missing from `--repo` reads as unchanged, not as a refusal, so the result is a false
+    `LIKELY-LOOP` that the supervisor judges, never a stopped run.
+  - When the item has no state yet (a first outcome with no commits), a later outcome compares against
+    the parent of its own first commit.
+  - Mixed `next` values in one run print as `a/b`.
+  - The log reader is strict: unlike `read_run`, which skips a partial trailing line, a malformed line
+    exits 1 naming its line number, as AC9 requires. An empty log prints `NO-LOOPS`.
+  - FR11's "nothing else" is taken literally. A log with a `loop_addressed` event but no re-entry
+    prints only `NO-LOOPS`.
+- **FR13 against FR11's `ADDRESSED <action>`.** `action` is not in FR13's list and nothing bounds it to
+  a word (FR16 is S2's), so it prints only when it is one token (`[A-Za-z0-9_.:/=+-]{1,64}`). Anything
+  longer prints as `(action withheld: not a single word)`. AC10 asserts both. `detail` is printed with
+  its whitespace collapsed.
+- **0243 check (0244 *Out of scope*).** FR9(b) reads `- [x] S<n>` under the ticket's own `## Progress`.
+  For a post-0243 child slice, a tick lands in the epic only at `./close`, so (b) fires for a legacy
+  single-file sliced item. For a child, (a) and (c) carry the signal, and that is the right reading,
+  since a child's own re-entry ticks nothing.
+- **Mutation sweep (run, not reasoned)**: each line below is a mutation of `tools/sprint-ledger.sh` at
+  the committed state, restored with `git checkout --`, with a control run at 315/0 afterwards. Rows are
+  the ACs' clauses.
+
+  | AC clause | mutation | FAILs |
+  |---|---|---|
+  | AC7 "counts carried across a pass" | the window never opens at `pass` | 2 |
+  | AC6 "an `escalation_answered` event naming 0901" | `APPROVAL_EVENTS = ()` | 3 |
+  | AC6 "queue restamps `ac_digest:`" | digest comparison disabled | 3 |
+  | AC6 "ticks `S2`" | ticked-set growth disabled | 3 |
+  | AC8 "`reentries 3 > bounce_max 2`", "`bounce_max: 0` and one re-entry" | `>` to `>=` | 1 |
+  | AC8 "With `bounce_max: x` it exits 1 naming `bounce_max`" | validation dropped | 0 at first, then 3 |
+  | AC10 "the sentinel is absent from its output" | `action` printed unfiltered | 2 |
+  | AC2 "two consecutive" (progress spent by a re-entry) | no reset after a re-entry | 0 at first, then 1 |
+  | AC9 "A malformed log line exits 1" | malformed line skipped | 2 |
+  | AC9 "a missing `--run` exits 2" | `--run` not required | 1 |
+
+  Two first-pass survivors were fixed in `c3b7a0b`. The validation survived because Python's traceback
+  for `int("x")` names the function `loops_bounce_max`, which satisfied a bare `bounce_max` needle. The
+  assertion now pins the refusal's own text. Not swept: AC9's non-git `--repo` and AC2's exit 0, each a
+  direct `rc_is`. AC10's escalation and `prompt` sentinels are absent by construction, because no code
+  path reads those fields.
 
 ## QA evidence
