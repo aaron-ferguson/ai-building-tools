@@ -4489,6 +4489,11 @@ out="$(run_next develop)"
 assert_not_contains "nor while 0011 is held at verify"             "$out" 'TAKE      0012'
 out="$(run_next --drive --propose)" && rc=0 || rc=$?
 assert_not_contains "and --drive keeps 0012 out of the gate"       "$out" 'develop 0012'
+sed -i 's#^  - other/file.md  \# new$#  - some/file.md  \# new#' "$FIX/.tickets/items/0012-fixture.md"
+seal
+out="$(run_next --drive)" && rc=0 || rc=$?
+assert_contains     "a gate formed for another outcome leaves 0012 out, though they share a file" "$out" 'DISPATCH  develop 0020'
+assert_not_contains "and 0012 does not join it"                     "$out" 'DISPATCH  develop 0020 0012'
 s3_fixture develop ready develop in-progress
 s3_hold 0012 bb12
 sed -i 's/^| 0010 | Outcome | develop | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
