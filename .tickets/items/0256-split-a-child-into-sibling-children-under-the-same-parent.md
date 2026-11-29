@@ -1,0 +1,225 @@
+---
+id: "0256"
+title: Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it
+type: feature
+next: develop
+status: ready
+qa_level: unit
+close_by: verify
+size: l
+created: 2026-11-29
+source: user
+parent:
+blocked_by: []
+relates: ["0243", "0128", "0240", "0253", "0254", "0255", "0234"]
+expects:
+  - skills/queue/templates/capture
+  - .tickets/capture
+  - tests/capture.test.sh
+  - skills/queue/templates/next
+  - .tickets/next
+  - tests/next.test.sh
+  - skills/queue/templates/item.md
+  - .tickets/item.md
+  - skills/queue/SKILL.md
+  - skills/sprint/SKILL.md
+  - tests/sprint.test.sh
+  - CHANGELOG.md
+claimed_by:
+claimed_at:
+touches:
+ac_digest: AC1=8cb61941 AC2=c8ed870b AC3=1a6a0928 AC4=238e6af1 AC5=4ad47cc8 AC6=2b39692f AC7=58dbb3c6 AC8=79970de2 AC9=984ea79b AC10=cdc43071 AC11=5812e265
+---
+
+## Problem
+
+**The person's rule, verbatim (2026-11-29, after sprint run-20261129T153938Z):**
+
+> "For 240, we will do all of the work for a parent ticket at once. If one of the children needs to
+> be split, then it's just two different children under the same parent that reference each other.
+> The sprint skill should be able to be between sprint and queue. It should be fairly easy to order
+> them in a way that we preserve context, have the right pointers in place, and get everything done.
+> Everything should happen within the same sprint anyway, so we should split the ticket and then
+> just be intentional about where we put the pieces."
+
+The backlog holds two levels, an outcome and its slices (`templates/item.md`, `parent:`; 0243).
+**The scripts handle a child that needs splitting by refusing.** `./capture --split <id>` refuses an
+item with a `parent:` (`skills/queue/templates/capture`, the `--split` header: *"one with a
+`parent:` (two levels)"*). 0243's migration left 0240 unsplit for that reason (`.tickets/items/0243-*.md`,
+*Migration (FR27)*: *"0240 was not split. It has `parent: "0128"` … `--split` refuses it under the
+two-level cap"*). So a child that outgrows one session has no scripted path: it either stays a
+child holding its own slices, a third level in all but name, or someone restructures it by hand.
+
+**Doing it by hand took five commits and three by-hand writes**, on 2026-11-29, for 0240:
+
+- `7c9be43`: a one-row `Edit` of `QUEUE.md` under a by-hand lock to give 0128 a row, a by-hand
+  `## Progress` for 0128, and a by-hand rewrite of 0240 down to its first slice with its digest
+  copied across;
+- `a237af6`, `e7d26bd`, `3ac4266`: one `./capture` per new sibling, from drafts assembled by a
+  throwaway script that renumbered FRs and ACs.
+
+**A second gap surfaced on the way.** 0128 was a legacy project parent: no `QUEUE.md` row, closed
+children ranked in the old shape. `./next` reaches a child only through a ranked epic's `## Progress`
+(`skills/queue/templates/next`, `all_ids` reads rows and `scope_compute` reads Progress from them).
+So a `./capture` with `parent:` naming a rowless parent writes the Progress line, leaves the parent
+without a row, and the new child is reached by nothing. And once the parent had a Progress section,
+`./next --drift` reported every legacy child it did not list (`DRIFT 0041 | parent: 0128, whose
+Progress does not list it`, eleven lines) until they were written in as ticked history lines.
+
+**And a sprint cannot do this mid-run.** `--drive` dispatches a `queue` pass only as a re-entry, a
+contract repair after an in-scope bounce to `next: queue` (`./next --help`, *Every RE-ENTRY is
+routed*). Nothing lets a session say a ticket needs splitting, or lets the supervisor run the split
+and carry on through the pieces in the same run. The person's direction is that it should, so a
+parent's whole work finishes in one sprint.
+
+## Functional requirements
+
+- FR1 — `./capture --split <id>` on an open child (an item whose `parent:` names an epic whose
+  `## Progress` lists it) with two or more unticked `## Progress` slice lines splits it into
+  siblings, not grandchildren. The child keeps its id and its first unticked slice: the ACs that
+  line's `discharges` names, and every FR no later slice's ACs cite. Each later slice becomes a new
+  item with `parent:` set to the child's parent, holding the ACs its line names and the FRs only
+  those ACs cite. AC keys keep their numbers, so each piece's `./next --ac-digest` entries are the
+  child's own for those ACs, as `--split` already does for an outcome.
+- FR2 — The new siblings' `S<n>` lines go into the parent's `## Progress` directly after the child's
+  line, in slice order. Unticked lines after them are renumbered. Ticked lines are never renumbered or
+  moved.
+- FR3 — The child and every new sibling carry `relates:` naming every other piece of the split,
+  added to whatever `relates:` each already held.
+- FR4 — The child and every new sibling get one dated *Notes & decisions* line naming the split:
+  which slice became which id, and that the child's notes before the split stay in the child. The
+  child loses its `## Progress` section, since a slice holds no slices.
+- FR5 — `--split` on a child refuses, changing nothing, where it refuses an outcome today (held,
+  closed, a stamp `--check` rejects, an AC on no slice line or two), and also when the parent is held
+  or the child has fewer than two unticked slice lines. The two-level refusal is kept only for an
+  item whose parent's `## Progress` does not list it.
+- FR6 — A rowless legacy parent is converted, not left unreachable. When `--split`, or a
+  `./capture` draft with `parent:`, names a parent with no `QUEUE.md` row and no `parent:` of its
+  own, the same commit gives the parent a row at the rank of its highest-ranked child that has a row.
+  If no child has a row, it refuses and asks for a position. Every child already naming it is written
+  into its `## Progress`: closed or withdrawn children as ticked history lines first, in id order,
+  then open ones. Afterwards `./next --drift` reports no `whose Progress does not list it` line for
+  that parent.
+- FR7 — FR6 refuses, changing nothing, when the legacy parent has an open child other than the one
+  being split that holds its own `QUEUE.md` row. It names those rows, since moving a ranked row under
+  an epic is a rank decision for a person.
+- FR8 — The rule is stated where the hierarchy is defined: `skills/queue/templates/item.md`'s
+  `parent:` comment says that splitting a child yields sibling children under the same parent that
+  reference each other, never a grandchild. `skills/queue/SKILL.md` Step 1's split row says
+  `--split` works on a child too. `.tickets/item.md` is re-copied.
+- FR9 — *(unspecified, S4)* A sprint may route between itself and `queue` mid-run to split a ticket
+  and order the pieces, so the parent's whole work is finished in the same sprint. See the open
+  question below.
+- FR10 — `CHANGELOG.md` `## Unreleased` gains one entry per behaviour: `--split` on a child, the
+  legacy-parent conversion, and (with S4) the sprint route.
+
+## Non-functional requirements
+
+| Dimension | Requirement for this item | How it would red | Convention |
+|---|---|---|---|
+| Migration / schema | A legacy parent's existing children stay reachable and drift-clean after the conversion, and no closed child's record is rewritten | AC7: skip the history lines and `--drift` prints the `does not list it` line; AC8: a closed child's file differs | `migration-conventions.md` |
+| Observability | A split never loses a criterion: every stamped AC lands in exactly one piece with its pre-split digest | AC3: drop one AC from the move and the read-back refuses | `observability-conventions.md` |
+| Documentation | The rule lives in the template comment and queue's Step 1, and the CHANGELOG names each behaviour | AC10 and AC11 are readings | `documentation-conventions.md` |
+
+## Acceptance criteria
+
+- [ ] AC1 — Given a fixture epic 0010 whose `## Progress` lists child 0011, and 0011 holds `## Progress`
+  lines S1 (discharges AC1) and S2 (discharges AC2), when `./capture --split 0011` runs, then it exits
+  0, 0011 still exists with `parent: "0010"` and holds AC1 only, and a new item holds AC2 with
+  `parent: "0010"`, not `parent: "0011"`. Red: restore the two-level refusal, and it exits non-zero.
+  (`tests/capture.test.sh`)
+- [ ] AC2 — Given AC1's fixture with 0010's Progress reading `S1 — 0011`, `S2 — 0012`, when the split
+  runs, then 0010's Progress reads `S1 — 0011`, `S2 — <new id>`, `S3 — 0012`, in that order. Red:
+  append the new line at the end of the section. (`tests/capture.test.sh`)
+- [ ] AC3 — Given AC1's fixture, when the split runs, then `./next --ac-digest` over 0011 and the new
+  item together prints the same `AC1=` and `AC2=` values 0011 printed before, and `--check` passes on
+  both. Red: renumber the moved AC to its own `AC1`. (`tests/capture.test.sh`)
+- [ ] AC4 — Given AC1's fixture, when the split runs, then 0011's `relates:` names the new id and the
+  new item's names 0011, and 0011 has no `## Progress` section. Red: skip the `relates:` write.
+  (`tests/capture.test.sh`)
+- [ ] AC5 — Given AC1's fixture with 0011 claimed, when `--split 0011` runs, then it exits non-zero
+  naming the claim, and `git status --porcelain` is empty. Red: drop the hold check.
+  (`tests/capture.test.sh`)
+- [ ] AC6 — Given child 0011 with a single unticked slice line, when `--split 0011` runs, then it
+  refuses naming the slice count. Red: accept one slice. (`tests/capture.test.sh`)
+- [ ] AC7 — Given a rowless legacy parent 0020 with closed child 0021, withdrawn child 0022, and open
+  child 0023 holding a `QUEUE.md` row and two slice lines, when `--split 0023` runs, then `QUEUE.md`
+  holds a 0020 row where 0023's row was and no 0023 row, and 0020's Progress lists 0021 and 0022
+  ticked before 0023 and the new sibling. `./next --drift` prints no `does not list it` line. Red:
+  skip the history lines. (`tests/capture.test.sh`)
+- [ ] AC8 — Given AC7's fixture, when the split runs, then the files of 0021 and 0022 are
+  byte-identical to before. Red: write a Progress note into a closed child. (`tests/capture.test.sh`)
+- [ ] AC9 — Given AC7's fixture plus a second open child 0024 with its own row, when `--split 0023`
+  runs, then it refuses naming 0024 and changes nothing. Red: convert the parent anyway.
+  (`tests/capture.test.sh`)
+- [ ] AC10 — Given a rowless legacy parent 0030 with no child holding a row, when `./capture <draft
+  with parent: "0030">` runs, then it refuses asking for a position, and no Progress line is written.
+  Red: today's behaviour, a Progress line on a rowless parent. (`tests/capture.test.sh`)
+- [ ] AC11 — Given `skills/queue/templates/item.md`, `skills/queue/SKILL.md` and `CHANGELOG.md`, when
+  read, then the `parent:` comment states the sibling rule, Step 1 says `--split` works on a child,
+  and `## Unreleased` names both script behaviours. A reading (`CLAUDE.md`, *Tests*). Red: any of
+  the three absent.
+
+## Progress
+
+**One outcome is one ticket, even across many sessions**; its slices are worked in order, each about
+one develop session's work (`product-definition-conventions.md` → "Slice Vertically and Thinly").
+
+- [ ] S1 — `./capture --split` on a child yields siblings under the same parent, related and ordered (FR1–FR5) — discharges AC1, AC2, AC3, AC4, AC5, AC6
+- [ ] S2 — a rowless legacy parent is converted into a ranked epic, not left unreachable (FR6, FR7) — discharges AC7, AC8, AC9, AC10
+- [ ] S3 — the rule in the item template and queue Step 1, and the CHANGELOG (FR8, FR10) — discharges AC11
+- [ ] S4 — a sprint routes to `queue` mid-run to split a ticket and order the pieces (FR9) — unspecified
+
+## QA plan
+
+- **Why that level:** `./capture` and `./next` are fixture-tested shell scripts; `tests/capture.test.sh`
+  already builds outcome fixtures for `--split` (0243 S4), and the child case extends them.
+- **Specific checks:** AC1–AC10 in `tests/capture.test.sh`, each named mutation applied once; the whole
+  `tests/*.test.sh` suite, since `tests/backlog-scripts-installed.test.sh` compares the template and
+  installed copies; AC11 read from the files.
+
+## Out of scope
+
+- Splitting an outcome (an item with no `parent:`), which `--split` already does (0243 FR26).
+- Converting every legacy parent in a backlog at once; FR6 converts the one a split or capture names.
+- Choosing where a split's pieces go beyond "directly after the child, in slice order". Any other
+  order is a person's or `queue`'s re-rank of unticked lines.
+- `--drive --scope`'s step-over for out-of-scope rows, which is 0252.
+
+## QA evidence  *(written by `verify`, never by `queue` or `develop`)*
+
+## Notes & decisions
+
+- **2026-11-29 (queue) — captured at the person's request**, with their words above as the source.
+  The held-findings policy does not apply: the person asked for it (`CLAUDE.md`, *Where toolkit work
+  comes from*).
+- **Amend-first test applied.** 0243, whose outcome is the two-level hierarchy, is closed. 0128's
+  outcome is the sprint's shape, and this ticket is about the backlog's. Minted as an outcome of its
+  own, not a slice of 0128: two of its three script slices are `capture`'s, which every project
+  runs, not only sprints.
+- **Routing: `develop`.** S1–S3 have no surface and no open decision: the split's mechanics follow
+  the existing outcome `--split` (0243 FR26), and the conversion is exactly what `7c9be43` did by
+  hand. S4 is `unspecified` and carries the open question, so the ticket goes to `design` when S4 is
+  next (`templates/item.md`, *Progress*).
+- **Two judgements, recorded so they can be overturned.** (1) The child keeps its id and its first
+  slice, rather than being withdrawn into new pieces, because citations to it stay true; 0240 was
+  handled that way. (2) A legacy parent's other ranked open children make the conversion refuse
+  (FR7) rather than moving their rows, because folding a ranked row under an epic changes the rank.
+- **AC7's fixture is 0128's shape on 2026-11-29** (closed and withdrawn legacy children, one open
+  ranked child), so the conversion is tested against the case that needed it.
+
+### Open design question for S4
+
+This is for S4. The ticket goes to `design` when S4 is next, and S1–S3 are buildable now.
+
+- **Question:** what signals mid-run that a ticket needs splitting, and how does `--drive` route
+  it? The candidates: a develop or design hand-off to `next: queue` with a split request in the
+  outcome, which `--drive` dispatches as a `queue` pass like a contract repair; a supervisor
+  judgement from the size of the ticket at confirmation; or `verify`. After the split, are the new
+  siblings in scope automatically? An epic in `--scope` already expands to its children (`next`,
+  the `--scope` loop). Must a person confirm a split made unattended, given that a split narrows
+  nothing (every AC is kept) and queue's unattended rule bars only a narrowing?
+- **Why it blocks specification:** the criteria for S4 name a hand-off shape, a `--drive` output line
+  and a sprint Step, and none can be written until the trigger is chosen.
+- **Settle it with:** `/ai-building-tools:design`. Read `skills/sprint/SKILL.md` (Step 2's routing,
+  the re-entry paragraph), `./next --help`'s re-entry block, and queue's Step 1 re-specify rules.
