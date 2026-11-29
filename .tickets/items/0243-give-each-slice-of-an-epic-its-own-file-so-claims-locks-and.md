@@ -2,8 +2,8 @@
 id: "0243"
 title: Give each slice of an epic its own file, so claims, locks and revisits work per slice
 type: feature
-next: verify
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 size: l
@@ -41,8 +41,8 @@ expects:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
   - CHANGELOG.md
-claimed_by: "5a26"
-claimed_at: 2026-11-29T17:41:57Z
+claimed_by:
+claimed_at:
 touches:
 slice: S2
 ac_digest: AC1=17efa2a3 AC2=8fc3064d AC3=b068c01f AC4=5a85d7be AC5=38c21a6e AC6=11fcfb0d AC7=8c9edf6a AC8=32c3d92f AC9=4f596816 AC10=5a668450 AC11=c2ead87f AC12=bea9eaca AC13=63945aa0 AC14=5baec811
@@ -300,7 +300,7 @@ Outcome-level and fixed regardless of the shape; design sharpens their fixtures 
 one develop session's work (`product-definition-conventions.md` → "Slice Vertically and Thinly").
 
 - [x] S1 — a slice is a child ticket, and the readers: `next` takes an outcome's first takeable child, `QUEUE.md` ranks only outcomes, `--drift` and `capture` know the two-level shape, and an unsliced ticket is unchanged (FR12–FR17, FR29) — discharges AC7, AC8, AC9
-- [ ] S2 — claim, lock and release per child, an epic claim for `queue`, `close` ticking and closing the epic, and reopen as the revisit (FR18–FR21) — discharges AC1, AC3, AC10, AC11
+- [x] S2 — claim, lock and release per child, an epic claim for `queue`, `close` ticking and closing the epic, and reopen as the revisit (FR18–FR21) — discharges AC1, AC3, AC10, AC11
 - [ ] S3 — the waiting exit, one build leg per outcome, and `--drive` per child in slice order with design beside develop (FR22–FR25) — discharges AC2, AC5, AC12, AC13
 - [ ] S4 — `capture --split` and the migration of the open sliced items, the legacy shape still reading, the skills, `CONCURRENCY.md` and 0242 S13's rules on the child model, and the CHANGELOG (FR26–FR28, FR8, FR11) — discharges AC4, AC6, AC14
 
