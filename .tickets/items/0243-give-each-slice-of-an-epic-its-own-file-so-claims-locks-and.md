@@ -625,6 +625,64 @@ script's own `tests/<script>.test.sh`.
 
 - **2026-11-29 (verify `d977`) — S3 leg PASS.** AC2, AC5, AC12 and AC13 were checked literally through the real scripts, with ten mutations, all red, and the whole suite green at `79553dc`; see `## QA evidence`, *S3 leg*. Handed back `develop --slice S3` for S4. For queue: `./claim` does not refuse a lane-held slice by explicit id (develop's decision; no AC covers it).
 
+- **2026-11-29 (develop `b64b`) — S4 built: `4f8c207`, `7cff6ff`, `205a855`, `7a68741`, `6554e52` (capture
+  `--split` and its tests), `e08fabb` (prose and CHANGELOG); migration commits `675643a` (0244) and
+  `1396a42` (0238).** FR26–FR28, FR8, FR11; discharges AC4, AC6, AC14. Tests: the `0243 S4` block at the
+  end of `tests/capture.test.sh` (`split_fresh`).
+  - *How `--split` reads a slice line.* The text after the line's last ` — ` decides the child's
+    stage (`unspecified` → design, else develop) and carries the `discharges` AC labels. The text
+    before it is the child's title (a `|` becomes `/`, since `next` builds a child's row from it). An
+    AC moves with its new-mode extent (label line plus blank or indented lines). A column-0 note under
+    it stays in the epic. A child's stamp is its own `--ac-digest`, read back equal to the epic's
+    pre-split entries for those keys. It is not a copy of the stamp: a legacy-form stamp would not
+    check against the moved text.
+  - *Decided here, not in the FRs.* A child gets `size:` empty (the epic's size is the outcome's, not
+    a slice's), `expects:` empty, `source: split`, and the epic's `type`, `qa_level` and `close_by`. A
+    `done` child gets `closed:` with the split date and a DONE.md row of that date. An item whose
+    slices are all ticked is refused ("close it rather than split it"). An item with criteria and no
+    stamp is refused ("restamp it first"). An item with no criteria and no stamp splits, which is
+    0238's shape. The epic's `slice:` is cleared with `ac_digest:`.
+  - *Migration (FR27).* Nothing else was held (`./next`: only 0243 [b64b]). 0244 became 0248 and 0249, both
+    at develop, and 0238 became 0250 and 0251, both at design. `--drift` is clean after both. **0240 was
+    not split.** It has `parent: "0128"`, and 0128 is `active`, a legacy project parent, so its slices
+    would be a third level. `--split` refuses it under the two-level cap, and it keeps the legacy shape
+    (FR27). **For queue:** decide whether 0240 should leave 0128 (clear `parent:`) and then be split,
+    or stay legacy until it closes. Both are contract changes, so this session did neither.
+  - *Two defects the fixture could not see, found by a dry run on a clone of this backlog, each with a
+    regression case now.* (1) `$(( 0247 + 1 ))` is octal in sh (168), so the first child id collided.
+    The fixture's highest id was 0007, which reads the same either way. (2) An item with no criteria
+    compared `" "` with `""` in the every-AC-once readback.
+  - *Quote guard.* `tests/backlog-scripts-installed.test.sh` needs a multi-line awk program's closing
+    quote first on its line, followed by nothing, a `)` or a double-quoted argument. So `print out }'
+    >> "$rows"` was reshaped, and so was the `outcome'"'"'s` printf.
+  - *Prose* (no guard, per `CLAUDE.md` *Tests*): a new bullet in `CONCURRENCY.md` *A stage writes only
+    the ticket it holds*; design Step 4's own-slice sentence now makes another slice a sibling
+    consequence naming the child id (FR8, FR28); two `queue` routing rows (they were trimmed to fit
+    the `skill-size` margin, 53504 of 53538 bytes); and a paragraph each in develop (the sliced
+    section), verify Step 1 and sprint Step 2, which carries the person's outcome-oriented constraint.
+  - *Clause table and mutation sweep.* Each mutation was **run** in a detached worktree at `6554e52`, with
+    the shared tree never mutated. Each needle matched once. Control: capture 160/0.
+
+    | AC clause | Mutation | Result |
+    |---|---|---|
+    | AC4 Given a single-file sliced item with three slices (one ticked, one specified, one `unspecified`) and a matching `ac_digest:` | fixture `split_fresh` | — |
+    | AC4 "Every stamped AC lands in exactly one child" | M1 moved AC lines also kept in the epic | red, 33 |
+    | AC4 "each child's `./next --ac-digest <child>` entries equal the item's pre-split entries" | M2 indented continuation lines not moved | red, 33 |
+    | AC4 "The children are done, at develop `ready`, and at design, in that order" | M3 stage always develop | red, 5 |
+    | AC4 "The epic's `## Progress` lists their ids in FR13's form" | M4 Progress lines left as they were | red, 35 |
+    | AC4 "It is all one commit" | M5 DONE.md committed separately first | red, 2 |
+    | FR15 the row shows the first open child | M10 last open child taken | red, 3 |
+    | AC14 "with the item claimed" | M6 claim check off | red, 4 |
+    | AC14 "with its `ac_digest:` not matching" | M7 `--check` result ignored | red, 4 |
+    | AC14 "with a stamped AC named on no slice line" | M8 check off | red, 1 (the readback still refuses, so only "names the cause" reds) |
+    | FR26 "or on two" | M9 check off | red, 1 (same) |
+    | AC14 "exits non-zero, names the cause, and leaves the backlog's tree and history unchanged" | asserted per case: fingerprint and HEAD | run (green unmutated) |
+    | AC14 the backlog lock held | not mutated: the lock loop is shared with capture, and 0242 FR1's cases cover it | reasoned |
+    | AC6 the whole suite exits 0 | 50 files, every one green, at the prose tree before `e08fabb` | run |
+
+    The test helper `child()` returns `/dev/null` for a missing child. A refused split mints none, and
+    awk given an empty name read stdin: the first sweep hung on M1, the same hang S2 recorded.
+
 ## QA evidence
 
 ### S1 leg — verify `b985`, 2026-11-29 — PASS (leg; no AC ticked)
