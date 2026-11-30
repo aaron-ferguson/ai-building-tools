@@ -238,14 +238,29 @@ assert_nonzero "exits non-zero" "$RC" "$ERR"
 assert_contains "names the file" "$ERR" "QUEUE.md"
 assert_eq "and changes nothing" "$(fingerprint)" "$fp"
 
-echo "0242 FR56 — refused up front off the shared branch"
+# 0257: one backlog commit on main that <branch> lacks, then back on <branch>
+diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
+  git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
+  git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
+  git -C "$1" switch -q "$3"; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+echo "0242 FR56, 0257 AC5 — refused up front on a branch behind main's backlog"
 fresh
 git -C "$FIX/repo" switch -q -c feature
+diverge_main "$FIX/repo" .tickets feature
 fp="$(fingerprint)"
 run "$FIX/draft.md" top
 assert_nonzero "exits non-zero" "$RC" "$ERR"
-assert_contains "names both branches" "$ERR" "this checkout is on 'feature', and the backlog is shared on 'main'"
+assert_contains "names main and the count" "$ERR" "'main' has 1 backlog commit(s) this checkout's HEAD lacks"
+assert_contains "names git merge main" "$ERR" "git merge main"
+assert_not_contains "never suggests a switch" "$ERR" "git switch"
 assert_eq "and changes nothing" "$(fingerprint)" "$fp"
+branches_before="$(branch_list "$FIX/repo")"
+git -C "$FIX/repo" merge -q --no-edit main
+run "$FIX/draft.md" top
+assert_eq "0257 AC4/AC5: after git merge main it exits 0" "$RC" 0
+assert_eq "0257 AC4: HEAD is still feature" "$(git -C "$FIX/repo" symbolic-ref --short HEAD)" feature
+assert_eq "0257 AC4: the branch list is unchanged" "$(branch_list "$FIX/repo")" "$branches_before"
 
 echo "0242 FR4 — --help prints usage and exits zero"
 run --help

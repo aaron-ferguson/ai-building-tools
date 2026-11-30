@@ -151,14 +151,17 @@ if git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 &&
 fi
 
 # copy-begin: shared-branch
-# The backlog is written on one branch (0235, 0242 S7). A claim committed on any other branch is
-# invisible to every session reading the shared one, so the single-holder guarantee stops at the
-# branch: a `prototype/` session once claimed, decided and handed off a row that `main` still read
-# as unclaimed. Refuse, never warn, and up front — directly after the linked-worktree refusal,
-# before the lock and before any file is read for writing — so the session learns it at `./claim`,
-# before it has spent anything on the row. A detached HEAD is off the branch. Outside a git work
-# tree the check does not apply. No flag overrides it: the `shared_branch:` key is the one way to
-# name another branch. Resolved first hit wins, and nothing fetches:
+# The backlog is written on one branch (0235, 0242 S7), and a write must never pass a claim that
+# branch already holds (0257). So this refuses on *divergence*, not on the branch's name: a session
+# may write on the one branch it was given — `main`, or a harness-assigned `claude/*` branch —
+# provided the shared branch carries no backlog commit its HEAD lacks. For each of
+# `refs/heads/<shared>` and `refs/remotes/origin/<shared>` that exists, `git rev-list --count
+# HEAD..<ref> -- <this directory>` above 0 refuses; a ref that does not exist is skipped, and where
+# neither exists the write goes ahead. A detached HEAD always refuses: a commit there is reachable
+# from no branch (0083). The remedy is `git merge <ref>`, which keeps the session on its branch;
+# nothing here creates, switches, fetches or pushes a branch. It runs directly after the
+# linked-worktree refusal, before the lock and before any file is read for writing. Outside a git
+# work tree the check does not apply. The shared branch is resolved first hit wins:
 #   1. `shared_branch:` in this directory's config.yml, comment and blanks stripped (empty = unset)
 #   2. `git symbolic-ref --short refs/remotes/origin/HEAD`, its `origin/` removed
 #   3. `main`
@@ -176,15 +179,24 @@ refuse_off_shared_branch() {
     sb="${sb#origin/}"
   fi
   [ -n "$sb" ] || sb="main"
-  cur="$(git -C "$DIR" symbolic-ref --short -q HEAD 2>/dev/null)" || cur=""
-  [ -n "$cur" ] || cur="HEAD (detached)"
-  [ "$cur" != "$sb" ] || return 0
-  cfg="$(git -C "$DIR" rev-parse --show-prefix 2>/dev/null || true)config.yml"
-  echo "refusing to $1 $ID: this checkout is on '$cur', and the backlog is shared on '$sb'" >&2
-  echo "switch with: git switch $sb, or set shared_branch: in $cfg if '$sb' is wrong" >&2
-  echo "see references/CONCURRENCY.md, 'The backlog is written on one branch'" >&2
-  echo "nothing was changed and no lock was taken" >&2
-  exit 1
+  if ! git -C "$DIR" symbolic-ref -q HEAD >/dev/null 2>&1; then
+    echo "refusing to $1 $ID: this checkout is on a detached HEAD, where a commit is reachable from no branch" >&2
+    echo "re-attach HEAD to the branch this session was given, then re-run" >&2
+    echo "see references/CONCURRENCY.md, 'The backlog is written on one branch'" >&2
+    echo "nothing was changed and no lock was taken" >&2
+    exit 1
+  fi
+  for sb_ref in "refs/heads/$sb" "refs/remotes/origin/$sb"; do
+    git -C "$DIR" rev-parse -q --verify "$sb_ref^{commit}" >/dev/null 2>&1 || continue
+    sb_n="$(git -C "$DIR" rev-list --count "HEAD..$sb_ref" -- . 2>/dev/null)" || sb_n=0
+    [ "${sb_n:-0}" -gt 0 ] || continue
+    sb_name="${sb_ref#refs/heads/}"; sb_name="${sb_name#refs/remotes/}"
+    echo "refusing to $1 $ID: '$sb_name' has $sb_n backlog commit(s) this checkout's HEAD lacks, and the shared branch is '$sb'" >&2
+    echo "bring them in with: git merge $sb_name, then re-run" >&2
+    echo "see references/CONCURRENCY.md, 'The backlog is written on one branch'" >&2
+    echo "nothing was changed and no lock was taken" >&2
+    exit 1
+  done
 }
 # copy-end: shared-branch
 refuse_off_shared_branch "$VERB"

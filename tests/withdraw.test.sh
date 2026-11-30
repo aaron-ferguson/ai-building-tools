@@ -288,15 +288,30 @@ assert_eq "no commit" "$(commits)" "$before"
 assert_eq "0004 is untouched" "$(fm 0004 status)" ready
 
 # --- FR56 ---------------------------------------------------------------------------------------
-echo "FR56 — off the shared branch it refuses up front"
+# 0257: one backlog commit on main that <branch> lacks, then back on <branch>
+diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
+  git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
+  git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
+  git -C "$1" switch -q "$3"; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+echo "FR56, 0257 AC5 — on a branch behind main's backlog it refuses up front"
 fresh
 git -C "$FIX/repo" switch -q -c side
+diverge_main "$FIX/repo" .tickets side
 fp="$(fingerprint)"
 run 0004 "merged"
 assert_nonzero "exits non-zero" "$RC" "$ERR"
-assert_contains "names both branches" "$ERR" "this checkout is on 'side', and the backlog is shared on 'main'"
+assert_contains "names main and the count" "$ERR" "'main' has 1 backlog commit(s) this checkout's HEAD lacks"
+assert_contains "names git merge main" "$ERR" "git merge main"
+assert_not_contains "never suggests a switch" "$ERR" "git switch"
 assert_contains "takes no lock" "$ERR" "nothing was changed and no lock was taken"
 assert_eq "changes nothing" "$(fingerprint)" "$fp"
+branches_before="$(branch_list "$FIX/repo")"
+git -C "$FIX/repo" merge -q --no-edit main
+run 0004 "merged"
+assert_eq "0257 AC4/AC5: after git merge main it exits 0" "$RC" 0
+assert_eq "0257 AC4: HEAD is still side" "$(git -C "$FIX/repo" symbolic-ref --short HEAD)" side
+assert_eq "0257 AC4: the branch list is unchanged" "$(branch_list "$FIX/repo")" "$branches_before"
 
 echo "--help"
 fresh

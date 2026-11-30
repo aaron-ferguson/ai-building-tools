@@ -1019,17 +1019,32 @@ assert_row "the row reads develop | waiting" '| 0923 | Held with a blocker | dev
 
 # --- result -------------------------------------------------------------------------------------
 # --- 0242 AC67 (0235) — a hand-off off the shared branch refuses up front -----------------------
-echo "0242 AC67 — a hand-off on 'feature' refuses, keeps the claim, adds no commit, leaves no lock"
+# 0257: one backlog commit on main that <branch> lacks, then back on <branch>
+diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
+  git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
+  git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
+  git -C "$1" switch -q "$3"; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+echo "0242 AC67, 0257 AC5 — a hand-off on 'feature' behind main's backlog refuses, keeps the claim, adds no commit"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0280 | Off branch | develop | in-progress | 0000 |' 0280 develop in-progress tok0
 git -C "$FIX" switch -q -c feature
+diverge_main "$FIX" .tickets feature
 before_n="$(git -C "$FIX" rev-list --count HEAD)"
 out="$(run_handoff 0280 tok0 develop)" && rc=0 || rc=$?
 assert_rc "exits 1" "$rc" 1 "$out"
 assert_contains "FR42's first line names feature and main" "$out" \
-  "refusing to hand off 0280: this checkout is on 'feature', and the backlog is shared on 'main'"
+  "refusing to hand off 0280: 'main' has 1 backlog commit(s) this checkout's HEAD lacks"
+assert_contains "names git merge main" "$out" "git merge main"
+assert_not_contains "never suggests a switch" "$out" "git switch"
 assert_contains "the item still carries the claim" "$(cat "$FIX"/.tickets/items/0280-*.md)" 'claimed_by: "tok0"'
 assert_eq "no commit is added" "$(git -C "$FIX" rev-list --count HEAD)" "$before_n"
 assert_eq "no lock remains" "$([ -e "$FIX/.tickets/.lock" ] && echo held || echo free)" free
+branches_before="$(branch_list "$FIX")"
+git -C "$FIX" merge -q --no-edit main
+out="$(run_handoff 0280 tok0 develop)" && rc=0 || rc=$?
+assert_rc "0257 AC4/AC5: after git merge main it exits 0" "$rc" 0 "$out"
+assert_eq "0257 AC4: HEAD is still feature" "$(git -C "$FIX" symbolic-ref --short HEAD)" feature
+assert_eq "0257 AC4: the branch list is unchanged" "$(branch_list "$FIX")" "$branches_before"
 
 # --- 0242 AC78/AC79 (0237) — queue sends an open verify row back to design: ./claim, ./handoff ---
 # The real claim template, not claim_fixture: the guarantee is that the two scripts compose. AC78 is

@@ -870,75 +870,136 @@ assert_row "the row is untouched" '| 0268 | Build it | develop | ready | 0000 |'
 assert_eq "no commit was made" "$(git -C "$FIX" log --oneline | wc -l | tr -d ' ')" 1
 assert_eq "no lock is left" "$([ -e "$FIX/.tickets/.lock" ] && echo held || echo free)" free
 
-# --- 0242 S7 (0235) — the backlog is written on one branch --------------------------------------
-# Every fixture above starts on `main` (FR57). These move off it, or name another shared branch,
-# and assert the refusal is up front: no commit, byte-identical backlog, no lock taken.
+# --- 0242 S7 (0235), 0257 — the backlog is written on one branch -------------------------------
+# Every fixture above starts on `main` (FR57). These move to a work branch, or name another shared
+# branch, and assert 0257 FR8: the write refuses only when the shared branch carries a backlog
+# commit HEAD lacks, and then up front — no commit, byte-identical backlog, no lock taken.
 backlog_sums() { find "$FIX/.tickets" -type f | sort | xargs cksum; }
 commits() { git -C "$FIX" rev-list --count HEAD; }
+branches() { git -C "$FIX" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+# commit_on <branch> <path>: one commit on <branch> touching <path>, then back to where HEAD was
+commit_on() {
+  co_back="$(git -C "$FIX" symbolic-ref --short HEAD)"
+  git -C "$FIX" switch -q "$1"
+  mkdir -p "$(dirname "$FIX/$2")"; echo "$1" >> "$FIX/$2"
+  git -C "$FIX" add -- "$2"; git -C "$FIX" commit -q -m "on $1" -- "$2"
+  git -C "$FIX" switch -q "$co_back"
+}
 
-echo "0242 AC66 — a claim on 'feature' refuses, changes nothing and takes no lock"
-scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0280 | Off branch | develop | ready | 0000 |' 0280
-git -C "$FIX" switch -q -c feature
-before_sums="$(backlog_sums)"; before_n="$(commits)"
+echo "0257 AC4 — a claim on a work branch with nothing to merge writes there and adds no branch"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0280 | Work branch | develop | ready | 0000 |' 0280
+git -C "$FIX" switch -q -c work
+before_b="$(branches)"; before_n="$(commits)"
 out="$(cd "$FIX" && .tickets/claim 0280 tok0 2>&1)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_eq "the claim commit lands on work" "$(commits)" "$((before_n + 1))"
+assert_eq "HEAD is still work" "$(git -C "$FIX" symbolic-ref --short HEAD)" work
+assert_eq "main did not move" "$(git -C "$FIX" rev-list --count main)" "$before_n"
+assert_eq "the branch list is unchanged" "$(branches)" "$before_b"
+
+echo "0257 AC4 — a main commit outside the backlog directory is no divergence"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0287 | Code only | develop | ready | 0000 |' 0287
+git -C "$FIX" switch -q -c work
+commit_on main src/app.txt
+out="$(cd "$FIX" && .tickets/claim 0287 tok0 2>&1)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+
+echo "0257 AC5 — a backlog commit on main that work lacks refuses, changes nothing, takes no lock"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0288 | Behind | develop | ready | 0000 |' 0288
+git -C "$FIX" switch -q -c work
+commit_on main .tickets/from-main.md
+before_sums="$(backlog_sums)"; before_n="$(commits)"; before_b="$(branches)"
+out="$(cd "$FIX" && .tickets/claim 0288 tok0 2>&1)" && rc=0 || rc=$?
 assert_rc "exits 1" "$rc" 1 "$out"
-assert_contains "names both branches" "$out" "this checkout is on 'feature', and the backlog is shared on 'main'"
+assert_contains "names main and the count" "$out" "refusing to claim 0288: 'main' has 1 backlog commit(s) this checkout's HEAD lacks"
+assert_contains "names git merge main" "$out" "bring them in with: git merge main, then re-run"
+assert_not_contains "never suggests a switch" "$out" "git switch"
+assert_not_contains "never suggests a new branch" "$out" "checkout -b"
 assert_contains "says nothing changed" "$out" 'nothing was changed and no lock was taken'
-assert_contains "names the switch and the key" "$out" "switch with: git switch main, or set shared_branch: in .tickets/config.yml if 'main' is wrong"
 assert_contains "cites the section" "$out" "see references/CONCURRENCY.md, 'The backlog is written on one branch'"
 assert_eq "no commit is added" "$(commits)" "$before_n"
 assert_eq "QUEUE.md and the item are byte-identical" "$(backlog_sums)" "$before_sums"
 assert_eq "no lock exists" "$([ -e "$FIX/.tickets/.lock" ] && echo held || echo free)" free
+git -C "$FIX" merge -q --no-edit main
+out="$(cd "$FIX" && .tickets/claim 0288 tok0 2>&1)" && rc=0 || rc=$?
+assert_rc "after git merge main it exits 0" "$rc" 0 "$out"
+assert_eq "and the branch list is unchanged" "$(branches)" "$before_b"
 
-echo "0242 AC70 — shared_branch: with a trailing comment names the branch"
+echo "0257 AC6 — origin/main carrying a backlog commit HEAD lacks refuses, naming origin/main"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0289 | Remote ahead | develop | ready | 0000 |' 0289
+git -C "$FIX" switch -q -c work
+commit_on main .tickets/from-origin.md
+git -C "$FIX" update-ref refs/remotes/origin/main main
+git -C "$FIX" update-ref refs/heads/main main~1
+out="$(cd "$FIX" && .tickets/claim 0289 tok0 2>&1)" && rc=0 || rc=$?
+assert_rc "with local main behind it exits 1" "$rc" 1 "$out"
+assert_contains "naming origin/main" "$out" "'origin/main' has 1 backlog commit(s)"
+assert_contains "and git merge origin/main" "$out" "git merge origin/main"
+git -C "$FIX" branch -q -D main
+out="$(cd "$FIX" && .tickets/claim 0289 tok0 2>&1)" && rc=0 || rc=$?
+assert_rc "with no local main it exits 1" "$rc" 1 "$out"
+assert_contains "still naming origin/main" "$out" "'origin/main' has 1 backlog commit(s)"
+
+echo "0257 AC6 — a clone with neither main nor origin/main writes"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0290 | No main | develop | ready | 0000 |' 0290
+git -C "$FIX" branch -q -m main trunk
+out="$(cd "$FIX" && .tickets/claim 0290 tok0 2>&1)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+
+echo "0242 AC70, 0257 — shared_branch: with a trailing comment names the branch diverged from"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0281 | Keyed | develop | ready | 0000 |' 0281
 printf 'shared_branch: trunk  # ours\n' > "$FIX/.tickets/config.yml"
 git -C "$FIX" add -A; git -C "$FIX" commit -q -m "key"
+git -C "$FIX" branch -q trunk
+commit_on trunk .tickets/from-trunk.md
 out="$(cd "$FIX" && .tickets/claim 0281 tok0 2>&1)" && rc=0 || rc=$?
-assert_rc "on main it exits 1" "$rc" 1 "$out"
-assert_contains "naming 'main' and 'trunk'" "$out" "this checkout is on 'main', and the backlog is shared on 'trunk'"
-git -C "$FIX" switch -q -c trunk
+assert_rc "on main behind trunk it exits 1" "$rc" 1 "$out"
+assert_contains "naming 'trunk' as the shared branch" "$out" "'trunk' has 1 backlog commit(s) this checkout's HEAD lacks, and the shared branch is 'trunk'"
+assert_contains "and its merge" "$out" "git merge trunk"
+git -C "$FIX" merge -q --no-edit trunk
 out="$(cd "$FIX" && .tickets/claim 0281 tok0 2>&1)" && rc=0 || rc=$?
-assert_rc "on trunk it exits 0" "$rc" 0 "$out"
+assert_rc "after the merge it exits 0" "$rc" 0 "$out"
 
-echo "0242 AC71 — with no key, origin/HEAD names the branch"
+echo "0242 AC71, 0257 — with no key, origin/HEAD names the branch"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0282 | Remote head | develop | ready | 0000 |' 0282
-git -C "$FIX" update-ref refs/remotes/origin/develop HEAD
+git -C "$FIX" branch -q develop
+commit_on develop .tickets/from-develop.md
+git -C "$FIX" update-ref refs/remotes/origin/develop develop
+git -C "$FIX" branch -q -D develop
 git -C "$FIX" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop
+commit_on main .tickets/unrelated-main.md
 out="$(cd "$FIX" && .tickets/claim 0282 tok0 2>&1)" && rc=0 || rc=$?
-assert_rc "on main it exits 1" "$rc" 1 "$out"
-assert_contains "naming 'develop'" "$out" "the backlog is shared on 'develop'"
-git -C "$FIX" switch -q -c develop
-out="$(cd "$FIX" && .tickets/claim 0282 tok0 2>&1)" && rc=0 || rc=$?
-assert_rc "on develop it exits 0" "$rc" 0 "$out"
+assert_rc "on main behind origin/develop it exits 1" "$rc" 1 "$out"
+assert_contains "naming 'origin/develop'" "$out" "'origin/develop' has 1 backlog commit(s) this checkout's HEAD lacks, and the shared branch is 'develop'"
 
-echo "0242 AC72 — the key is consulted before origin/HEAD"
+echo "0242 AC72, 0257 — the key is consulted before origin/HEAD"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0283 | Both | develop | ready | 0000 |' 0283
-git -C "$FIX" update-ref refs/remotes/origin/develop HEAD
-git -C "$FIX" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop
 printf 'shared_branch: trunk\n' > "$FIX/.tickets/config.yml"
 git -C "$FIX" add -A; git -C "$FIX" commit -q -m "key"
-git -C "$FIX" switch -q -c develop
+git -C "$FIX" branch -q develop
+commit_on develop .tickets/from-develop.md
+git -C "$FIX" update-ref refs/remotes/origin/develop develop
+git -C "$FIX" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop
 out="$(cd "$FIX" && .tickets/claim 0283 tok0 2>&1)" && rc=0 || rc=$?
-assert_rc "on develop it exits 1" "$rc" 1 "$out"
-assert_contains "naming 'trunk'" "$out" "the backlog is shared on 'trunk'"
-git -C "$FIX" switch -q -c trunk
-out="$(cd "$FIX" && .tickets/claim 0283 tok0 2>&1)" && rc=0 || rc=$?
-assert_rc "on trunk it exits 0" "$rc" 0 "$out"
+assert_rc "behind develop but keyed to an absent trunk it exits 0" "$rc" 0 "$out"
 
-echo "0242 AC73 — a detached HEAD is off the branch"
+echo "0242 AC73, 0257 AC6 — a detached HEAD still refuses"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0284 | Detached | develop | ready | 0000 |' 0284
 git -C "$FIX" checkout -q --detach
+before_n="$(commits)"
 out="$(cd "$FIX" && .tickets/claim 0284 tok0 2>&1)" && rc=0 || rc=$?
 assert_rc "exits 1" "$rc" 1 "$out"
-assert_contains "names the detached HEAD" "$out" "this checkout is on 'HEAD (detached)'"
+assert_contains "names the detached HEAD" "$out" "this checkout is on a detached HEAD"
+assert_not_contains "never suggests a switch" "$out" "git switch"
+assert_eq "no commit is added" "$(commits)" "$before_n"
 
 echo "0242 AC74 — the branch check comes before the lock"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0285 | Locked | develop | ready | 0000 |' 0285
 git -C "$FIX" switch -q -c feature
+commit_on main .tickets/from-main.md
 mkdir "$FIX/.tickets/.lock"; echo other > "$FIX/.tickets/.lock/held-by"
 out="$(cd "$FIX" && .tickets/claim 0285 tok0 2>&1)" && rc=0 || rc=$?
-assert_contains "prints FR42's first line" "$out" "refusing to claim 0285: this checkout is on 'feature', and the backlog is shared on 'main'"
+assert_contains "prints FR42's first line" "$out" "refusing to claim 0285: 'main' has 1 backlog commit(s)"
 assert_not_contains "and not the lock-held message" "$out" 'backlog is locked by'
 assert_eq "the other session's lock is still there" "$(cat "$FIX/.tickets/.lock/held-by" 2>/dev/null)" other
 

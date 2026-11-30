@@ -281,17 +281,33 @@ fp="$(fingerprint "$FIX/repo")"; fpo="$(fingerprint "$FIX/other")"; before="$(co
 refused "a buffer with another session's uncommitted line" "holds uncommitted changes" "x"
 
 # --- FR56 ---------------------------------------------------------------------------------------
-echo "0242 FR56 — off the destination's shared branch, park refuses up front"
+# 0257: one backlog commit on main that <branch> lacks, then back on <branch>
+diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
+  git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
+  git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
+  git -C "$1" switch -q "$3"; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+echo "0242 FR56, 0257 AC5 — behind the destination's shared branch, park refuses up front"
 fresh
 git -C "$FIX/repo" switch -q -c side
+diverge_main "$FIX/repo" .tickets side
 fp="$(fingerprint "$FIX/repo")"; fpo="$(fingerprint "$FIX/other")"; before="$(commits "$FIX/repo")"
-refused "this checkout on another branch" "the backlog is shared on 'main'" "x"
+refused "this checkout behind main's backlog" "'main' has 1 backlog commit(s) this checkout's HEAD lacks" "x"
+assert_contains "names git merge main" "$ERR" "git merge main"
+assert_not_contains "never suggests a switch" "$ERR" "git switch"
+branches_before="$(branch_list "$FIX/repo")"
+git -C "$FIX/repo" merge -q --no-edit main
+run "x"
+assert_eq "0257 AC4/AC5: after git merge main it exits 0" "$RC" 0
+assert_eq "0257 AC4: HEAD is still side" "$(git -C "$FIX/repo" symbolic-ref --short HEAD)" side
+assert_eq "0257 AC4: the branch list is unchanged" "$(branch_list "$FIX/repo")" "$branches_before"
 git -C "$FIX/repo" switch -q main
 git -C "$FIX/other" switch -q -c side
+diverge_main "$FIX/other" .tickets side
 before_o="$(commits "$FIX/other")"
 run "x" --repo "$FIX/other"
-assert_nonzero "the --repo destination on another branch: exits non-zero" "$RC" "$ERR"
-assert_contains "and names the destination's branch" "$ERR" "this checkout is on 'side'"
+assert_nonzero "the --repo destination behind its main: exits non-zero" "$RC" "$ERR"
+assert_contains "and names the destination's main" "$ERR" "'main' has 1 backlog commit(s) this checkout's HEAD lacks"
 assert_eq "and commits nothing there" "$(commits "$FIX/other")" "$before_o"
 
 # --- FR1 ----------------------------------------------------------------------------------------

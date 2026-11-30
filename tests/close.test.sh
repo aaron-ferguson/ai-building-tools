@@ -1619,20 +1619,35 @@ for flag in --help -h; do
 done
 
 # --- 0242 AC68 (0235) — a close off the shared branch refuses up front --------------------------
-echo "0242 AC68 — a close on 'feature' refuses, keeps the row, adds no commit, leaves no lock"
+# 0257: one backlog commit on main that <branch> lacks, then back on <branch>
+diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
+  git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
+  git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
+  git -C "$1" switch -q "$3"; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+echo "0242 AC68, 0257 AC5 — a close on 'feature' behind main's backlog refuses, keeps the row, adds no commit"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0280 | Off branch | verify | in-progress | 0000 |'
 mkitem 0280 verify in-progress '"ab12"' '[]'
 commit_fixture
 git -C "$FIX" switch -q -c feature
+diverge_main "$FIX" "$BL" feature
 before_n="$(git -C "$FIX" rev-list --count HEAD)"
 out="$(run_close 0280 ab12)" && rc=0 || rc=$?
 assert_eq "exits 1" "$rc" 1
-assert_contains "FR42's first line names feature and main" "$out" \
-  "refusing to close 0280: this checkout is on 'feature', and the backlog is shared on 'main'"
+assert_contains "FR42's first line names main and the count" "$out" \
+  "refusing to close 0280: 'main' has 1 backlog commit(s) this checkout's HEAD lacks"
+assert_contains "names git merge main" "$out" "git merge main"
+refute_contains "never suggests a switch" "$out" "git switch"
 assert_contains "the row is still in QUEUE.md" "$(cat "$FIX/$BL/QUEUE.md")" '| 0280 |'
 refute_contains "and absent from DONE.md" "$(cat "$FIX/$BL/DONE.md")" '| 0280 |'
 assert_eq "no commit is added" "$(git -C "$FIX" rev-list --count HEAD)" "$before_n"
 assert_no_lock "no lock remains"
+branches_before="$(branch_list "$FIX")"
+git -C "$FIX" merge -q --no-edit main
+out="$(run_close 0280 ab12)" && rc=0 || rc=$?
+assert_eq "0257 AC4/AC5: after git merge main it exits 0" "$rc" 0
+assert_eq "0257 AC4: HEAD is still feature" "$(git -C "$FIX" symbolic-ref --short HEAD)" feature
+assert_eq "0257 AC4: the branch list is unchanged" "$(branch_list "$FIX")" "$branches_before"
 
 
 # --- 0243 S2: a slice of an epic is a ticket of its own (FR18-FR21) ------------------------------

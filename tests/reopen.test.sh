@@ -473,18 +473,33 @@ echo "NFR — the header comment names the by-hand composition it replaces"
 assert_contains "the header cites ecc6a60" "$(sed -n '1,/^set /p' "$REOPEN_SRC")" 'ecc6a60'
 
 # --- 0242 AC69 (0235) — a reopen off the shared branch refuses up front -------------------------
-echo "0242 AC69 — a reopen on 'feature' refuses, keeps the row in DONE.md, adds no commit"
+# 0257: one backlog commit on main that <branch> lacks, then back on <branch>
+diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
+  git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
+  git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
+  git -C "$1" switch -q "$3"; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+echo "0242 AC69, 0257 AC5 — a reopen on 'feature' behind main's backlog refuses, keeps the row in DONE.md"
 scaffold '| 0102 | Another row | develop | ready |  |'
 commit_fixture
 git -C "$FIX" switch -q -c feature
+diverge_main "$FIX" .claude/backlog feature
 before_n="$(git -C "$FIX" rev-list --count HEAD)"
 out="$(run_reopen 0101 top "r")" && rc=0 || rc=$?
 assert_rc "exits 1" "$rc" 1 "$out"
-assert_contains "FR42's first line names feature and main" "$out" \
-  "refusing to reopen 0101: this checkout is on 'feature', and the backlog is shared on 'main'"
+assert_contains "FR42's first line names main and the count" "$out" \
+  "refusing to reopen 0101: 'main' has 1 backlog commit(s) this checkout's HEAD lacks"
+assert_contains "names git merge main" "$out" "git merge main"
+assert_not_contains "never suggests a switch" "$out" "git switch"
 assert_contains "the row is still in DONE.md" "$(data_rows DONE.md)" '| 0101 |'
 assert_not_contains "and absent from QUEUE.md" "$(data_rows QUEUE.md)" '| 0101 |'
 assert_eq "no commit is added" "$(git -C "$FIX" rev-list --count HEAD)" "$before_n"
+branches_before="$(branch_list "$FIX")"
+git -C "$FIX" merge -q --no-edit main
+out="$(run_reopen 0101 top "r")" && rc=0 || rc=$?
+assert_rc "0257 AC4/AC5: after git merge main it exits 0" "$rc" 0 "$out"
+assert_eq "0257 AC4: HEAD is still feature" "$(git -C "$FIX" symbolic-ref --short HEAD)" feature
+assert_eq "0257 AC4: the branch list is unchanged" "$(branch_list "$FIX")" "$branches_before"
 
 
 # --- 0243 S2: a slice of an epic is a ticket of its own (FR18-FR21) ------------------------------
