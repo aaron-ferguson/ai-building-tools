@@ -53,4 +53,3 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
-- 2026-11-29 — develop (consumer backlog): ./claim minted its token with xxd, which this cloud image lacks ('claim: 102: xxd: not found'), so a bare ./claim <id> committed nothing; passing a token by hand worked. The same claim then printed 'touches: is unset: 0060 declares no expects:' for an item whose frontmatter carries a 25-entry expects: list — the seeding step misread it.
