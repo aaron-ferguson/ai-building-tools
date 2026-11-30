@@ -53,3 +53,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
+- 2026-11-30 — **Retro (tail of run-20261130T062412Z) read the consumer proposals file and wrote part of it; the rest is deferred with its triage done.** (4) absorbed: `./reopen <id> --resume` exists (0243 FR22) and design Step 1 now names it (7abcd34). (6) sprint push-at-green and feature-branch backlog writes: absorbed by 0257. (6) stale local scripts: the claim cluster is fixed in the template (0245); the version-stamp idea is unconfirmed. (7) landed in retro Step 4 (7abcd34). Still owed, consumer-confirmed, destinations named by the file but not opened by this pass: (1) repeat verify bounces, (2) mutation mechanics in verify Step 3, (3) a slice AC needing a later slice, (5) a conventions rung for a cloud working directory, (6) design's person-reserved question, queue's cross-ticket FR, qa_manual for push-only ACs (pointer: .tickets/traitors-0060-retro-proposals.md)
