@@ -2,8 +2,8 @@
 id: "0257"
 title: Stop the shared-branch rule from forcing unpushed work or gated main pushes on feature-branch sessions
 type: bug
-next: design
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -31,12 +31,20 @@ expects:
   - CLAUDE.md
   - CHANGELOG.md
   - tests/claim.test.sh
+  - tests/close.test.sh
+  - tests/handoff.test.sh
+  - tests/reopen.test.sh
+  - tests/capture.test.sh
+  - tests/drain.test.sh
+  - tests/park.test.sh
+  - tests/rank.test.sh
+  - tests/withdraw.test.sh
   - tests/sprint.test.sh
-claimed_by: "d0e1"
-claimed_at: 2026-11-30T07:10:22Z
+claimed_by:
+claimed_at:
 touches:
 slice:
-ac_digest: AC1=f621f724 AC2=0257883a AC3=442ab976
+ac_digest: AC1=f621f724 AC2=0257883a AC3=442ab976 AC4=ea633f93 AC5=67c743c7 AC6=967bb32c AC7=28d0f814 AC8=7617aa4d AC9=d6fb284c
 ---
 
 ## Problem
@@ -98,6 +106,32 @@ and is **not** carried here; see *Out of scope*.)
   to match FR1 and FR3.
 - FR7 — `CHANGELOG.md` `## Unreleased` carries one note per behaviour a session will now see
   differently (FR1, FR3, FR4, FR5).
+- FR8 — **FR1's mechanism is Option A, refuse on divergence, not on the name** (the person,
+  2026-11-30). The `copy-begin: shared-branch` block in all nine lock-taking templates keeps its
+  shared-branch resolution (`shared_branch:` → `origin/HEAD` → `main`) and its place before the
+  lock. It no longer compares branch names. It refuses only when the shared branch has backlog
+  commits `HEAD` lacks: for each of `refs/heads/<shared>` and `refs/remotes/origin/<shared>` that
+  exists, `git rev-list --count HEAD..<ref> -- <backlog dir>` is greater than 0. Where neither ref
+  exists, or every count is 0, the write goes ahead on the current branch. A detached `HEAD` still
+  refuses, because a commit there is reachable from no branch (0083). Nothing fetches, as today.
+  The nine copies stay byte-identical (`tests/declared-copies.test.sh`).
+- FR9 — **The refusal's remedy keeps the session on its one branch.** The message names the ref,
+  the count of backlog commits `HEAD` lacks, and `git merge <ref>` as the fix. It never suggests
+  `git switch`, `git checkout -b` or any other move that changes or creates a branch, and none of
+  the nine scripts creates, switches or pushes a branch. This serves the person's goal of one branch
+  per cloud session. A session that writes on its assigned branch never needs a second one.
+- FR10 — **`references/CONCURRENCY.md` *The backlog is written on one branch*** describes FR8 and
+  FR9 as the scripts now do them. It covers what the divergence check protects (never writing past a
+  claim the shared branch already holds) and the cost the person accepted: backlog commits on a
+  work branch stay invisible to the shared branch until merged, so pushing that branch is what keeps
+  them from being lost. `shared_branch:` becomes the key that names *which* branch is shared, no
+  longer the only way to write on another one.
+- FR11 — **This repo's `CLAUDE.md` *Concurrency* rule (FR6) states the person's three goals as
+  rules.** (1) A session works and commits on the one branch it was given, `main` or its assigned
+  `claude/*` branch. It creates no further branch, and a `claude/*` assignment is no longer a reason
+  to switch to `main`. (2) It pushes that branch after each commit-bearing outcome, as sync that
+  deploys nothing. (3) A push to `main` is the gated step, taken only through `tools/release` or the
+  person's approval of that push. The "Work on `main`, and push to `main`" sentence is removed.
 
 ## Non-functional requirements
 
@@ -107,114 +141,24 @@ and is **not** carried here; see *Out of scope*.)
 | Progressive delivery | Consumer backlogs already working on their shared branch with no `shared_branch:` key keep claiming, closing and capturing unchanged after re-sync | A `tests/claim.test.sh` case on a `main` checkout with no key that refuses after the FR1 change | `progressive-delivery-conventions.md` |
 | Documentation | Each changed behaviour has a `CHANGELOG.md` Unreleased note, and `CONCURRENCY.md` describes what the scripts do rather than the old refusal | `tools/release --bump` refusing on an empty `## Unreleased`; a reading of the rewritten section against the script's check | `documentation-conventions.md` |
 
-## Waiting on  *(only while `status: waiting`)*
-
-### Outcome
-A session pinned to a branch other than the shared one (a harness `claude/*` branch, or a work branch
-kept because `main` deploys) can write the backlog with no person's decision, and two sessions still
-cannot both hold one row.
-
-### Where it stands
-Design pass e875, 2026-11-30, sprint run-20261130T062412Z, re-read from the tree:
-- All nine lock-taking templates carry the same `copy-begin: shared-branch` block (`claim`, `close`,
-  `handoff`, `reopen`, `capture`, `drain`, `park`, `rank`, `withdraw`, under `skills/queue/templates/`).
-  It compares the current branch *name* with `shared_branch:` → `origin/HEAD` → `main` and refuses on
-  any difference (`skills/queue/templates/claim:183-205`).
-- **Nothing in the scripts fetches or pushes.** The comment at `skills/queue/templates/claim:156`
-  says "A second CLONE passes this". So the single-holder guarantee only ever covered **one primary
-  checkout**: its lock, its working tree, its one `HEAD`. A cloud session on `claude/*` is its own
-  clone, so the name check protects nothing there and only refuses. The one hazard the check guards
-  against is the one it was written for (0235): inside a single checkout, backlog commits get
-  stranded on a branch the next session will not read. A `prototype/` claim was invisible once the
-  checkout was back on `main`.
-- S2 (push grading, AC1–AC2) and S3 (queue Step 0's check, AC3) already have their criteria. S3's
-  "would refuse" test depends on this decision. S2 does not, but it rides this row, so nothing builds
-  until this is answered. Nothing else in the sprint waits on it.
-
-### What needs you
-Choose what replaces the branch-name refusal. It is an architecture choice about the backlog's
-concurrency guarantee (`coding-conventions.md`, *What Not to Delegate to AI*), and the session was
-unattended.
-
-### Options
-#### Option A — Refuse on divergence, not on the name
-The check becomes "the shared branch has backlog commits `HEAD` lacks":
-`git rev-list --count HEAD..<shared> -- <backlog dir>` > 0. The shared branch is resolved as today.
-A branch cut from the shared branch, or kept level with it, writes freely. A branch missing claims
-the shared branch holds still refuses, naming the commit count and the `git merge` that brings
-them in.
-Pros: a small change to one block in nine copies. No person's decision on `claude/*` branches or
-work branches made from `main`. A `main` checkout with no key behaves exactly as now, which keeps
-the Progressive delivery row. It never lets a session miss a claim that already exists.
-Cons: it guards one direction only. Claims written on the work branch stay invisible to a later
-session on `main` in the same checkout until merged, which is the 0235 shape in reverse. Wins if
-that reverse case is rare enough to leave to merge discipline. It is rare today: cloud sessions are
-separate clones, and a work-branch project merges into `main` as its gated step.
-#### Option B — The backlog lives on the work branch (feature-branch workflow)
-With no `shared_branch:` key, the current branch is the shared one. The check refuses only a
-detached `HEAD`. Merging into `main` is the one gated step.
-Pros: the simplest option, and it matches how Traitors-and-Allies already works.
-Cons: it removes the 0235 protection outright. Two work branches in one checkout each carry their
-own claims. Wins only if a primary checkout never switches branch mid-backlog.
-#### Option C — A dedicated backlog ref written by plumbing
-Backlog commits go to one ref (e.g. `refs/heads/backlog`) through `git commit-tree`/`update-ref`
-under the lock, whatever `HEAD` is. Work branches never carry `.tickets/`.
-Pros: the strongest guarantee. The backlog's position no longer depends on `HEAD`, and backlog
-pushes become separate from code pushes.
-Cons: the biggest build. Every script, `next`, QUEUE.md generation and every consumer's layout
-change, and a migration is needed. Wins if multi-branch checkouts are common enough to justify a
-breaking change.
-#### Option D — Keep the refusal, let an unattended stage take the remedy
-A stage writes `shared_branch: <current>` itself when no other local branch has backlog commits
-`HEAD` lacks.
-Pros: the smallest change to the prose.
-Cons: a config line that flips on every branch move, set by whichever session ran first. It is
-Option A with a stateful side effect.
-
-### Recommendation
-**Option A.** Today's guarantee is per checkout and already ignores clones. A divergence check
-keeps the only protection the name check actually provides against losing an existing claim, and
-removes every refusal the findings report. It also gives S3 a mechanical "would refuse" test: the
-same `rev-list` count. Its cost is the reverse direction, stated above. B gives that protection up,
-and C pays a migration for a case no finding has reported.
-
-### What to do
-Reply with the option (A, B, C or D, or another), plus any reason the stated cost is unacceptable.
-To resume, set `status: ready` with the choice recorded under *Notes & decisions*, then run
-`/ai-building-tools:design 0257`. Design then writes S1's and S4's FRs and ACs and restamps
-`ac_digest:`.
-
-### If no answer
-The row stays `waiting`. Sessions off the shared branch keep needing `shared_branch:` set by a
-person, as this run did. Nothing else regresses.
-
-## Open design question
-
-- **Question:** What replaces the up-front shared-branch refusal in `claim`/`close`/`handoff`/
-  `reopen`/`capture` so a session pinned to a non-shared branch (a harness `claude/*` branch, or a
-  project's work branch whose `main` deploys) can write the backlog with no person's decision, while
-  two sessions still cannot both hold one row? Candidates the findings name, not exhaustive: a
-  dedicated backlog branch written through a worktree or `git push` of backlog-only commits whatever
-  the work branch; a feature-branch workflow where the backlog lives on the work branch and merging
-  to `main` is the one gated step; resolving the shared branch from the session's own branch when it
-  is a harness branch; or keeping the refusal and making its remedy one an unattended stage may take.
-  The person has **not** chosen; `design` decides.
-- **Why it blocks specification:** FR1, FR2, FR5's "would refuse" test and FR6's rewritten rule all
-  name the mechanism, so no AC for S1 or S4 can be written until it is chosen.
-- **Settle it with:** `/ai-building-tools:design`
-
 ## Acceptance criteria
 
 - [ ] AC1 — Given sprint Step 8, retro's durability rule and every stage text that states a push rule, when each is read against `git-conventions.md` *Pushing*, then none forbids a push that rule grades as sync, and each gated case (deploying branch, shared branch, ungraded branch) still requires approval. Red: any of those texts still saying "never pushes … without the user approving" with no carve-out for a sync-graded branch, or a carve-out that drops the ungraded → ask case.
 - [ ] AC2 — Given a sprint run on a work branch whose Environments block grades it sync, when a stage outcome carries commits, then the supervisor's Step text directs a push of that branch before the next dispatch; and given the same run on a branch graded as deploying, then it directs one escalation and no push. Red: a supervisor text that pushes in the deploying case, or that leaves the sync case unpushed.
 - [ ] AC3 — Given a backlog whose scripts differ from the installed templates and whose re-copied scripts would refuse on the current branch, when queue Step 0 runs, then it re-copies nothing and escalates naming both branches; and given the same backlog on a branch the scripts accept, then it re-copies as before. Red: Step 0 text that re-copies before the branch check, or that escalates in the accepted-branch case.
+- [ ] AC4 — Given a fixture checkout on a branch `work` cut from `main`, with no `shared_branch:` key and no backlog commits on `main` that `work` lacks, when each of `claim`, `close`, `handoff`, `reopen`, `capture`, `drain`, `park`, `rank` and `withdraw` makes its ordinary write, then it exits 0 and its commit lands on `work`, and `git branch --list` afterwards names the same branches as before. Red: any of the nine refusing with "is shared on 'main'", or a run that adds or switches a branch; each case proven red against the pre-change name check.
+- [ ] AC5 — Given the same fixture after a backlog commit lands on `main` that `work` lacks, when each of the nine scripts runs, then it exits non-zero before taking the lock and changes nothing. Its stderr names `main`, the count `1`, and `git merge main`, and contains neither `git switch` nor `checkout -b`. Given `git merge main` is then run, the same script exits 0. Red: a write going ahead past the missing commit, a `.tickets/.lock` left behind, or a remedy naming a branch switch.
+- [ ] AC6 — Given a fixture whose `refs/remotes/origin/main` carries a backlog commit `HEAD` lacks while local `main` does not (or no local `main` exists), when `./claim` runs, then it refuses as in AC5, naming `origin/main`. Given a clone with neither `main` nor `origin/main`, it writes. Given a detached `HEAD`, it still refuses. Red: the remote-tracking ref ignored, a missing ref treated as a refusal, or a detached `HEAD` allowed to commit.
+- [ ] AC7 — Given a `main` checkout with no `shared_branch:` key (the Progressive delivery row), when the existing `tests/claim.test.sh`, `close`, `handoff`, `reopen` and `capture` suites run, then every case that passed before still passes. The existing 0242 AC70 assertions on the old "switch with: git switch main" message are rewritten to FR9's message, not deleted. `tests/declared-copies.test.sh` is green over the nine copies. Red: a no-key `main` case refusing, or the nine blocks differing.
+- [ ] AC8 — Given `references/CONCURRENCY.md` *The backlog is written on one branch*, read against the shipped block, then it states the divergence check, both refs it reads, the detached-`HEAD` refusal, the `git merge` remedy, that the scripts never create, switch or push a branch, and the accepted cost: work-branch claims stay invisible to the shared branch until merged, so the branch is pushed. Red: the section still describing a branch-name refusal or `shared_branch:` as the only way to write elsewhere.
+- [ ] AC9 — Given this repo's `CLAUDE.md` *Concurrency*, when read, then it directs a session to work and commit on the one branch it was given, create no other branch, push that branch after each commit-bearing outcome, and push `main` only through `tools/release` or the person's approval. It no longer tells a `claude/*` session to switch to `main`. Given `CHANGELOG.md` `## Unreleased`, it carries one note each for FR1/FR8 (divergence refusal), FR3, FR4 and FR5. Red: "Work on `main`, and push to `main`" still present, a rule permitting an ungated `main` push, or a missing note.
 
 ## Progress
 
-- [ ] S1 — the replacement mechanism for the shared-branch refusal in the templates, its behaviour tests and `CONCURRENCY.md` (FR1, FR2) — unspecified
+- [ ] S1 — the replacement mechanism for the shared-branch refusal in the templates, its behaviour tests and `CONCURRENCY.md` (FR1, FR2, FR8, FR9, FR10) — discharges AC4, AC5, AC6, AC7, AC8
 - [ ] S2 — push grading in sprint Step 8, retro and stage texts, and the supervisor pushing the work branch after each commit-bearing outcome (FR3, FR4) — discharges AC1, AC2
 - [ ] S3 — queue Step 0's branch check before re-sync (FR5) — discharges AC3
-- [ ] S4 — this repo's `CLAUDE.md` rule rewritten, and the `CHANGELOG.md` notes (FR6, FR7) — unspecified
+- [ ] S4 — this repo's `CLAUDE.md` rule rewritten, and the `CHANGELOG.md` notes (FR6, FR7, FR11) — discharges AC9
 
 ## QA plan
 
@@ -236,3 +180,6 @@ person, as this run did. Nothing else regresses.
 - 2026-11-30 queue — **`next: design`** because the person left the replacement mechanism unchosen (decision 1) and FR1/FR2/FR5/FR6 cannot get ACs until it is. The ACs written here cover only what the person already decided (decision 2): push grading, the supervisor's push, Step 0's branch check. `design` writes S1's and S4's ACs and restamps `ac_digest:`.
 - 2026-11-30 queue — Absorbed FINDINGS.md entries dated 2026-11-28 (×3) and 2026-11-30 (the Stop hook entry), and FINDINGS-HELD.md's 2026-11-28 `claude/*` capture refusal entry; each quoted verbatim in *Problem*.
 - 2026-11-30 person (answer to the *Waiting on* brief, relayed by sprint run-20261130T062412Z) — **Option A: refuse only when the shared branch has backlog commits `HEAD` lacks.** Chosen to meet these goals, in the person's words: *protect main and never accidentally trigger a change to production; make sure a cloud session has the right access and does not keep creating new branches, one branch per cloud session is enough; push regularly to that branch as we go so work is not lost.* Status set `ready` so design can resume.
+- 2026-11-30 design d0e1 — **Decision recorded: Option A** (the person's choice above), rejecting B (gives up the 0235 protection: two branches in one checkout each carry their own claims), C (a migration for a case no finding reports) and D (a config line that flips on every branch move). **Re-verified 2026-11-30:** all nine templates carry the `copy-begin: shared-branch` block (`skills/queue/templates/claim:169-206`), kept identical by `tests/declared-copies.test.sh`, and nothing in them fetches or pushes. Every one of the nine has its own `tests/<script>.test.sh` naming `shared_branch`, so `expects:` now lists all nine. Observed in this checkout, on `claude/dreamy-hamilton-hrhkfy`: `git rev-list --count HEAD..main -- .tickets` = 0, `HEAD..origin/main` = 0, and `origin/HEAD` is unset. So under FR8 this session writes with no `shared_branch:` key. That is the result the person asked for.
+- 2026-11-30 design d0e1 — **How the person's goals map to criteria.** *Protect main / never trigger production:* FR11 and AC9 make a `main` push the gated step, and S2's AC1 keeps deploying, shared and ungraded branches "ask". *One branch per cloud session:* FR9, AC4 (branch list unchanged) and AC5 (no switch in the remedy) cover it, and FR11 drops the switch-to-`main` instruction. *Push regularly:* S2's AC2 makes the supervisor push after each commit-bearing outcome, FR11 and AC9 do the same for a standalone session, and FR10 says why: work-branch commits exist only there until merged. Scripts stay push-free. A push is a stage's act, graded by `git-conventions.md` *Pushing*, not something a lock-held script does.
+- 2026-11-30 design d0e1 — **Accounting against the existing criteria.** AC1, AC2: confirmed unchanged; they already carry the push goal. AC3: confirmed. Its "would refuse" test is now FR8's same `rev-list` count, so it needs no rewording. Added: FR8–FR11 and AC4–AC9. FR1, FR2 and FR6 still stand, with FR8–FR11 naming their mechanism. `qa_level: unit` and `close_by: verify` re-read and kept: S1 is script behaviour under `tests/*.test.sh`, and S2–S4 are prose read against their ACs. No new prose guard, per `CLAUDE.md` *Tests*. Cross-check: no AC forbids what an FR requires. AC7 rewrites the 0242 AC70 assertions that FR9 makes stale rather than deleting them. No detector is specified, so none was run. **No sibling consequences:** 0252 and 0240 hold `skills/sprint/SKILL.md`, `CHANGELOG.md` and `tests/sprint.test.sh` by prediction, and none of their criteria changes. This row only needs to wait its turn for those files at `develop`.
