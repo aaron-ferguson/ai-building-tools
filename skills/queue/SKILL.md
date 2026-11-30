@@ -117,6 +117,13 @@ script it did not have. A version line would be a second thing to keep true, and
 already learned the harder half of this — a reported success can extract nothing, and only a
 byte-level comparison catches it. Re-copy whatever is absent or differs, `chmod +x`, commit.
 
+**Check the branch before you re-copy** (0257). The current scripts refuse a write when `HEAD` is
+detached, or when the shared branch (`shared_branch:`, then `origin/HEAD`, then `main`) carries
+backlog commits `HEAD` lacks: `git rev-list --count HEAD..<ref> -- <backlog dir>` above 0 for its
+local or `origin/` ref (`CONCURRENCY.md`, *The backlog is written on one branch*). Run that check
+first. Where it would refuse, re-copy nothing and escalate, naming the current branch and the shared
+one: a re-sync that refuses the next `./claim` breaks a sprint mid-run. Where it accepts, re-copy.
+
 **Which files that covers, and which it must never touch.** The executables and `item.md` belong to
 the plugin and are replaced whenever they differ. `config.yml`, `QUEUE.md`, `DONE.md`, `FINDINGS.md`
 and `RANKING.md` belong to the project — seeded once at scaffold, never overwritten, because they

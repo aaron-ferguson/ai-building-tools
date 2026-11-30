@@ -131,7 +131,7 @@ RELOCATE='relocate detail only some runs need to a pointer file, or record a jus
 justification() {
   case "$1" in
     skills/prototype/SKILL.md) echo "0035 — considered relocating Step 5's level-2, level-3 and field-reference branches, over half the file; rejected on both conditions: the level split is unmeasured so nothing shows it clears p, and every byte is mandatory once its level is picked" ;;
-    skills/queue/SKILL.md)     echo "0035 — considered relocating the specification rules; rejected on (a), because every other stage reads them and p is zero — there is no branch here that any run skips" ;;
+    skills/queue/SKILL.md)     echo "0035 — considered relocating the specification rules; rejected on (a), because every other stage reads them and p is zero — there is no branch here that any run skips; re-argued for Step 0's branch check before a re-sync, considered relocating it; rejected on (a), because every session opening a backlog runs Step 0, so p is zero" ;;
     skills/develop/SKILL.md)   echo "0035 — considered relocating its worked anecdotes; rejected on both: they are already the one-clause statement of the failure each rule prevents, so moving them leaves a rule with no failure named, and they are read on every run" ;;
     skills/retro/SKILL.md)     echo "b9a5ee0 — considered relocating Step 4's four dispositions and Step 1's two modes; rejected on both: a run reaches them before it can triage a single entry, so p is zero, and each is mandatory the moment the buffer is non-empty" ;;
     skills/sprint/SKILL.md)    echo "0190 — considered relocating Step 7's lock and cap-kill recovery and the design-beside rule, the only two branches a run can skip; rejected on both conditions: Step 7 is mandatory the moment a lock is met, and behind a pointer it is skipped exactly then, so a driver steals a working stage's lock; the design-beside rule is taken on most runs now design runs a sprint ahead, and it is what stops the supervisor overriding the step-over that --drive decides, so design cites files a running develop is editing; every other section is on every run's main path, so p is zero; re-argued when the headroom gate and bounce routing landed, considered relocating Step 2's bounce-routing and headroom-gate paragraphs and Step 3's cap-raise paragraph; rejected on (b): every dispatch asks the gate and runs under a cap, and a bounce is an ordinary cycle, so each is on the main path and p is zero; re-argued for the work-branch push after an outcome and its grading, considered relocating them to a pointer; rejected on (b): every commit-bearing outcome asks whether to push, so it is on the main path and p is zero" ;;
@@ -146,7 +146,7 @@ justification() {
 argued_at() {
   case "$1" in
     skills/prototype/SKILL.md) echo 25361 ;;   # grandfathered by 0190
-    skills/queue/SKILL.md)     echo 48538 ;;   # grandfathered by 0190
+    skills/queue/SKILL.md)     echo 54095 ;;   # grandfathered by 0190, re-argued by 0257
     skills/develop/SKILL.md)   echo 50862 ;;   # grandfathered by 0190
     skills/retro/SKILL.md)     echo 30034 ;;   # grandfathered by 0190
     skills/sprint/SKILL.md)    echo 75984 ;;   # argued by 0190, re-argued by 0234 and 0257
