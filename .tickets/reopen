@@ -10,6 +10,19 @@
 # the commit afterwards. This script is that composition, made one invocation (0161).
 #
 # Usage:  .tickets/reopen <id> <top|above:<row-id>> <reason>
+#         .tickets/reopen <slice-id> <queue|design> <reason>
+#         .tickets/reopen <id> --resume [<stage>]
+#
+# **`--resume` is `waiting`'s scripted exit** (0243 FR22), for any ticket, slice or not: the person
+# answered, so the item goes back to `status: ready` at its own `next:`, or at the stage given, and
+# its row (a slice's is its epic's) shows it, in one locked commit. It refuses an item that is not
+# `waiting`, and a held one. Nothing else changes: `## Waiting on` stays as the record of the question.
+#
+# **A slice of an epic is revisited by the second form** (0243 FR21): it has no row, so it takes no
+# rank position, and the reopener names the stage it goes back to. It may be open or done, never
+# held. Its `## Progress` line in the epic is unticked, the epic's row shows the epic's first open
+# child again, and if the epic had closed it is reopened with it: `status: active`, its row back at
+# the bottom of QUEUE.md for `queue` to re-rank. No sibling's file changes.
 #
 # **The rank is an argument, never a default.** Where the row goes back is a `queue` judgement, so
 # the caller passes it: `top`, or `above:<row-id>` for directly above a row already in QUEUE.md.
@@ -91,9 +104,23 @@ COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
 ID="${1:-}"
 POSITION="${2:-}"
 REASON="${3:-}"
+RESUME=""
+RESUME_STAGE=""
+if [ "$POSITION" = "--resume" ]; then
+  RESUME=1
+  RESUME_STAGE="${3:-}"
+  [ $# -le 3 ] || { echo "usage: reopen <id> --resume [<stage>]" >&2; exit 2; }
+  case "$RESUME_STAGE" in
+    ""|queue|design|develop|verify) : ;;
+    *) echo "'$RESUME_STAGE' is not a stage — --resume takes queue, design, develop or verify, or none for the item's own next:" >&2; exit 2 ;;
+  esac
+  REASON="resume"
+fi
 
-[ -n "$ID" ] && [ -n "$POSITION" ] && [ $# -ge 3 ] || {
+[ -n "$ID" ] && [ -n "$POSITION" ] && { [ $# -ge 3 ] || [ -n "$RESUME" ]; } || {
   echo "usage: reopen <id> <top|above:<row-id>> <reason>" >&2
+  echo "       reopen <slice-id> <queue|design> <reason>" >&2
+  echo "       reopen <id> --resume [<stage>]" >&2
   echo "  position  where the row goes back in QUEUE.md — a queue judgement, so never defaulted" >&2
   echo "  reason    why the close is distrusted; appended, dated, to '## Notes & decisions'" >&2
   exit 2
@@ -103,11 +130,15 @@ REASON="${3:-}"
   echo "a reopened ticket that does not say why reads like one that was never closed" >&2
   exit 1
 }
+SLICE_STAGE=""
 case "$POSITION" in
+  --resume) ABOVE="" ;;
   top) ABOVE="" ;;
   above:?*) ABOVE="${POSITION#above:}" ;;
-  *) echo "'$POSITION' is not a position — expected 'top' or 'above:<row-id>'" >&2; exit 1 ;;
+  queue|design) ABOVE=""; SLICE_STAGE="$POSITION" ;;
+  *) echo "'$POSITION' is not a position — expected 'top' or 'above:<row-id>', or for a slice 'queue' or 'design'" >&2; exit 1 ;;
 esac
+NEW_STAGE="${SLICE_STAGE:-verify}"
 [ -f "$QUEUE" ] || { echo "no QUEUE.md at $QUEUE" >&2; exit 1; }
 [ -f "$DONE" ]  || { echo "no DONE.md at $DONE" >&2; exit 1; }
 
@@ -231,6 +262,7 @@ done
 }
 Q_ID="$(column_in "$QHEAD" ID)"
 Q_STATUS="$(column_in "$QHEAD" Status)"
+Q_NEXT="$(column_in "$QHEAD" Next)"
 D_ID="$(column_in "$DHEAD" ID)"
 D_TITLE="$(column_in "$DHEAD" Title)"
 
@@ -306,14 +338,153 @@ fm_list() {
 }
 # copy-end: fm-list
 
+# --- a slice is revisited without a rank position (0243 FR21) ----------------------------------
+# copy-begin: progress-children
+# A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
+# progress_children <item> — one line per child line of its `## Progress`, in file order:
+# `<ticked 0|1> <id>` (0243 FR13). A line carrying no child id is the legacy single-file shape.
+progress_children() {
+  [ -n "$1" ] || return 0
+  awk '
+    /^## / { inp = ($0 == "## Progress"); next }
+    inp && /^- \[[ xX]\] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ {
+      t = (substr($0, 4, 1) != " ")
+      s = $0; sub(/^- \[[ xX]\] S[0-9]+ — /, "", s)
+      print t, substr(s, 1, 4)
+    }
+  ' "$1"
+}
+# copy-end: progress-children
+
+# copy-begin: epic-of
+# A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
+# A slice of an epic is a child ticket with no QUEUE.md row: its row is its epic's, whose Next and
+# Status cells show the epic's first open child (0243 FR15, FR18).
+#
+# epic_of <item> — the epic this item is a slice of: its `parent:`, when that item's `## Progress`
+# lists this id. Empty for an outcome, and for a legacy `parent:` child its parent does not list,
+# which keeps its own row and is acted on as any ticket is.
+epic_of() {
+  eo_parent="$(fm_value "$1" parent)"
+  case "$eo_parent" in [0-9][0-9][0-9][0-9]) ;; *) return 0 ;; esac
+  eo_item="$(ls "$DIR/items/$eo_parent-"*.md 2>/dev/null | head -1 || true)"
+  [ -n "$eo_item" ] || return 0
+  eo_id="$(basename "$1" | sed 's/-.*//')"
+  if progress_children "$eo_item" | awk -v id="$eo_id" '$2 == id { f = 1 } END { exit !f }'; then
+    printf '%s' "$eo_parent"
+  fi
+}
+# epic_row_state <epic item> <id> <next> <status> — `<next>|<status>`, the cells the epic's row
+# shows: its first open child's, with <id> read at the state given, which is the state the caller
+# is about to write. Empty when no line is open.
+epic_row_state() {
+  ers_first="$(progress_children "$1" | awk '$1 == 0 { print $2; exit }')"
+  [ -n "$ers_first" ] || return 0
+  if [ "$ers_first" = "$2" ]; then printf '%s|%s' "$3" "$4"; return 0; fi
+  ers_item="$(ls "$DIR/items/$ers_first-"*.md 2>/dev/null | head -1 || true)"
+  [ -n "$ers_item" ] || return 0
+  printf '%s|%s' "$(fm_value "$ers_item" next)" "$(fm_value "$ers_item" status)"
+}
+# set_row_cells <table> <id col> <next col> <status col> <id> <next> <status> — the table, to
+# stdout, with that row's Next and Status cells rewritten. An empty <next col> leaves Next alone.
+set_row_cells() {
+  awk -F'|' -v OFS='|' -v idc="$2" -v nc="$3" -v sc="$4" -v id="$5" -v n="$6" -v s="$7" '
+    /^\|/ { v = $idc; gsub(/^ +| +$/, "", v); if (v == id) { if (nc != "") $nc = " " n " "; $sc = " " s " " } }
+    { print }
+  ' "$1"
+}
+# copy-end: epic-of
+
+EPIC=""
+EPIC_ITEM=""
+EPIC_REOPENS=""
+
+# --- --resume: waiting's exit (0243 FR22) -------------------------------------------------------
+if [ -n "$RESUME" ]; then
+  rs_status="$(fm_value "$item" status)"
+  [ "$rs_status" = waiting ] || {
+    echo "refusing to resume $ID: the item reads status: $rs_status, and only a waiting item is resumed" >&2
+    echo "nothing was changed" >&2
+    exit 1
+  }
+  [ -z "$(fm_value "$item" claimed_by)" ] || {
+    echo "refusing to resume $ID: it is held by token '$(fm_value "$item" claimed_by)'; its session hands it off" >&2
+    exit 1
+  }
+  rs_stage="${RESUME_STAGE:-$(fm_value "$item" next)}"
+  case "$rs_stage" in
+    queue|design|develop|verify) : ;;
+    *) echo "refusing to resume $ID: its next: reads '$rs_stage', not a stage a session takes — name one: ./reopen $ID --resume <stage>" >&2; exit 1 ;;
+  esac
+  rs_epic="$(epic_of "$item")"
+  rs_row_id="$ID"
+  rs_cells="$rs_stage|ready"
+  if [ -n "$rs_epic" ]; then
+    rs_row_id="$rs_epic"
+    rs_cells="$(epic_row_state "$(ls "$DIR/items/$rs_epic-"*.md | head -1)" "$ID" "$rs_stage" ready)"
+  fi
+  [ -n "$(row_in "$QUEUE" "$rs_row_id" "$Q_ID")" ] || {
+    echo "refusing to resume $ID: QUEUE.md holds no row for $rs_row_id" >&2
+    exit 1
+  }
+  rs_item_tmp="$(mktemp)"; rs_queue_tmp="$(mktemp)"
+  trap 'rm -f "$rs_item_tmp" "$rs_queue_tmp"; rm -rf "$LOCK"' EXIT INT TERM
+  awk -v stage="$rs_stage" '
+    NR == 1 && /^---$/ { fm = 1; print; next }
+    fm && /^---$/ { fm = 0; print; next }
+    fm && /^next:/   { print "next: " stage; next }
+    fm && /^status:/ { print "status: ready"; next }
+    { print }
+  ' "$item" > "$rs_item_tmp"
+  set_row_cells "$QUEUE" "$Q_ID" "$Q_NEXT" "$Q_STATUS" "$rs_row_id" "${rs_cells%%|*}" "${rs_cells#*|}" > "$rs_queue_tmp"
+  [ "$(fm_value "$rs_item_tmp" next)" = "$rs_stage" ] && [ "$(fm_value "$rs_item_tmp" status)" = ready ] || {
+    echo "$ID: the resume did not apply to the item — nothing has been written" >&2
+    exit 1
+  }
+  mv "$rs_item_tmp" "$item"
+  mv "$rs_queue_tmp" "$QUEUE"
+  trap 'rm -rf "$LOCK"' EXIT INT TERM
+  git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
+    echo "not a git repository ($DIR) — QUEUE.md and the item are edited but uncommitted" >&2
+    exit 1
+  }
+  n=0
+  until git -C "$DIR" commit -q -m "Resume $ID at $rs_stage" -m "$COAUTHOR" -- "$QUEUE" "$item" 2>/dev/null; do
+    n=$((n + 1))
+    [ "$n" -lt 30 ] || { echo "could not commit the resume (git busy) — the files are edited but uncommitted" >&2; exit 1; }
+  done
+  echo "resumed $ID: next $rs_stage, status ready${rs_epic:+ (its row is $rs_epic's)}"
+  exit 0
+fi
+if [ -n "$SLICE_STAGE" ]; then
+  EPIC="$(epic_of "$item")"
+  [ -n "$EPIC" ] || {
+    echo "refusing to reopen $ID to $SLICE_STAGE: it is not a slice of an epic, so it has a rank to go back to" >&2
+    echo "a ranked ticket reopens with a position: ./reopen $ID <top|above:<row-id>> <reason>" >&2
+    exit 1
+  }
+  EPIC_ITEM="$(ls "$DIR/items/$EPIC-"*.md 2>/dev/null | head -1 || true)"
+  [ -z "$(fm_value "$item" claimed_by)" ] || [ "$(fm_value "$item" status)" = done ] || {
+    echo "refusing to reopen $ID: it is held by token '$(fm_value "$item" claimed_by)'" >&2
+    echo "a held slice is its session's to hand off; reopen it once that claim is released" >&2
+    exit 1
+  }
+  [ "$(fm_value "$EPIC_ITEM" status)" != done ] || EPIC_REOPENS=1
+  [ -z "$(fm_value "$EPIC_ITEM" claimed_by)" ] || [ -n "$EPIC_REOPENS" ] || {
+    echo "refusing to reopen $ID: its epic $EPIC is held by token '$(fm_value "$EPIC_ITEM" claimed_by)'," >&2
+    echo "and this reopen writes its Progress line; reopen once that claim is released" >&2
+    exit 1
+  }
+fi
+
 # --- re-read everything under the lock ---------------------------------------------------------
 item_status="$(fm_value "$item" status)"
-[ "$item_status" = "done" ] || {
+[ "$item_status" = "done" ] || [ -n "$SLICE_STAGE" ] || {
   echo "refusing to reopen $ID: the item reads status: $item_status, and only a done ticket can be reopened" >&2
   exit 1
 }
 done_row="$(row_in "$DONE" "$ID" "$D_ID")"
-[ -n "$done_row" ] || {
+[ -n "$done_row" ] || [ -n "$SLICE_STAGE" ] || {
   echo "refusing to reopen $ID: DONE.md holds no row for it — there is no close to undo" >&2
   exit 1
 }
@@ -332,6 +503,8 @@ REBLOCK=""
 HELD=""
 for dep in "$DIR"/items/*.md; do
   [ -f "$dep" ] && [ "$dep" != "$item" ] || continue
+  # An open slice frees nothing while it is open, so there is nothing to re-block.
+  [ "$item_status" = done ] || continue
   names_this=no
   for b in $(fm_list "$dep" blocked_by); do
     if [ "$b" = "$ID" ]; then names_this=yes; break; fi
@@ -365,7 +538,7 @@ queue_tmp="$(mktemp)"
 done_tmp="$(mktemp)"
 trap 'rm -f "$item_tmp" "$queue_tmp" "$done_tmp"; rm -rf "$LOCK"' EXIT INT TERM
 
-note="- $TODAY — **Reopened to verify** by \`./reopen\`: $REASON"
+note="- $TODAY — **Reopened to $NEW_STAGE** by \`./reopen\`: $REASON"
 # A develop self-close reopened goes to an independent verify, so its close_by: is raised with it
 # (0242 FR53). Any other value, or no key, is left exactly as it was.
 RESET_CLOSE_BY=""
@@ -373,11 +546,11 @@ if [ "$(fm_value "$item" close_by)" = "develop" ]; then
   RESET_CLOSE_BY=1
   note="$note; close_by: develop → verify — a reopen is for an independent verify"
 fi
-awk -v note="$note" -v reset="$RESET_CLOSE_BY" '
+awk -v note="$note" -v reset="$RESET_CLOSE_BY" -v stage="$NEW_STAGE" '
   NR == 1 && /^---$/ { fm = 1; print; next }
   fm && /^---$/ { fm = 0; print; next }
   fm {
-    if ($0 ~ /^next:/)       { print "next: verify"; next }
+    if ($0 ~ /^next:/)       { print "next: " stage; next }
     if ($0 ~ /^status:/)     { print "status: ready"; next }
     if ($0 ~ /^closed:/)     { next }
     if (reset && $0 ~ /^close_by:/) { print "close_by: verify"; next }
@@ -408,16 +581,48 @@ awk -v note="$note" -v reset="$RESET_CLOSE_BY" '
   }
 ' "$item" > "$item_tmp"
 
-# QUEUE.md: a row built by that table's own column names, inserted at the given position.
-new_row="$(printf '%s' "$QHEAD" | awk -F'|' -v id="$ID" -v title="$title" -v parent="$parent" -v q="$QUEUE" '
+# QUEUE.md: a row built by that table's own column names, inserted at the given position. For a
+# slice the row is its epic's: back at the bottom if the epic had closed, and showing its first open
+# child, with this slice read at the state just written (0243 FR15, FR21).
+epic_tmp="$(mktemp)"
+trap 'rm -f "$item_tmp" "$queue_tmp" "$done_tmp" "$epic_tmp"; rm -rf "$LOCK"' EXIT INT TERM
+ROW_NEXT=verify
+ROW_ID="$ID"
+if [ -n "$EPIC" ]; then
+  awk -v id="$ID" -v reopening="$EPIC_REOPENS" '
+    NR == 1 && /^---$/ { fm = 1; print; next }
+    fm && /^---$/ { fm = 0; print; next }
+    fm && reopening {
+      if ($0 ~ /^status:/) { print "status: active"; next }
+      if ($0 ~ /^next:/)   { print "next:"; next }
+      if ($0 ~ /^closed:/) { next }
+      print; next
+    }
+    /^## / { inp = ($0 == "## Progress") }
+    inp && /^- \[[xX]\] S[0-9]+ — / {
+      s = $0; sub(/^- \[[xX]\] S[0-9]+ — /, "", s)
+      if (substr(s, 1, 4) == id) sub(/^- \[[xX]\]/, "- [ ]")
+    }
+    { print }
+  ' "$EPIC_ITEM" > "$epic_tmp"
+  ers="$(epic_row_state "$epic_tmp" "$ID" "$NEW_STAGE" ready)"
+  ROW_ID="$EPIC"
+  ROW_NEXT="${ers%%|*}"
+  title="$(read_cell "$(row_in "$DONE" "$EPIC" "$D_ID")" "${D_TITLE:-0}")"
+  [ -n "$D_TITLE" ] && [ -n "$title" ] || title="$(fm_value "$EPIC_ITEM" title)"
+  parent=""
+fi
+ROW_STATUS=ready
+[ -z "$EPIC" ] || ROW_STATUS="${ers#*|}"
+new_row="$(printf '%s' "$QHEAD" | awk -F'|' -v id="$ROW_ID" -v title="$title" -v parent="$parent" -v q="$QUEUE" -v nx="$ROW_NEXT" -v st="$ROW_STATUS" '
   {
     out = "|"
     for (i = 2; i < NF; i++) {
       v = $i; gsub(/^ +| +$/, "", v)
       if      (v == "ID")     val = id
       else if (v == "Title")  val = title
-      else if (v == "Next")   val = "verify"
-      else if (v == "Status") val = "ready"
+      else if (v == "Next")   val = nx
+      else if (v == "Status") val = st
       else if (v == "Parent") val = parent
       else                  { val = ""; blank = blank (blank ? ", " : "") v }
       out = out " " val " |"
@@ -426,27 +631,48 @@ new_row="$(printf '%s' "$QHEAD" | awk -F'|' -v id="$ID" -v title="$title" -v par
     print out
   }')"
 
+if [ -z "$EPIC" ]; then
 awk -F'|' -v hdr="$QHEAD" -v above="$ABOVE" -v idc="$Q_ID" -v row="$new_row" '
   $0 == hdr && !seen { seen = 1; print; hdr_at = NR; next }
   above == "" && hdr_at && NR == hdr_at + 1 { print; print row; next }
   above != "" && /^\|/ { v = $idc; gsub(/^ +| +$/, "", v); if (v == above) print row }
   { print }
 ' "$QUEUE" > "$queue_tmp"
+elif [ -n "$EPIC_REOPENS" ]; then
+  # The bottom of the table: where a reopened outcome ranks is `queue`'s call, not this script's.
+  awk -v hdr="$QHEAD" -v row="$new_row" '
+    { line[++n] = $0 }
+    $0 == hdr && !h { h = n }
+    h && /^\|/ { last = n }
+    END { for (i = 1; i <= n; i++) { print line[i]; if (i == last) print row } }
+  ' "$QUEUE" > "$queue_tmp"
+elif [ -n "$ers" ]; then
+  set_row_cells "$QUEUE" "$Q_ID" "$Q_NEXT" "$Q_STATUS" "$EPIC" "${ers%%|*}" "${ers#*|}" > "$queue_tmp"
+else
+  cat "$QUEUE" > "$queue_tmp"
+fi
 
-awk -F'|' -v id="$ID" -v c="$D_ID" '
-  /^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) next }
+awk -F'|' -v id="$ID" -v epic="$EPIC_REOPENS" -v eid="$EPIC" -v c="$D_ID" '
+  /^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id || (epic && v == eid)) next }
   { print }
 ' "$DONE" > "$done_tmp"
 
 # --- read the result back before anything moves (handoff's 0087 lesson) ------------------------
 unapplied=""
-[ "$(fm_value "$item_tmp" next)"   = "verify" ] || unapplied="$unapplied next"
+[ "$(fm_value "$item_tmp" next)"   = "$NEW_STAGE" ] || unapplied="$unapplied next"
 [ "$(fm_value "$item_tmp" status)" = "ready" ]  || unapplied="$unapplied status"
 ! grep -q '^closed:' "$item_tmp"                || unapplied="$unapplied closed"
 [ -z "$RESET_CLOSE_BY" ] || [ "$(fm_value "$item_tmp" close_by)" = "verify" ] \
                                                 || unapplied="$unapplied close_by"
+if [ -z "$EPIC" ]; then
 [ "$(awk -F'|' -v c="$Q_ID" -v id="$ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) n++ } END { print n + 0 }' "$queue_tmp")" = 1 ] \
                                                 || unapplied="$unapplied QUEUE.row"
+else
+  progress_children "$epic_tmp" | awk -v id="$ID" '$2 == id && $1 == 0 { f = 1 } END { exit !f }' \
+                                                || unapplied="$unapplied Progress.$ID"
+  [ "$(awk -F'|' -v c="$Q_ID" -v id="$EPIC" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) n++ } END { print n + 0 }' "$queue_tmp")" = 1 ] \
+                                                || unapplied="$unapplied QUEUE.row.$EPIC"
+fi
 [ -z "$(row_in "$done_tmp" "$ID" "$D_ID")" ]    || unapplied="$unapplied DONE.row"
 [ -z "$unapplied" ] || {
   echo "$ID: the reopen did not apply to:$unapplied — nothing has been written" >&2
@@ -456,6 +682,7 @@ unapplied=""
 mv "$item_tmp" "$item"
 mv "$queue_tmp" "$QUEUE"
 mv "$done_tmp" "$DONE"
+[ -z "$EPIC" ] || mv "$epic_tmp" "$EPIC_ITEM"
 trap 'rm -rf "$LOCK"' EXIT INT TERM
 
 REBLOCKED=""
@@ -488,7 +715,7 @@ git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
 # Retry briefly: the other window may hold .git/index.lock mid-commit. Never remove that lock.
 n=0
 # shellcheck disable=SC2086
-until git -C "$DIR" commit -q -m "Reopen $ID to verify" -m "$COAUTHOR" -- "$QUEUE" "$DONE" "$item" $REBLOCKED_PATHS 2>/dev/null; do
+until git -C "$DIR" commit -q -m "Reopen $ID to $NEW_STAGE" -m "$COAUTHOR" -- "$QUEUE" "$DONE" "$item" ${EPIC_ITEM:+"$EPIC_ITEM"} $REBLOCKED_PATHS 2>/dev/null; do
   n=$((n + 1))
   [ "$n" -lt 30 ] || {
     echo "could not commit the reopen (git busy) — the files are edited but uncommitted" >&2
@@ -496,5 +723,10 @@ until git -C "$DIR" commit -q -m "Reopen $ID to verify" -m "$COAUTHOR" -- "$QUEU
   }
 done
 
-echo "reopened $ID — $title: next verify, status ready, at $POSITION"
+if [ -n "$EPIC" ]; then
+  echo "reopened $ID: next $NEW_STAGE, status ready; unticked in $EPIC's Progress"
+  [ -z "$EPIC_REOPENS" ] || echo "$EPIC had closed, so it is reopened too: status active, its row at the bottom of QUEUE.md for queue to re-rank"
+else
+  echo "reopened $ID — $title: next verify, status ready, at $POSITION"
+fi
 [ -z "$REBLOCKED" ] || echo "reconciled (blocked again on $ID):$REBLOCKED"

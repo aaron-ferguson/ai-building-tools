@@ -47,10 +47,10 @@ findings_threshold: 8
 # batching; 0 or a non-number stops `./next --drive` rather than defaulting.
 gate_max_rows: 5
 
-# How many times one ticket may re-enter an earlier stage in one run before `./next --drive`
-# escalates it to a person (0234): a verify bounce back to develop, an in-scope queue repair of the
-# contract, a return to design. The supervisor counts and passes `--bounces <id>=<n>`. 0 restores
-# the pre-0234 behaviour, escalating every bounce; a non-number stops `./next --drive`.
+# An attention mark, not a cap (0244): the re-entry count in one run, since a ticket's last verify
+# pass, past which `tools/sprint-ledger.sh loops` prints a `REVIEW` line for the supervisor to weigh.
+# It counts every re-entry, progress or not, and it never ends a run. 0 marks every re-entry; a
+# non-number makes `loops` exit 1, naming this key. Read by `loops` only — `./next` no longer reads it.
 bounce_max: 2
 
 # The gate's SECOND limit: how many COMPLETED SPRINTS the oldest unswept finding may survive before

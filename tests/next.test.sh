@@ -774,8 +774,8 @@ assert_contains "says why 0101 has no row"    "$out" 'closed'
 assert_contains "dispatches the next gate"    "$out" 'DISPATCH  develop 0102'
 
 # AMENDED BY 0234 (AC1), on the user's call: a verify bounce is routed back to develop, not
-# escalated. The old escalation is asserted only under `bounce_max: 0` (AC3) and past the bound
-# (AC4), in the 0234 section near the end of this file. The fixture is unchanged.
+# escalated. 0244 S2 (0249) removed the bound that still escalated it past `bounce_max`, so no
+# count escalates it now; see the 0234/0249 section near the end of this file. Fixture unchanged.
 echo "0038 AC9 / 0234 AC1 — verify bounced the ticket back to develop/ready: re-dispatch develop"
 scaffold
 add_row 0101 'A bounced ticket' develop ready 0091
@@ -959,7 +959,6 @@ seal
 out="$(run_next --drive --completed develop:0101)" && rc=0 || rc=$?
 assert_rc           "exits 0 — dispatch"           "$rc" 0
 assert_not_contains "does not escalate"            "$out" 'ESCALATE'
-assert_contains     "says it became a project"     "$out" 'project'
 assert_contains     "dispatches the child slice"   "$out" 'DISPATCH  develop 0102'
 
 echo "0038 AC9 — nothing takeable at develop is run complete, not an escalation"
@@ -3709,16 +3708,21 @@ assert_rc           "exits 6 — wait"                         "$rc" 6 "$out"
 assert_contains     "the WAIT line names the leg"            "$(first_line "$out" 'WAIT      ')" '0963'
 assert_not_contains "and dispatches nothing"                 "$out" 'DISPATCH'
 
-# --- 0234 S1 — a re-entry is routed under `bounce_max`, counted by the supervisor --------------
-# A verify bounce re-dispatches develop, an in-scope contract-wrong hand-off (from verify or
-# develop) dispatches a queue repair, and a re-entry into design is bounded the same way. One
-# allowance, `bounce_max` (absent: 2; 0: every bounce escalates, the pre-0234 behaviour), against
-# the count the supervisor passes as `--bounces <id>=<n>`, since `--drive` is stateless.
+# --- 0234 S1, amended by 0244 S2 (0249) — a re-entry is routed, and `--drive` reads no count -----
+# A verify bounce re-dispatches develop, an in-scope contract-wrong hand-off (from verify, develop
+# or design) dispatches a queue repair, and a re-entry into design goes to the rank walk. 0234
+# bounded each by `bounce_max` against the supervisor's `--bounces`; 0244 FR14 removed the bound,
+# because a count cannot tell converging work from a loop. The loop judgement is the supervisor's,
+# from `tools/sprint-ledger.sh loops`, and `--bounces` is accepted, ignored and named in one NOTE so
+# an older supervisor does not stop. The fixtures that asserted a `bounce_max` ESCALATE now assert
+# the dispatch (0249 AC5).
 
 # set_config <yaml lines> — the fixture's whole config.yml.
 set_config() { printf 'project: Fixture\n%s\n' "$1" > "$FIX/.tickets/config.yml"; }
 # The NOTE lines printed before the first DISPATCH line, so a NOTE after it does not count.
 notes_before_dispatch() { printf '%s\n' "$1" | awk '/^DISPATCH/ { exit } /^NOTE/ { print }'; }
+# How many lines of $1 contain $2, as a figure assert_eq can compare.
+count_lines() { printf '%s\n' "$1" | grep -cF -- "$2" || true; }
 
 fx_develop() { scaffold; add_row 0101 'A bounced ticket' develop ready ''; add_ticket 0101 develop ready '[]' '' a/one.md; }
 fx_queue()   { scaffold; add_row 0101 'A stale contract' queue ready '';   add_ticket 0101 queue ready '[]' '' a/one.md; }
@@ -3729,49 +3733,65 @@ fx_design()  {
 Is the cap per run or per ticket?'
 }
 
-echo "0234 AC3 — bounce_max: 0 restores the escalation on every verify bounce"
-fx_develop; set_config 'bounce_max: 0'; seal
-out="$(run_next --drive --completed verify:0101)" && rc=0 || rc=$?
-assert_rc           "exits 4 — escalate"            "$rc" 4 "$out"
-assert_contains     "names the bounce"              "$out" 'ESCALATE  0101 bounced from verify'
-assert_not_contains "dispatches nothing"            "$out" 'DISPATCH'
+BOUNCES_IGNORED="NOTE      --bounces is ignored since 0244 — loop judgement is the supervisor's (tools/sprint-ledger.sh loops)"
 
-echo "0234 AC4 / AC7 — n = bounce_max re-dispatches, with a NOTE first; n = max + 1 escalates"
+echo "0249 AC1 — past the old bound, a verify bounce re-dispatches develop and --bounces is ignored"
 fx_develop; set_config 'bounce_max: 2'; seal
-out="$(run_next --drive --completed verify:0101 --bounces 0101=2)" && rc=0 || rc=$?
-assert_rc           "at the bound: exits 0"         "$rc" 0 "$out"
-assert_contains     "re-dispatches develop"         "$out" 'DISPATCH  develop 0101'
-note="$(notes_before_dispatch "$out" | grep 'bounced from verify' || true)"
-assert_contains     "a NOTE before it names the id"      "$note" '0101'
-assert_contains     "and the count against the bound"    "$note" '2 of 2'
-assert_contains     "and the item verify recorded in"    "$note" '.tickets/items/0101-'
 out="$(run_next --drive --completed verify:0101 --bounces 0101=3)" && rc=0 || rc=$?
-assert_rc           "past the bound: exits 4"       "$rc" 4 "$out"
-esc="$(printf '%s\n' "$out" | grep '^ESCALATE' || true)"
-assert_contains     "the escalation names the id"   "$esc" '0101'
-assert_contains     "the count"                     "$esc" '3 time(s)'
-assert_contains     "and the bound"                 "$esc" 'bounce_max 2'
-assert_not_contains "dispatches nothing"            "$out" 'DISPATCH'
-
-echo "0234 AC5 — only the completed id's count is read"
-fx_develop; set_config 'bounce_max: 2'; seal
-out="$(run_next --drive --completed verify:0101 --bounces 0102=9 --bounces 0101=1)" && rc=0 || rc=$?
 assert_rc           "exits 0"                       "$rc" 0 "$out"
 assert_contains     "re-dispatches develop"         "$out" 'DISPATCH  develop 0101'
+assert_contains     "prints the --bounces NOTE"     "$out" "$BOUNCES_IGNORED"
+assert_not_contains "and no ESCALATE line"          "$out" 'ESCALATE'
+note="$(notes_before_dispatch "$out" | grep 'bounced from verify' || true)"
+assert_contains     "a NOTE before it names the id"      "$note" '0101'
+assert_contains     "and the item verify recorded in"    "$note" '.tickets/items/0101-'
+assert_not_contains "and no count against a bound"       "$note" ' of 2)'
 
-echo "0234 AC6 — a malformed --bounces is a usage error; a malformed bounce_max is a config error"
+echo "0249 AC1 — the row instead at next: design, past the old bound: no ESCALATE line"
+fx_design; set_config 'bounce_max: 2'; seal
+out="$(run_next --drive --completed verify:0101 --bounces 0101=3)" && rc=0 || rc=$?
+assert_rc           "after verify: exits 0"         "$rc" 0 "$out"
+assert_not_contains "and no ESCALATE line"          "$out" 'ESCALATE'
+out="$(run_next --drive --completed verify:0101 --scope 0101 --bounces 0101=3)" && rc=0 || rc=$?
+assert_rc           "in scope: exits 0"             "$rc" 0 "$out"
+assert_contains     "dispatches design"             "$out" 'DISPATCH  design 0101'
+assert_not_contains "and no ESCALATE line"          "$out" 'ESCALATE'
+out="$(run_next --drive --completed develop:0101 --scope 0101 --bounces 0101=3)" && rc=0 || rc=$?
+assert_rc           "after develop: exits 0"        "$rc" 0 "$out"
+assert_contains     "dispatches design"             "$out" 'DISPATCH  design 0101'
+assert_not_contains "and no ESCALATE line"          "$out" 'ESCALATE'
+
+echo "0249 FR14 — bounce_max: 0 no longer escalates a bounce; --drive reads no count"
+fx_develop; set_config 'bounce_max: 0'; seal
+out="$(run_next --drive --completed verify:0101)" && rc=0 || rc=$?
+assert_rc           "verify bounce: exits 0"        "$rc" 0 "$out"
+assert_contains     "re-dispatches develop"         "$out" 'DISPATCH  develop 0101'
+assert_not_contains "without --bounces, no NOTE about it" "$out" '--bounces'
+fx_queue; set_config 'bounce_max: 0'; seal
+out="$(run_next --drive --completed develop:0101 --scope 0101)" && rc=0 || rc=$?
+assert_rc           "queue after develop: exits 0"  "$rc" 0 "$out"
+assert_contains     "dispatches queue"              "$out" 'DISPATCH  queue 0101'
+
+echo "0249 FR14 — any --bounces input is accepted, ignored, and named once"
 fx_develop; seal
 for bad_arg in '101=1' '0101=0' '0101=x' '0101'; do
   out="$(run_next --drive --completed verify:0101 --bounces "$bad_arg")" && rc=0 || rc=$?
-  assert_rc         "--bounces $bad_arg exits 2"    "$rc" 2 "$out"
+  assert_rc         "--bounces $bad_arg exits 0"    "$rc" 0 "$out"
+  assert_contains   "and dispatches develop"        "$out" 'DISPATCH  develop 0101'
 done
-out="$(run_next --drive --completed verify:0101 --bounces 0101=1 --bounces 0101=2)" && rc=0 || rc=$?
-assert_rc           "a second value for one id exits 2" "$rc" 2 "$out"
+out="$(run_next --drive --completed verify:0101 --bounces 0101=1 --bounces 0101=2 --bounces 0102=9)" && rc=0 || rc=$?
+assert_rc           "several, one id twice: exits 0" "$rc" 0 "$out"
+assert_eq           "the NOTE prints once"          "$(count_lines "$out" '--bounces is ignored')" 1
+out="$(run_next --drive --bounces --completed verify:0101)" && rc=0 || rc=$?
+assert_rc           "a bare --bounces before a flag: exits 0" "$rc" 0 "$out"
+assert_contains     "and still reads --completed"   "$out" 'DISPATCH  develop 0101'
+
+echo "0249 FR12 — a malformed bounce_max is no longer --drive's to refuse (loops validates it)"
 for bad_max in 'two' '-1'; do
   fx_develop; set_config "bounce_max: $bad_max"; seal
   out="$(run_next --drive --completed verify:0101)" && rc=0 || rc=$?
-  assert_rc         "bounce_max: $bad_max exits 1"  "$rc" 1 "$out"
-  assert_contains   "and names the key"             "$out" 'bounce_max'
+  assert_rc         "bounce_max: $bad_max exits 0"  "$rc" 0 "$out"
+  assert_contains   "and dispatches develop"        "$out" 'DISPATCH  develop 0101'
 done
 
 # NOT AC8 AS WRITTEN. AC8 asks for exit 5 with no `--scope`, but with no `--scope` the gate site
@@ -3787,7 +3807,7 @@ assert_rc           "exits 5 — the findings gate"   "$rc" 5 "$out"
 assert_not_contains "and dispatches no develop"     "$out" 'DISPATCH  develop'
 
 echo "0234 AC9 — a contract-wrong verify bounce outside the confirmed scope still escalates"
-fx_queue; set_config 'bounce_max: 2'; seal
+fx_queue; seal
 out="$(run_next --drive --completed verify:0101 --bounces 0101=1)" && rc=0 || rc=$?
 assert_rc           "no --scope: exits 4"           "$rc" 4 "$out"
 assert_contains     "as the stale contract"         "$out" 'the contract is stale'
@@ -3807,29 +3827,15 @@ assert_not_contains "escalates nothing"             "$out" 'ESCALATE'
 note="$(notes_before_dispatch "$out" | grep 'next: queue' || true)"
 assert_contains     "a NOTE before it names the id"      "$note" '0101'
 assert_contains     "the hand-off target"                "$note" 'next: queue'
-assert_contains     "the count against the default 2"    "$note" '1 of 2'
+assert_not_contains "no count against a bound (0249)"    "$note" ' of 2)'
 assert_contains     "and the item"                       "$note" '.tickets/items/0101-'
 
-echo "0234 AC14 — the queue repair spends the same allowance"
-fx_queue; set_config 'bounce_max: 2'; seal
-out="$(run_next --drive --completed verify:0101 --scope 0101 --bounces 0101=2)" && rc=0 || rc=$?
-assert_rc           "n = max: exits 0"              "$rc" 0 "$out"
-assert_contains     "dispatches queue"              "$out" 'DISPATCH  queue 0101'
+echo "0249 AC5 (was 0234 AC14) — the queue repair past the old bound still dispatches"
+fx_queue; set_config 'bounce_max: 1'; seal
 out="$(run_next --drive --completed verify:0101 --scope 0101 --bounces 0101=3)" && rc=0 || rc=$?
-assert_rc           "n = max + 1: exits 4"          "$rc" 4 "$out"
-esc="$(printf '%s\n' "$out" | grep '^ESCALATE' || true)"
-assert_contains     "names the id"                  "$esc" '0101'
-assert_contains     "the count"                     "$esc" '3 time(s)'
-assert_contains     "and the bound"                 "$esc" 'bounce_max 2'
-assert_not_contains "dispatches nothing"            "$out" 'DISPATCH'
-set_config 'bounce_max: 1'; seal
-out="$(run_next --drive --completed verify:0101 --scope 0101 --bounces 0101=2)" && rc=0 || rc=$?
-assert_rc           "bounce_max 1, second re-entry: exits 4" "$rc" 4 "$out"
-assert_not_contains "dispatches nothing"            "$out" 'DISPATCH'
-set_config 'bounce_max: 0'; seal
-out="$(run_next --drive --completed verify:0101 --scope 0101)" && rc=0 || rc=$?
-assert_rc           "bounce_max 0, no count: exits 4" "$rc" 4 "$out"
-assert_not_contains "dispatches nothing"            "$out" 'DISPATCH'
+assert_rc           "exits 0"                       "$rc" 0 "$out"
+assert_contains     "dispatches queue"              "$out" 'DISPATCH  queue 0101'
+assert_not_contains "and no ESCALATE line"          "$out" 'ESCALATE'
 
 echo "0234 AC15 — after the repair, a queue completion at develop/ready routes as usual"
 fx_develop; seal
@@ -3869,32 +3875,6 @@ assert_rc           "queue after develop: exits 0"  "$rc" 0 "$out"
 assert_contains     "dispatches queue"              "$out" 'DISPATCH  queue 0101'
 note="$(notes_before_dispatch "$out" | grep 'next: queue' || true)"
 assert_contains     "a NOTE before it names the id" "$note" '0101'
-assert_contains     "and the count"                 "$note" '1 of 2'
-
-echo "0234 AC19 — a design re-entry spends the same allowance"
-fx_design; set_config 'bounce_max: 2'; seal
-out="$(run_next --drive --completed verify:0101 --scope 0101 --bounces 0101=2)" && rc=0 || rc=$?
-assert_rc           "after verify, n = max: exits 0" "$rc" 0 "$out"
-assert_contains     "dispatches design"             "$out" 'DISPATCH  design 0101'
-out="$(run_next --drive --completed verify:0101 --scope 0101 --bounces 0101=3)" && rc=0 || rc=$?
-assert_rc           "after verify, n = max + 1: exits 4" "$rc" 4 "$out"
-esc="$(printf '%s\n' "$out" | grep '^ESCALATE' || true)"
-assert_contains     "names the id"                  "$esc" '0101'
-assert_contains     "the target"                    "$esc" 'next: design'
-assert_contains     "the count"                     "$esc" '3 time(s)'
-assert_contains     "and the bound"                 "$esc" 'bounce_max 2'
-assert_not_contains "dispatches nothing"            "$out" 'DISPATCH'
-out="$(run_next --drive --completed develop:0101 --scope 0101 --bounces 0101=3)" && rc=0 || rc=$?
-assert_rc           "after develop, n = max + 1: exits 4" "$rc" 4 "$out"
-assert_not_contains "dispatches nothing"            "$out" 'DISPATCH'
-set_config 'bounce_max: 0'; seal
-out="$(run_next --drive --completed develop:0101 --scope 0101)" && rc=0 || rc=$?
-assert_rc           "after develop with no count, bounce_max 0: exits 0" "$rc" 0 "$out"
-assert_contains     "dispatches design, unbounded as before" "$out" 'DISPATCH  design 0101'
-fx_queue; set_config 'bounce_max: 0'; seal
-out="$(run_next --drive --completed develop:0101 --scope 0101)" && rc=0 || rc=$?
-assert_rc           "queue after develop, bounce_max 0: exits 4" "$rc" 4 "$out"
-assert_not_contains "dispatches nothing"            "$out" 'DISPATCH'
 
 # --- 0234 AC29, AC30 — `--drive` dispatches no develop while a develop row is running ----------
 # One develop session at a time (0234 FR29): every path that would print `DISPATCH  develop` waits
@@ -4310,16 +4290,15 @@ note="$(notes_before_dispatch "$out" | grep 'next: queue' || true)"
 assert_contains     "a NOTE before it names design" "$note" 'from design'
 assert_contains     "and the id"                    "$note" '0001'
 
-echo "0242 AC87 — past bounce_max, out of scope, or after queue: it escalates"
+echo "0249 AC3 (was 0242 AC87's past-bound case) — an in-scope design -> queue hand-off past the old bound dispatches queue"
 fx_s13; set_config 'bounce_max: 2'; seal
-out="$(run_next --drive --scope 0001 --completed design:0001 --bounces 0001=2)" && rc=0 || rc=$?
-assert_rc           "n = max: exits 0"              "$rc" 0 "$out"
-assert_contains     "dispatches queue"              "$out" 'DISPATCH  queue 0001'
 out="$(run_next --drive --scope 0001 --completed design:0001 --bounces 0001=3)" && rc=0 || rc=$?
-assert_rc           "n = max + 1: exits 4"          "$rc" 4 "$out"
-esc="$(printf '%s\n' "$out" | grep '^ESCALATE' || true)"
-assert_contains     "the bounce_max escalation"     "$esc" 'past bounce_max 2'
-assert_not_contains "dispatches nothing"            "$out" 'DISPATCH'
+assert_rc           "exits 0"                       "$rc" 0 "$out"
+assert_contains     "dispatches queue"              "$out" 'DISPATCH  queue 0001'
+assert_not_contains "and no ESCALATE line"          "$out" 'ESCALATE'
+
+echo "0242 AC87 / 0249 AC3 — out of scope, with no --scope, or after queue: it still escalates"
+fx_s13; seal
 add_row 0002 'Other scope work' develop ready ''; add_ticket 0002 develop ready '[]' '' b/two.md; seal
 out="$(run_next --drive --scope 0002 --completed design:0001)" && rc=0 || rc=$?
 assert_rc           "out of scope: exits 4"         "$rc" 4 "$out"
@@ -4339,6 +4318,233 @@ assert_not_contains "and dispatches no queue"       "$out" 'DISPATCH  queue'
 echo "0242 AC91 — the --drive usage names design's hand-off to queue"
 out="$(run_next --help)" && rc=0 || rc=$?
 assert_contains     "names design beside verify and develop" "$out" 'a verify, develop or design sent to next: queue'
+
+# --- 0243 S1: an outcome's slices are child tickets, and only outcomes are ranked ----------------
+# $1 id, $2 next, $3 status, $4 parent (empty for none)
+add_child() {
+  cat > "$FIX/.tickets/items/$1-fixture.md" <<ITEM
+---
+id: "$1"
+title: Slice $1
+next: $2
+status: $3
+qa_level: unit
+size: s
+parent: ${4:+"$4"}
+blocked_by: []
+expects:
+  - some/file.md  # new
+claimed_by:
+claimed_at:
+touches:
+---
+
+## Acceptance criteria
+
+- [ ] AC1 — slice $1 holds
+ITEM
+}
+# The AC7 fixture: outcome 0010 ranked above an unsliced 0020, slices 0011 (develop) and 0012 (design).
+epic_fixture() {
+  scaffold
+  add_row 0010 "Outcome" develop ready ""
+  add_row 0020 "Plain" develop ready ""
+  cat > "$FIX/.tickets/items/0010-fixture.md" <<'ITEM'
+---
+id: "0010"
+title: Outcome
+next:
+status: active
+parent:
+blocked_by: []
+claimed_by:
+---
+
+## Outcome
+
+The whole of it.
+
+## Progress
+
+- [ ] S1 — 0011 — the first slice
+- [ ] S2 — 0012 — the second slice
+ITEM
+  add_child 0011 develop ready 0010
+  add_child 0012 design ready 0010
+  add_item 0020 ready '[]'
+}
+
+echo "0243 AC7 — an outcome is taken through its first takeable child, at the stage asked"
+epic_fixture
+seal
+out="$(run_next)"
+assert_contains     "bare ./next offers the first open child" "$out" 'TAKEABLE:  0011 | Slice 0011 | develop | ready'
+assert_not_contains "and never the outcome itself" "$out" 'TAKEABLE:  0010'
+assert_contains     "row 1 says the outcome is taken through its slices" "$out" '0010 | Outcome | develop | ready — not takeable: an outcome, taken through its slices'
+out="$(run_next develop)"
+assert_contains     "./next develop takes 0011" "$out" 'TAKE      0011 | Slice 0011 |'
+assert_not_contains "not the outcome" "$out" 'TAKE      0010'
+out="$(run_next design)"
+assert_contains     "./next design takes 0012, under a row whose Next reads develop" "$out" 'TAKE      0012 | Slice 0012 |'
+add_child 0011 develop in-progress 0010
+sed -i 's/^claimed_by:$/claimed_by: aa11/' "$FIX/.tickets/items/0011-fixture.md"
+seal
+out="$(run_next develop)"
+assert_contains     "a held child is skipped, and the next ranked outcome taken" "$out" 'TAKE      0020 |'
+assert_contains     "and the held child shows among the claimed files" "$out" '  0011 [aa11]'
+
+echo "0243 AC8 — --drift reports an epic's family out of shape, and nothing on a well-formed one"
+epic_fixture
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_rc           "a well-formed epic is no drift" "$rc" 0 "$out"
+assert_not_contains "nothing about 0010-0012" "$out" 'DRIFT'
+add_child 0013 develop ready 0010
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_rc_nonzero   "an unlisted child exits non-zero" "$rc" "$out"
+assert_contains     "and is named" "$out" 'DRIFT     0013 | parent: 0010, whose Progress does not list it'
+epic_fixture
+add_row 0012 "Slice 0012" design ready ""
+add_child 0014 develop ready 0011
+sed -i 's/^- \[ \] S2 — 0012 — the second slice$/&\n- [ ] S3 — 0015 — a slice with no file/' "$FIX/.tickets/items/0010-fixture.md"
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_rc_nonzero   "a malformed family exits non-zero" "$rc" "$out"
+assert_contains     "a child holding a row" "$out" 'DRIFT     0012 | a slice of 0010 holds a QUEUE.md row'
+assert_contains     "a third level" "$out" 'DRIFT     0014 | a third level: parent 0011 has parent 0010'
+assert_contains     "a listed id with no item" "$out" 'DRIFT     0010 | Progress lists 0015, and items/0015-*.md resolves to nothing'
+epic_fixture
+add_child 0012 design ready 0099
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_contains     "a listed id naming another parent" "$out" 'DRIFT     0010 | Progress lists 0012, whose parent: is 0099'
+epic_fixture
+add_child 0011 verify ready 0010
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_contains     "the row caches the first open child's stage (FR15)" "$out" 'DRIFT     0010 | row Next develop, item next: verify'
+scaffold
+add_row 0030 "Legacy project child" develop ready 0031
+add_item 0030 ready '[]'
+sed -i 's/^blocked_by:/parent: "0031"\nblocked_by:/' "$FIX/.tickets/items/0030-fixture.md"
+add_child 0031 develop ready 0032
+add_child 0032 develop ready ""
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_not_contains "a legacy parent: tree with no epic in it is left alone" "$out" 'third level'
+
+# --- 0243 S3: one build leg per outcome, and --drive per child in slice order -----------------
+# $1 0011's next:, $2 its status, $3 0012's next:, $4 its status. The row shows 0011's (FR15), and
+# 0012 names another file, so a design on it never collides with 0011's develop (0188).
+s3_fixture() {
+  epic_fixture
+  add_child 0011 "$1" "$2" 0010
+  add_child 0012 "$3" "$4" 0010
+  sed -i 's#^  - some/file.md  \# new$#  - other/file.md  \# new#' "$FIX/.tickets/items/0012-fixture.md"
+  sed -i "s/^| 0010 | Outcome | develop | ready |/| 0010 | Outcome | $1 | $2 |/" "$FIX/.tickets/QUEUE.md"
+}
+s3_hold() { sed -i "s/^claimed_by:\$/claimed_by: $2/" "$FIX/.tickets/items/$1-fixture.md"; }
+s3_done() {
+  sed -i 's/^status: .*/status: done/; s/^next: .*/next:/' "$FIX/.tickets/items/$1-fixture.md"
+  sed -i "s/^- \[ \] \(S[0-9]* — $1 —\)/- [x] \1/" "$FIX/.tickets/items/0010-fixture.md"
+  add_done "$1"
+}
+
+echo "0243 AC13 — one build leg per outcome: a later slice waits while an earlier one is at verify"
+s3_fixture verify ready develop ready
+seal
+out="$(run_next develop)"
+assert_not_contains "./next develop does not offer 0012"            "$out" 'TAKE      0012'
+assert_contains     "and says which slice holds the lane"           "$out" 'SKIP      0012 | one build leg per outcome, and 0011 holds it'
+assert_contains     "the next ranked outcome is offered instead"   "$out" 'TAKE      0020'
+out="$(run_next --drive --propose)" && rc=0 || rc=$?
+assert_not_contains "--drive --propose dispatches no develop of 0012" "$out" 'develop 0012'
+assert_not_contains "and names 0012 in no proposed gate"            "$out" 'TICKET    0012'
+assert_contains     "it dispatches the leg already open: verify 0011" "$out" 'DISPATCH  verify 0011'
+s3_fixture verify in-progress develop ready
+s3_hold 0011 aa11
+seal
+out="$(run_next develop)"
+assert_not_contains "nor while 0011 is held at verify"             "$out" 'TAKE      0012'
+out="$(run_next --drive --propose)" && rc=0 || rc=$?
+assert_not_contains "and --drive keeps 0012 out of the gate"       "$out" 'develop 0012'
+sed -i 's#^  - other/file.md  \# new$#  - some/file.md  \# new#' "$FIX/.tickets/items/0012-fixture.md"
+seal
+out="$(run_next --drive)" && rc=0 || rc=$?
+assert_contains     "a gate formed for another outcome leaves 0012 out, though they share a file" "$out" 'DISPATCH  develop 0020'
+assert_not_contains "and 0012 does not join it"                     "$out" 'DISPATCH  develop 0020 0012'
+s3_fixture develop ready develop in-progress
+s3_hold 0012 bb12
+sed -i 's/^| 0010 | Outcome | develop | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
+seal
+out="$(run_next develop)"
+assert_not_contains "a held later slice holds the lane against an earlier one" "$out" 'TAKE      0011'
+s3_fixture develop ready develop ready
+seal
+out="$(run_next develop)"
+assert_contains     "of two ready build slices, the first is takeable" "$out" 'TAKE      0011'
+s3_fixture design ready develop ready
+seal
+out="$(run_next develop)"
+assert_contains     "with 0011 at design, 0012 is offered"          "$out" 'TAKE      0012'
+s3_fixture queue ready develop ready
+seal
+out="$(run_next develop)"
+assert_contains     "with 0011 at queue, 0012 is offered"           "$out" 'TAKE      0012'
+s3_fixture verify ready develop ready
+s3_done 0011
+sed -i 's/^| 0010 | Outcome | verify | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
+seal
+out="$(run_next develop)"
+assert_contains     "with 0011 done, 0012 is offered"               "$out" 'TAKE      0012'
+s3_fixture develop waiting develop ready
+seal
+out="$(run_next develop)"
+assert_contains     "a waiting build slice holds no lane (FR6)"     "$out" 'TAKE      0012'
+s3_fixture verify ready develop ready
+seal
+out="$(run_next)"
+assert_not_contains "bare ./next does not offer 0012 as takeable"   "$out" 'TAKEABLE:  0012'
+
+echo "0243 AC2 — --drive dispatches design on a sibling beside a running develop leg"
+s3_fixture develop in-progress design ready
+s3_hold 0011 aa11
+seal
+out="$(run_next --drive --started 0011)" && rc=0 || rc=$?
+assert_rc           "exits 0 — a dispatch"                          "$rc" 0 "$out"
+assert_contains     "design on 0012, not a wait on 0011"            "$out" 'DISPATCH  design 0012'
+assert_not_contains "and never the epic by its own id"              "$out" 'DISPATCH  design 0010'
+out="$(run_next --drive --started 0011 --scope 0010)" && rc=0 || rc=$?
+assert_contains     "a scope naming the outcome brings its slices"  "$out" 'DISPATCH  design 0012'
+
+echo "0243 AC5 — verify passing a slice leads straight to design on the next, with no develop between"
+s3_fixture verify ready design ready
+s3_done 0011
+sed -i 's/^| 0010 | Outcome | verify | ready |/| 0010 | Outcome | design | ready |/' "$FIX/.tickets/QUEUE.md"
+seal
+out="$(run_next --drive --completed verify:0011)" && rc=0 || rc=$?
+assert_rc           "exits 0 — a dispatch"                          "$rc" 0 "$out"
+assert_contains     "the next dispatch is design on 0012"           "$out" 'DISPATCH  design 0012'
+assert_not_contains "with no develop session between"               "$out" 'DISPATCH  develop'
+
+echo "0243 FR24 — a slice handed from develop to verify dispatches verify on that slice"
+s3_fixture verify ready design ready
+seal
+out="$(run_next --drive --completed develop:0011)" && rc=0 || rc=$?
+assert_contains     "verify 0011, by the slice's own next:"         "$out" 'DISPATCH  verify 0011'
+
+echo "0243 FR6 — in --drive a waiting slice parks no sibling, and the run stops on it only when nothing else goes"
+s3_fixture design waiting develop ready
+seal
+out="$(run_next --drive)" && rc=0 || rc=$?
+assert_contains     "develop 0012 is dispatched past the waiting 0011" "$out" 'DISPATCH  develop 0012'
+s3_fixture design waiting design waiting
+sed -i '/^| 0020 |/d' "$FIX/.tickets/QUEUE.md"; rm "$FIX/.tickets/items/0020-fixture.md"
+seal
+out="$(run_next --drive)" && rc=0 || rc=$?
+assert_rc           "with nothing else, the waiting slice is escalated" "$rc" 4 "$out"
+assert_contains     "naming it"                                     "$out" 'ESCALATE  0011 is waiting on a person'
 
 echo
 echo "$PASS passed, $FAIL failed"

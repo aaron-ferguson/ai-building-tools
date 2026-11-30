@@ -2095,6 +2095,201 @@ has   "a changed resets_at is no sample: expected 0.15 from 1" "$(line_of "$out"
 out="$(envelope --run "$ENV/samples-fall.jsonl" --stage develop)" && rc=0 || rc=$?
 has   "a fall is no sample: the default" "$(line_of "$out" '^ENVELOPE  five_hour')" "expected 0.10  source: default"
 
+# --- 0248 (0244 S1) -- `loops`: the loop signals, from the run log and the items at each commit ---
+# Each fixture is a scratch git repo holding ticket 0901's item at several commits, plus a
+# hand-written run log whose outcome events cite those commits. Progress (FR9) is read from the
+# item at the cited sha, so a fixture that changes the item proves it is read from git, not the log.
+LP="$FIX/loops"
+mkdir -p "$LP"
+loops() { "$TOOL" loops "$@" 2>&1; }
+# lp_item <repo> <ac_digest> <S2 tick: x or space> <notes line>
+lp_item() {
+  printf -- '---\nid: "0901"\ntitle: a fixture\nnext: develop\nstatus: ready\nac_digest: %s\n---\n\n## Progress\n\n- [x] S1 — first\n- [%s] S2 — second\n\n## Notes & decisions\n\n- %s\n' \
+    "$2" "$3" "$4" > "$1/.tickets/items/0901-a-fixture.md"
+}
+# lp_commit <repo> <msg> -- commit the item; prints the new sha
+lp_commit() {
+  git -C "$1" add -A >/dev/null
+  git -C "$1" -c user.name=fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
+    commit -q -m "$2" >/dev/null
+  git -C "$1" rev-parse HEAD
+}
+# lp_repo <dir> -- a fresh repo with the item at its starting state; prints the base sha
+lp_repo() {
+  rm -rf "$1"; mkdir -p "$1/.tickets/items"; git -C "$1" init -q
+  lp_item "$1" "AC1=aaaa1111" " " "captured"
+  lp_commit "$1" base
+}
+# oc <ts> <stage> <next> <verdict> <detail> <commits json> <cost> -- one outcome event for 0901
+oc() {
+  printf '{"event":"outcome","ts":"%s","run":"r-loops","stage":"%s","session_id":"s-%s","cost_usd":%s,"commits":%s,"escalation":"SENTINEL-0248-escalation","tickets":[{"id":"0901","verdict":"%s","next":"%s","status":"ready","detail":"%s"}]}\n' \
+    "$1" "$2" "$1" "$7" "$6" "$4" "$3" "$5"
+}
+# ev <ts> <event> -- an event naming 0901 in its tickets array
+ev() { printf '{"event":"%s","ts":"%s","run":"r-loops","tickets":["0901"],"text":"SENTINEL-0248-text"}\n' "$2" "$1"; }
+
+# AC2's fixture: verify -> develop, a develop outcome that changes only a Notes line, verify -> develop.
+# lp_ac2 <repo> <develop's change: none|tick|> -- writes the log to <repo>.jsonl
+lp_ac2() {
+  base="$(lp_repo "$1")"
+  case "$2" in
+    tick) lp_item "$1" "AC1=aaaa1111" "x" "built" ;;
+    *)    lp_item "$1" "AC1=aaaa1111" " " "built" ;;
+  esac
+  dev="$(lp_commit "$1" develop)"
+  { oc 2026-11-29T10:00:00Z verify develop fail ".tickets/items/0901-a-fixture.md#qa-1" '[]' 1.10
+    oc 2026-11-29T11:00:00Z develop verify built ".tickets/items/0901-a-fixture.md#notes" "[\"$dev\"]" 2.20
+    oc 2026-11-29T12:00:00Z verify develop fail ".tickets/items/0901-a-fixture.md#qa-2" '[]' 0.70
+  } > "$1.jsonl"
+}
+
+echo "0248 AC2 -- two no-progress verify -> develop re-entries are a LIKELY-LOOP naming both details"
+lp_ac2 "$LP/ac2" none
+out="$(loops --run "$LP/ac2.jsonl" --repo "$LP/ac2")" && rc=0 || rc=$?
+rc_is "exits 0" "$rc" 0
+has   "prints the likely loop" "$(line_of "$out" '^LIKELY-LOOP')" "LIKELY-LOOP 0901 from verify to next: develop x2"
+has   "naming both detail pointers, in order" "$(line_of "$out" '^LIKELY-LOOP')" "details: .tickets/items/0901-a-fixture.md#qa-1 | .tickets/items/0901-a-fixture.md#qa-2"
+has   "and the TICKET line counts them, with the spend summed" "$(line_of "$out" '^TICKET')" "TICKET 0901 reentries=2 no_progress=2 usd_since_progress=4.00 window=run-start"
+hasnt "no PROGRESS line, since there was none" "$out" "PROGRESS"
+
+echo "0248 AC6 -- progress between the two re-entries clears the loop, and PROGRESS names the kind"
+lp_ac2 "$LP/ac6-tick" tick
+out="$(loops --run "$LP/ac6-tick.jsonl" --repo "$LP/ac6-tick")" && rc=0 || rc=$?
+rc_is "a ticked S2: exits 0" "$rc" 0
+hasnt "a ticked S2: no LIKELY-LOOP" "$out" "LIKELY-LOOP"
+has   "a ticked S2: PROGRESS names it" "$(line_of "$out" '^PROGRESS')" "PROGRESS 0901 S2 ticked at 2026-11-29T11:00:00Z"
+has   "a ticked S2: only the spend after it is counted" "$(line_of "$out" '^TICKET')" "no_progress=1 usd_since_progress=0.70"
+{ cat "$LP/ac6-tick.jsonl"
+  oc 2026-11-29T13:00:00Z develop verify built "d3" '[]' 1.00
+  oc 2026-11-29T14:00:00Z verify develop fail "d4" '[]' 1.00
+} > "$LP/ac6-tick-again.log"
+out="$(loops --run "$LP/ac6-tick-again.log" --repo "$LP/ac6-tick")" && rc=0 || rc=$?
+has   "progress is spent by the re-entry after it: a third bounce with none since is no-progress" "$(line_of "$out" '^TICKET')" "reentries=3 no_progress=2"
+
+base="$(lp_repo "$LP/ac6-digest")"
+lp_item "$LP/ac6-digest" "AC1=bbbb2222" " " "restamped"
+q="$(lp_commit "$LP/ac6-digest" queue)"
+lp_item "$LP/ac6-digest" "AC1=bbbb2222" " " "built"
+dev="$(lp_commit "$LP/ac6-digest" develop)"
+{ oc 2026-11-29T10:00:00Z verify develop fail "d1" '[]' 1.00
+  oc 2026-11-29T10:30:00Z queue develop re-specified "dq" "[\"$q\"]" 0.50
+  oc 2026-11-29T11:00:00Z develop verify built "dd" "[\"$dev\"]" 1.00
+  oc 2026-11-29T12:00:00Z verify develop fail "d2" '[]' 1.00
+} > "$LP/ac6-digest.jsonl"
+out="$(loops --run "$LP/ac6-digest.jsonl" --repo "$LP/ac6-digest")" && rc=0 || rc=$?
+hasnt "a queue restamp of ac_digest: no LIKELY-LOOP" "$out" "LIKELY-LOOP"
+has   "a queue restamp of ac_digest: PROGRESS names it" "$(line_of "$out" '^PROGRESS')" "PROGRESS 0901 ac_digest changed at 2026-11-29T10:30:00Z"
+
+lp_ac2 "$LP/ac6-event" none
+{ sed -n 1,2p "$LP/ac6-event.jsonl"; ev 2026-11-29T11:30:00Z escalation_answered; sed -n 3p "$LP/ac6-event.jsonl"; } > "$LP/ac6-event.log"
+out="$(loops --run "$LP/ac6-event.log" --repo "$LP/ac6-event")" && rc=0 || rc=$?
+hasnt "an escalation_answered between them: no LIKELY-LOOP" "$out" "LIKELY-LOOP"
+has   "an escalation_answered between them: PROGRESS names it" "$(line_of "$out" '^PROGRESS')" "PROGRESS 0901 approved by escalation_answered at 2026-11-29T11:30:00Z"
+{ sed -n 1,2p "$LP/ac6-event.jsonl"; ev 2026-11-29T11:30:00Z scope_amended; sed -n 3p "$LP/ac6-event.jsonl"; } > "$LP/ac6-scope.log"
+out="$(loops --run "$LP/ac6-scope.log" --repo "$LP/ac6-event")" && rc=0 || rc=$?
+has   "a scope_amended between them is progress too" "$(line_of "$out" '^PROGRESS')" "approved by scope_amended"
+{ sed -n 1,2p "$LP/ac6-event.jsonl"; printf '{"event":"escalation_answered","ts":"2026-11-29T11:30:00Z","tickets":["0902"]}\n'; sed -n 3p "$LP/ac6-event.jsonl"; } > "$LP/ac6-other.log"
+out="$(loops --run "$LP/ac6-other.log" --repo "$LP/ac6-event")" && rc=0 || rc=$?
+has   "an escalation_answered naming another ticket is not 0901's progress" "$out" "LIKELY-LOOP 0901"
+
+echo "0248 FR10 -- a design <-> queue oscillation is two no-progress re-entries from design"
+base="$(lp_repo "$LP/osc")"
+{ oc 2026-11-29T10:00:00Z design queue handed-to-queue "g1" '[]' 1.00
+  oc 2026-11-29T10:30:00Z queue design parked "q1" '[]' 0.50
+  oc 2026-11-29T11:00:00Z design queue handed-to-queue "g2" '[]' 1.00
+} > "$LP/osc.jsonl"
+out="$(loops --run "$LP/osc.jsonl" --repo "$LP/osc")" && rc=0 || rc=$?
+has   "the queue outcome between them is not a re-entry" "$(line_of "$out" '^LIKELY-LOOP')" "LIKELY-LOOP 0901 from design to next: queue x2"
+has   "and the spend is summed but decides nothing" "$(line_of "$out" '^TICKET')" "reentries=2 no_progress=2 usd_since_progress=2.50"
+
+echo "0248 AC7 -- a verify pass starts a new window: nothing is carried across it"
+lp_ac2 "$LP/ac7" none
+{ cat "$LP/ac7.jsonl"
+  oc 2026-11-29T13:00:00Z develop verify built "d3" '[]' 1.00
+  oc 2026-11-29T14:00:00Z verify done pass "d4" '[]' 1.00
+  oc 2026-11-29T15:00:00Z verify develop fail "d5" '[]' 0.25
+} > "$LP/ac7.log"
+out="$(loops --run "$LP/ac7.log" --repo "$LP/ac7")" && rc=0 || rc=$?
+rc_is "exits 0" "$rc" 0
+has   "TICKET counts one re-entry, in a window opened by the pass" "$(line_of "$out" '^TICKET')" "TICKET 0901 reentries=1 no_progress=1 usd_since_progress=1.25 window=pass"
+hasnt "and no LIKELY-LOOP" "$out" "LIKELY-LOOP"
+
+echo "0248 AC8 -- bounce_max marks REVIEW past it, progress or not; a malformed value exits 1"
+base="$(lp_repo "$LP/ac8")"
+: > "$LP/ac8.jsonl"
+for n in 1 2 3; do
+  lp_item "$LP/ac8" "AC1=cccc000$n" " " "round $n"
+  sha="$(lp_commit "$LP/ac8" "round $n")"
+  oc "2026-11-29T1$n:00:00Z" develop verify built "b$n" "[\"$sha\"]" 1.00 >> "$LP/ac8.jsonl"
+  oc "2026-11-29T1$n:30:00Z" verify develop fail "v$n" '[]' 1.00 >> "$LP/ac8.jsonl"
+done
+printf 'gate_max_rows: 4\nbounce_max: 2   # attention\n' > "$LP/ac8-2.yml"
+out="$(loops --run "$LP/ac8.jsonl" --repo "$LP/ac8" --config "$LP/ac8-2.yml")" && rc=0 || rc=$?
+rc_is "exits 0" "$rc" 0
+has   "REVIEW past bounce_max 2" "$(line_of "$out" '^REVIEW')" "REVIEW 0901 reentries 3 > bounce_max 2"
+hasnt "every re-entry had progress: no LIKELY-LOOP" "$out" "LIKELY-LOOP"
+printf 'bounce_max: 3\n' > "$LP/ac8-3.yml"
+out="$(loops --run "$LP/ac8.jsonl" --repo "$LP/ac8" --config "$LP/ac8-3.yml")" && rc=0 || rc=$?
+hasnt "three re-entries at bounce_max 3: no REVIEW (n > max, not >=)" "$out" "REVIEW"
+printf 'bounce_max: 0\n' > "$LP/ac8-0.yml"
+head -2 "$LP/ac8.jsonl" > "$LP/ac8-one.jsonl"
+out="$(loops --run "$LP/ac8-one.jsonl" --repo "$LP/ac8" --config "$LP/ac8-0.yml")" && rc=0 || rc=$?
+has   "bounce_max 0 marks the first re-entry" "$(line_of "$out" '^REVIEW')" "REVIEW 0901 reentries 1 > bounce_max 0"
+out="$(loops --run "$LP/ac8-one.jsonl" --repo "$LP/ac8" --config "$LP/absent.yml")" && rc=0 || rc=$?
+hasnt "an absent config means the default, 2: one re-entry is no REVIEW" "$out" "REVIEW"
+rc_is "and an absent config still exits 0" "$rc" 0
+mkdir -p "$LP/ac8/.tickets"; printf 'bounce_max: 0\n' > "$LP/ac8/.tickets/config.yml"
+out="$(loops --run "$LP/ac8-one.jsonl" --repo "$LP/ac8")" && rc=0 || rc=$?
+has   "--config defaults to <repo>/.tickets/config.yml" "$out" "REVIEW 0901 reentries 1 > bounce_max 0"
+printf 'bounce_max: x\n' > "$LP/ac8-x.yml"
+out="$(loops --run "$LP/ac8.jsonl" --repo "$LP/ac8" --config "$LP/ac8-x.yml")" && rc=0 || rc=$?
+rc_is "bounce_max: x exits 1" "$rc" 1
+has   "naming bounce_max, its file and the value" "$out" "bounce_max in $LP/ac8-x.yml is not a whole number of 0 or more: x"
+printf 'bounce_max: -1\n' > "$LP/ac8-neg.yml"
+out="$(loops --run "$LP/ac8.jsonl" --repo "$LP/ac8" --config "$LP/ac8-neg.yml")" && rc=0 || rc=$?
+rc_is "bounce_max: -1 exits 1" "$rc" 1
+hasnt "and prints no signal" "$out" "TICKET"
+
+echo "0248 AC9 -- ADDRESSED, NO-LOOPS, and the three refusals"
+lp_ac2 "$LP/ac9" none
+{ cat "$LP/ac9.jsonl"
+  printf '{"event":"loop_addressed","ts":"2026-11-29T12:05:00Z","run":"r-loops","tickets":["0901"],"signal":"LIKELY-LOOP","action":"redispatch-design","reason":"SENTINEL-0248-reason"}\n'
+} > "$LP/ac9.log"
+out="$(loops --run "$LP/ac9.log" --repo "$LP/ac9")" && rc=0 || rc=$?
+rc_is "exits 0" "$rc" 0
+has   "prints ADDRESSED with its stamp and action" "$(line_of "$out" '^ADDRESSED')" "ADDRESSED 0901 2026-11-29T12:05:00Z redispatch-design"
+{ oc 2026-11-29T10:00:00Z develop verify built "x" '[]' 1.00
+  oc 2026-11-29T11:00:00Z verify done pass "y" '[]' 1.00
+  printf '{"event":"headroom","stage":"verify","windows":{}}\n'; } > "$LP/none.jsonl"
+out="$(loops --run "$LP/none.jsonl" --repo "$LP/ac9")" && rc=0 || rc=$?
+rc_is "a log with no re-entries exits 0" "$rc" 0
+if [ "$out" = "NO-LOOPS" ]; then ok "and prints NO-LOOPS and nothing else"; else bad "wanted only NO-LOOPS, got: $out"; fi
+{ cat "$LP/ac9.jsonl"; printf '{"event":"outcome", truncated\n'; } > "$LP/bad.jsonl"
+out="$(loops --run "$LP/bad.jsonl" --repo "$LP/ac9")" && rc=0 || rc=$?
+rc_is "a malformed log line exits 1" "$rc" 1
+has   "naming the line" "$out" "line 4"
+out="$(loops --run "$LP/missing.jsonl" --repo "$LP/ac9")" && rc=0 || rc=$?
+rc_is "an unreadable log exits 1" "$rc" 1
+mkdir -p "$LP/not-git"
+out="$(loops --run "$LP/ac9.log" --repo "$LP/not-git")" && rc=0 || rc=$?
+rc_is "--repo at a non-git directory exits 1" "$rc" 1
+out="$(loops --repo "$LP/ac9")" && rc=0 || rc=$?
+rc_is "a missing --run exits 2" "$rc" 2
+out="$(loops --run "$LP/ac9.log" --bogus x)" && rc=0 || rc=$?
+rc_is "an unknown argument exits 2" "$rc" 2
+
+echo "0248 AC10 -- a field FR13 does not list never reaches the output"
+out="$(loops --run "$LP/ac9.log" --repo "$LP/ac9")" && rc=0 || rc=$?
+hasnt "the escalation sentence is absent" "$out" "SENTINEL-0248-escalation"
+hasnt "the loop_addressed reason is absent" "$out" "SENTINEL-0248-reason"
+{ cat "$LP/ac9.log"; ev 2026-11-29T12:10:00Z note; printf '{"event":"dispatch","ts":"2026-11-29T12:11:00Z","stage":"develop","tickets":["0901"],"prompt":"SENTINEL-0248-prompt"}\n'
+  printf '{"event":"loop_addressed","ts":"2026-11-29T12:12:00Z","tickets":["0901"],"action":"SENTINEL-0248-action said as a sentence"}\n'; } > "$LP/ac10.log"
+out="$(loops --run "$LP/ac10.log" --repo "$LP/ac9")" && rc=0 || rc=$?
+hasnt "a dispatch prompt is absent" "$out" "SENTINEL-0248-prompt"
+hasnt "an event's free text is absent" "$out" "SENTINEL-0248-text"
+hasnt "an action that is a sentence, not a word, is withheld" "$out" "SENTINEL-0248-action"
+has   "and its ADDRESSED line still prints, marked withheld" "$out" "ADDRESSED 0901 2026-11-29T12:12:00Z (action withheld"
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 TALLIED=1
 [ "$FAIL" -eq 0 ]

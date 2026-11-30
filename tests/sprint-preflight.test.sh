@@ -1,0 +1,232 @@
+#!/bin/sh
+# Behaviour test for skills/sprint/preflight (0246): a sprint reports a stale checkout or install
+# before its first dispatch, repairs only what is local and reversible, and asks about the rest.
+# It never refuses on staleness, so every case asserts exit 0 alongside what it printed.
+#
+# Every fixture is built under mktemp -d: a bare origin, a clone, and for the plugin-source cases a
+# .claude-plugin/plugin.json, a CHANGELOG.md, an install directory and an install record passed
+# with --record, so nothing here reads the machine's real install.
+#
+# Usage:  tests/sprint-preflight.test.sh
+# Requires: sh, git, python3 (tools/release reads the record with it).
+
+set -eu
+# Announce an abort instead of exiting silently (0169): a death under `set -eu` otherwise prints the
+# passes reached and no tally. TALLIED=1 follows the tally; exiting without it says ABORTED and never
+# exits 0. Byte-identical in every tests/*.test.sh, which tests/abort-announce.test.sh asserts.
+TALLIED=""
+announce_abort() {
+  abort_status=$?
+  if [ -z "$TALLIED" ]; then
+    printf '\nABORTED before the tally: %s passed, %s failed so far (exit %s)\n' \
+      "${PASS:-0}" "${FAIL:-0}" "$abort_status"
+    [ "$abort_status" -ne 0 ] || abort_status=1
+  fi
+  if [ "$#" -gt 0 ]; then "$@" || true; fi
+  exit "$abort_status"
+}
+trap announce_abort EXIT
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+TOOL="$ROOT/skills/sprint/preflight"
+WORK="$(mktemp -d)"
+trap 'announce_abort rm -rf "$WORK"' EXIT
+
+PASS=0
+FAIL=0
+ok()  { PASS=$((PASS+1)); printf '  ok   %s\n' "$1"; }
+bad() { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
+check() { if eval "$2"; then ok "$1"; else bad "$1"; printf '%s\n' "$OUT" | sed 's/^/         | /'; fi; }
+
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+export GIT_CONFIG_NOSYSTEM=1 HOME="$WORK/home"
+mkdir -p "$HOME"
+git config --global init.defaultBranch main
+git config --global advice.detachedHead false
+
+N=0
+# fixture [plugin] -> sets O (bare origin), C (clone on main). plugin: adds a plugin.json at 0.1.0,
+# a CHANGELOG with an empty ## Unreleased, and a skills/x/SKILL.md, released at that commit.
+fixture() {
+  N=$((N+1)); O="$WORK/o$N.git"; C="$WORK/c$N"; S="$WORK/s$N"
+  git init -q --bare "$O"
+  git init -q "$S"
+  printf 'a\n' > "$S/a.txt"
+  if [ "${1:-}" = plugin ]; then
+    mkdir -p "$S/.claude-plugin" "$S/skills/x" "$S/.tickets"
+    printf '{"name": "ai-building-tools", "version": "0.1.0"}\n' > "$S/.claude-plugin/plugin.json"
+    printf '# Changelog\n\n## Unreleased\n\n## 0.1.0\n\n- first\n' > "$S/CHANGELOG.md"
+    printf 'rule\n' > "$S/skills/x/SKILL.md"
+    printf '| ID | Title | Next | Status | Blocked by |\n' > "$S/.tickets/QUEUE.md"
+  fi
+  git -C "$S" add -A && git -C "$S" commit -qm init
+  git -C "$S" remote add origin "$O" && git -C "$S" push -q origin main
+  git clone -q "$O" "$C"
+}
+# install <version> <sha> -> a fixture install directory holding <sha>'s tree, and a record naming it
+install() {
+  INST="$WORK/inst$N"; REC="$WORK/rec$N.json"
+  rm -rf "$INST"; mkdir -p "$INST"
+  git -C "$C" archive "$2" | tar -x -C "$INST"
+  printf '{"version": 2, "plugins": {"ai-building-tools@ai-building-tools": [{"scope": "user", "installPath": "%s", "version": "%s", "gitCommitSha": "%s"}]}}\n' \
+    "$INST" "$1" "$(git -C "$C" rev-parse "$2")" > "$REC"
+}
+# push_from_second <file> <content> [message] -> a commit on origin/main made from another clone
+push_from_second() {
+  D="$WORK/d$N"; [ -d "$D" ] || git clone -q "$O" "$D"
+  git -C "$D" pull -q --ff-only origin main
+  mkdir -p "$(dirname "$D/$1")"; printf '%s\n' "$2" > "$D/$1"
+  git -C "$D" add -A && git -C "$D" commit -qm "${3:-remote}" && git -C "$D" push -q origin main
+}
+run() { OUT="$(cd "$C" && "$TOOL" "$@" 2>&1)" && RC=0 || RC=$?; }
+# after <FINDING-kind> -> the line printed directly after that kind's FINDING line
+after() { printf '%s\n' "$OUT" | awk -v k="FINDING $1 " 'p { print; exit } index($0, k) == 1 { p = 1 }'; }
+has() { printf '%s\n' "$OUT" | grep -qF -- "$1"; }
+
+echo "AC1 — a clean harness branch is switched only under --repair"
+fixture
+git -C "$C" switch -q -c claude/x
+run
+check "AC1 exits 0" '[ "$RC" -eq 0 ]'
+check "AC1 FINDING names claude/x and main" 'printf "%s\n" "$OUT" | grep "^FINDING branch " | grep -q "claude/x" && printf "%s\n" "$OUT" | grep "^FINDING branch " | grep -q "main"'
+check "AC1 followed by REPAIR git switch main" '[ "$(after branch)" = "REPAIR git switch main" ]'
+check "AC1 without --repair HEAD is still claude/x" '[ "$(git -C "$C" symbolic-ref HEAD)" = refs/heads/claude/x ]'
+run --repair
+check "AC1 --repair exits 0" '[ "$RC" -eq 0 ]'
+check "AC1 with --repair HEAD is main" '[ "$(git -C "$C" symbolic-ref HEAD)" = refs/heads/main ]'
+
+echo "AC2 — behind is fetched first, fast-forwarded only under --repair; diverged is ASK"
+fixture
+OLD="$(git -C "$C" rev-parse main)"
+push_from_second b.txt b
+run
+check "AC2 exits 0" '[ "$RC" -eq 0 ]'
+check "AC2 names behind 1" 'printf "%s\n" "$OUT" | grep "^FINDING checkout " | grep -q "behind 1"'
+check "AC2 REPAIR git merge --ff-only origin/main" '[ "$(after checkout)" = "REPAIR git merge --ff-only origin/main" ]'
+check "AC2 local main unchanged without --repair" '[ "$(git -C "$C" rev-parse main)" = "$OLD" ]'
+run --repair
+check "AC2 --repair: main equals origin/main" '[ "$(git -C "$C" rev-parse main)" = "$(git -C "$O" rev-parse main)" ]'
+fixture
+printf 'l\n' > "$C/l.txt"; git -C "$C" add l.txt; git -C "$C" commit -qm local
+LOCAL="$(git -C "$C" rev-parse main)"
+push_from_second r.txt r
+run --repair
+check "AC2 diverged names diverged 1/1" 'printf "%s\n" "$OUT" | grep "^FINDING checkout " | grep -q "diverged 1/1"'
+check "AC2 diverged is ASK" 'after checkout | grep -q "^ASK "'
+check "AC2 diverged: --repair leaves main unchanged" '[ "$(git -C "$C" rev-parse main)" = "$LOCAL" ]'
+
+echo "AC3 — a failed fetch is a finding, never OK"
+fixture
+git -C "$C" remote set-url origin "$WORK/does-not-exist.git"
+run
+check "AC3 exits 0" '[ "$RC" -eq 0 ]'
+check "AC3 FINDING names the failed fetch" 'printf "%s\n" "$OUT" | grep "^FINDING fetch " | grep -q "failed"'
+check "AC3 no OK for the checkout" '! printf "%s\n" "$OUT" | grep -q "^FINDING checkout " && [ "$(after fetch)" != OK ]'
+
+echo "AC4 — a person's branch is ASK, never switched"
+fixture
+git -C "$C" switch -q -c topic
+run --repair
+check "AC4 names topic with ASK" 'printf "%s\n" "$OUT" | grep "^FINDING branch " | grep -q topic && after branch | grep -q "^ASK "'
+check "AC4 HEAD is still topic" '[ "$(git -C "$C" symbolic-ref HEAD)" = refs/heads/topic ]'
+
+echo "AC5 — a reason to be behind turns the repair into ASK"
+fixture
+OLD="$(git -C "$C" rev-parse main)"
+push_from_second b.txt b
+printf 'edited\n' > "$C/a.txt"
+run --repair
+check "AC5 FINDING names the uncommitted change" 'printf "%s\n" "$OUT" | grep "^FINDING dirty " | grep -q "a.txt"'
+check "AC5 checkout line is ASK" 'after checkout | grep -q "^ASK "'
+check "AC5 main unchanged" '[ "$(git -C "$C" rev-parse main)" = "$OLD" ]'
+check "AC5 modified file unchanged" '[ "$(cat "$C/a.txt")" = edited ]'
+fixture
+mkdir -p "$C/.tickets"
+printf '| ID | Title | Next | Status | Blocked by |\n| 0007 | x | develop | in-progress |  |\n' > "$C/.tickets/QUEUE.md"
+git -C "$C" add -A && git -C "$C" commit -qm queue && git -C "$C" push -q origin main
+OLD="$(git -C "$C" rev-parse main)"
+push_from_second b.txt b
+run --repair
+check "AC5 in-progress row is a FINDING naming 0007" 'printf "%s\n" "$OUT" | grep "^FINDING in-progress " | grep -q 0007'
+check "AC5 in-progress: checkout line is ASK" 'after checkout | grep -q "^ASK "'
+check "AC5 in-progress: main unchanged" '[ "$(git -C "$C" rev-parse main)" = "$OLD" ]'
+
+echo "AC6 — an install older than the release is ASK, and --repair leaves it alone"
+fixture plugin
+install 0.1.0 HEAD
+push_from_second .claude-plugin/plugin.json '{"name": "ai-building-tools", "version": "0.1.1"}'
+git -C "$C" pull -q --ff-only
+REC_BEFORE="$(cat "$REC")"; INST_BEFORE="$(cd "$INST" && find . -type f | sort | xargs cat | git hash-object --stdin)"
+run --repair --record "$REC"
+check "AC6 exits 0" '[ "$RC" -eq 0 ]'
+check "AC6 ASK names both versions" 'printf "%s\n" "$OUT" | grep "^FINDING install-version " | grep -q "0.1.0" && printf "%s\n" "$OUT" | grep "^FINDING install-version " | grep -q "0.1.1" && after install-version | grep -q "^ASK "'
+check "AC6 record and install directory unchanged" '[ "$(cat "$REC")" = "$REC_BEFORE" ] && [ "$(cd "$INST" && find . -type f | sort | xargs cat | git hash-object --stdin)" = "$INST_BEFORE" ]'
+
+echo "AC7 — bytes are checked against the record's commit, never origin/main"
+fixture plugin
+install 0.1.0 HEAD
+printf 'tampered\n' > "$INST/skills/x/SKILL.md"
+run --record "$REC"
+check "AC7 differing file's path with ASK" 'printf "%s\n" "$OUT" | grep "^FINDING install-bytes " | grep -q "skills/x/SKILL.md" && after install-bytes | grep -q "^ASK "'
+fixture plugin
+install 0.1.0 HEAD
+push_from_second .tickets/QUEUE.md '| ID | Title | Next | Status | Blocked by |
+| 0009 | y | develop | ready |  |'
+git -C "$C" pull -q --ff-only
+run --record "$REC"
+check "AC7 backlog-only later commit: install-version OK" '[ "$(after install-version)" = OK ]'
+check "AC7 backlog-only later commit: install-bytes OK" '[ "$(after install-bytes)" = OK ]'
+check "AC7 empty Unreleased: unreleased OK" '[ "$(after unreleased)" = OK ]'
+check "AC7 queue file not reported" '! printf "%s\n" "$OUT" | grep -q "QUEUE.md"'
+
+echo "AC8 — unreleased work names tools/release, lists the rule paths, and ties them to the scope"
+fixture plugin
+install 0.1.0 HEAD
+push_from_second .tickets/QUEUE.md '| ID | Title | Next | Status | Blocked by |
+| 0001 | x | develop | ready |  |'
+push_from_second CHANGELOG.md '# Changelog
+
+## Unreleased
+
+- a new rule
+
+## 0.1.0
+
+- first'
+push_from_second skills/x/SKILL.md 'rule, revised'
+git -C "$C" pull -q --ff-only
+mkdir -p "$C/.tickets/items"
+printf -- '---\nid: "0001"\nexpects:\n  - skills/x/SKILL.md # the rule\n  - other.txt\n---\n' > "$C/.tickets/items/0001-x.md"
+HEAD_BEFORE="$(git -C "$C" rev-parse HEAD)"; PJ_BEFORE="$(cat "$C/.claude-plugin/plugin.json")"
+REFS_BEFORE="$(git -C "$C" for-each-ref refs/remotes)"
+run --scope 0001 --record "$REC"
+check "AC8 exits 0" '[ "$RC" -eq 0 ]'
+check "AC8 unreleased ASK names tools/release" 'after unreleased | grep -q "^ASK .*tools/release"'
+check "AC8 lists skills/x/SKILL.md" 'printf "%s\n" "$OUT" | grep "^FINDING unreleased " | grep -q "skills/x/SKILL.md"'
+check "AC8 prints SCOPE 0001 skills/x/SKILL.md" 'printf "%s\n" "$OUT" | grep -qx "SCOPE 0001 skills/x/SKILL.md"'
+check "AC8 no SCOPE line for an expects path that does not differ" '! printf "%s\n" "$OUT" | grep -q "^SCOPE 0001 other.txt"'
+check "AC8 HEAD, plugin.json and origin refs unchanged" '[ "$(git -C "$C" rev-parse HEAD)" = "$HEAD_BEFORE" ] && [ "$(cat "$C/.claude-plugin/plugin.json")" = "$PJ_BEFORE" ] && [ "$(git -C "$C" for-each-ref refs/remotes)" = "$REFS_BEFORE" ]'
+run --record "$REC"
+check "AC8 without --scope no SCOPE line" '! printf "%s\n" "$OUT" | grep -q "^SCOPE "'
+
+echo "AC9 — another project skips the install checks; a missing record is a finding"
+fixture
+run --record "$WORK/no-such-record.json"
+check "AC9 exits 0" '[ "$RC" -eq 0 ]'
+check "AC9 two SKIPPED lines" '[ "$(printf "%s\n" "$OUT" | grep -c "^SKIPPED ")" -eq 2 ]'
+check "AC9 no ASK" '! printf "%s\n" "$OUT" | grep -q "^ASK "'
+fixture plugin
+run --record "$WORK/no-such-record.json"
+check "AC9 missing record: FINDING names it" 'printf "%s\n" "$OUT" | grep "^FINDING install-record " | grep -q "no-such-record.json"'
+check "AC9 missing record: no OK for the install" '[ "$(after install-record)" != OK ] && ! printf "%s\n" "$OUT" | grep -q "^FINDING install-version \|^FINDING install-bytes "'
+
+echo "FR1 — usage and a non-checkout are the only non-zero exits"
+OUT="$("$TOOL" --bogus 2>&1)" && RC=0 || RC=$?
+check "FR1 bad usage exits non-zero" '[ "$RC" -ne 0 ]'
+mkdir -p "$WORK/plain"
+OUT="$(cd "$WORK/plain" && "$TOOL" 2>&1)" && RC=0 || RC=$?
+check "FR1 outside a git checkout exits non-zero" '[ "$RC" -ne 0 ]'
+
+printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
+TALLIED=1
+[ "$FAIL" -eq 0 ]

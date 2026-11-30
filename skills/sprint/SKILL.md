@@ -57,11 +57,25 @@ return will not deliver.
 
 ---
 
-## Step 1 — Four checks before anything is dispatched
+## Step 1 — Five checks before anything is dispatched
 
-All four happen before the first stage process, and the first two can end the run.
+All five happen before the first stage process; checks 2 and 3 can end the run, and check 1 never does.
 
-**1. Probe the CLI, by actually dispatching.** `command -v claude` is not the check: an
+**1. Preflight: is this run set up for its goal?** Every stage is a fresh process that resolves
+skills from the install at its own start, so this runs **before** the probe, from the project root:
+
+```sh
+# step-1-preflight
+<plugin root>/skills/sprint/preflight --repair --scope <the default scope's ids>
+```
+
+It reports and never refuses (0246): one `FINDING` per state — branch, fetch, currency against
+`origin/<shared>`, the reasons a repair is unsafe, and in this plugin's own checkout the install's
+version and bytes and any `## Unreleased` — then `REPAIR`, `ASK` or `OK`. `--repair` applies only
+`git switch <shared>` and `git merge --ff-only`; every `ASK` is the person's, carried to the
+proposal. A `SCOPE` line names a rule the scope expects that the stages will not be running.
+
+**2. Probe the CLI, by actually dispatching.** `command -v claude` is not the check: an
 unauthenticated CLI and a nested session that may not spawn one both look like a present binary,
 and whether a nested dispatch works at all is the premise everything below rests on. Run a trivial
 one — using the real schema file, so a schema the CLI rejects stops the run here rather than at
@@ -116,7 +130,7 @@ What it prints is `$RUN_MODEL` for the whole run (Step 3), logged on `scope_conf
 probe whose transcript names no model, or more than one, stops the run before the first stage, as any
 other failed probe does — there is then no single id to pin.
 
-**2. Refuse to be the second supervisor.** One supervisor per backlog, and the marker is a
+**3. Refuse to be the second supervisor.** One supervisor per backlog, and the marker is a
 directory because `mkdir` is atomic. **The run id is minted once, at the run's start —
 `RUN_ID=run-$(date -u +%Y%m%dT%H%M%SZ)` — and names the run log and the first field of `held-by`.**
 A supervisor continuing a run reuses that id and that run log; `/sprint resume <run-id>` adopts it
@@ -169,7 +183,7 @@ say who holds it rather than double-driving the queue. Older than `lock_stale_se
 so, name the run id and age, and take it over — which ends the run it names, once, as `superseded`
 (Step 6). Remove the directory when the run ends.
 
-**3. Report the depth, in one line, from the read you make anyway.** `./next --drive` prints how
+**4. Report the depth, in one line, from the read you make anyway.** `./next --drive` prints how
 many takeable gates deep the backlog is and where it runs dry. Say it before dispatching anything:
 
 > *"Nine develop gates takeable; runs dry at 0080, which is `next: queue` and needs a person."*
@@ -178,7 +192,7 @@ This is what stops the first run reading as broken when it halts. It costs nothi
 line and the depth line come from the same call. A `next: design` row is not where a run runs dry:
 design is autonomous work and `--drive` dispatches it.
 
-**4. Run the baseline: the unit suite at `HEAD`, in a throwaway worktree.** `git worktree add
+**5. Run the baseline: the unit suite at `HEAD`, in a throwaway worktree.** `git worktree add
 --detach` it as a **sibling of the checkout** (`../<repo>-baseline`), never in a scratch directory,
 because `config.yml`'s relative paths must resolve from it: placed in the session scratchpad,
 `conventions.path: ../ai-building-conventions` resolved nothing and a green `HEAD` read red.
@@ -195,8 +209,8 @@ that run met had to be separated from the old one by hand.
 
 ## The proposal — what a person confirms before any stage runs
 
-**Dispatch no stage session until a person has confirmed the scope.** The four checks above still
-happen first — the probe, the marker, the depth read, the baseline — and what is gated is the first *stage*:
+**Dispatch no stage session until a person has confirmed the scope.** The five checks above still
+happen first — the preflight, the probe, the marker, the depth read, the baseline — and what is gated is the first *stage*:
 `--drive`'s exit 0 is a decision, not permission. The gate behind it is a **conflict** unit, and
 presenting a conflict unit as a plan is how a person approves thirteen tickets meaning to approve
 four.
@@ -264,6 +278,13 @@ tickets nobody chose — and it is a decision a person can only make if they are
 what the amendment leaves behind · or **decline**, which ends the run with no stage session and
 releases the marker: remove `.tickets/runs/.active`, exactly as the end of a run does.
 
+**The proposal quotes every preflight `FINDING`, `SCOPE` and `ASK` line, with the supervisor's
+recommendation per `ASK` for this scope** — update the install before the first dispatch when a
+`SCOPE` line names a skill the stages will run; proceed when the only finding is unreleased work no
+scope ticket touches — and takes the person's answer with the confirmation, so nothing staler than
+they chose is dispatched. A stale checkout or install never refuses the run: a confirmation over an
+unanswered `ASK` is recorded in `scope_confirmed` as `preflight_waived` with the lines.
+
 **A red baseline blocks the proposal. It does not end the run** — ending it sends a person to fix
 the red by hand, which is how `da524ce` landed under `0176`'s claim with no row. The proposal then
 leads with the red: each red file and case, and who owns it, from `git log -1 -- <path>` and the
@@ -295,6 +316,11 @@ loses it is the first stage killing the supervisor that had not written it down 
 ---
 
 ## Step 2 — The cycle
+
+**A sprint is outcome-oriented, and it never returns to a task-ranked queue** (the person's
+constraint, 0243). It ranks and drives only outcomes. `--drive` dispatches an outcome's slices as
+child tickets, in slice order and one build leg at a time, and may dispatch `design` or `queue` on a
+sibling beside that leg. Legs advance the outcome and never alternate between siblings.
 
 One call decides everything:
 
@@ -341,18 +367,32 @@ re-develop, a verify — and escalate only what needs a person's judgment** (Ste
 person's by other rules: a row a stage left `waiting`, an aged lock (Step 7), and new work outside
 the confirmed scope. An account-headroom `WAIT` is neither an escalation nor a stop.
 
-**A bounce is routed, not escalated, up to `bounce_max`** (`config.yml`, default 2). A verify fail
-handing a row to `next: develop` gets `DISPATCH  develop <id>`; an in-scope row a verify, a
-develop or a design hands to `next: queue` (the contract is wrong, or a design decision has sibling
-consequences to fold in, `design` Step 4) gets `DISPATCH  queue <id>`, under the same bound and the
-same count; report its finish as `--completed queue:<id>` and `--drive`
+**A re-entry is routed, never counted** (0244). A verify fail handing a row to `next: develop`
+gets `DISPATCH  develop <id>`; an in-scope row a verify, a develop or a design hands to `next:
+queue` (the contract is wrong, or a design decision has sibling consequences to fold in, `design`
+Step 4) gets `DISPATCH  queue <id>`; report its finish as `--completed queue:<id>` and `--drive`
 routes on as usual. A scope row sent to `next: design` mid-run — by verify, by develop, or a design
-question a develop session found — is dispatched to `design` under that bound too. **After any
-outcome that re-entered a ticket, pass `--bounces <id>=<n>` for the completed id**: `<n>` counts that
-ticket's re-entries this run since its last verify `pass`, the one just reported included — each
-outcome for it whose `next` names an earlier stage than the one that ran — read from the run log.
-Exit 4 past the bound is the cap, and a person's. A repair handed to `waiting`, or left at `next:
+question a develop session found — is dispatched to `design`. `--drive` reads no count and is
+passed no `--bounces`, which it ignores with a NOTE. A repair handed to `waiting`, or left at `next:
 queue`, is a person's; a `next: queue` row outside the scope stays an escalation.
+
+**Whether a ticket is looping is your judgement, never a count's.** After every outcome, run
+`tools/sprint-ledger.sh loops --run <run log>` and read what it says about the tickets you are about
+to dispatch. Default guidance, not a ladder:
+
+- On a `LIKELY-LOOP`, address it: re-dispatch with every listed diagnosis and the loop evidence in
+  the prompt, or route the ticket to `queue` (the contract is wrong) or to `design` (the question was
+  never settled), whichever the diagnoses point to. Log what you did as `loop_addressed` (Step 5).
+- Escalate a likely loop that recurs after an `ADDRESSED` for that ticket, unless you can name what
+  will make the next attempt differ.
+- Escalate any loop whose only remaining fix is a person's: a narrowed contract, a design question
+  on taste, a scope change.
+- Weigh `REVIEW` (re-entries past `bounce_max`) and spend; neither is an ending by itself.
+
+Every escalation names the ticket, the evidence lines and what was tried. **A fixed rule the person
+states** — in the scope confirmation or the project's `CLAUDE.md`, e.g. "escalate any ticket past
+three re-entries" — is followed: fixed rules are allowed where they earn their place, and they are
+not the default.
 
 **Before every dispatch, ask the headroom gate**: `tools/sprint-ledger.sh envelope --run <run log>
 --stage <stage>`. It reads the run log's `headroom` readings (Step 4), not spend. `CONTINUE` (exit 0)
@@ -727,9 +767,16 @@ first and last event timestamps, and the session-id set the harvest is pinned to
 events — which is why the log's timestamps and `session_id` fields are load-bearing beyond this run
 even though the file itself is not.
 
+**Three events carry a `tickets` array of ids, because `loops` reads them.** `loop_addressed`
+names one ticket and carries `signal` (the line's prefix, e.g. `LIKELY-LOOP`), `action` (one word,
+e.g. `redispatch`, `queue`, `design`) and `reason`; write it whenever you act on a signal.
+`escalation_answered` records a person's answer and `scope_amended` a change to the confirmed scope;
+either one naming a ticket counts as its progress.
+
 **It is read for exactly three things**: what already escalated, what the run has spent, and
 `--drive`'s completed-outcome input, which needs to know a stage finished in between. What already
-completed, never what to do next.
+completed, never what to do next. `loops` reads that same record of what completed; its signals
+inform your judgement and place nothing, so deleting the log still moves no ticket.
 
 **One fact crosses runs, and it is named here because it is the exception.** `findings_max_sprints`
 counts `sprint_ended` events across the whole of `runs/`, so the *history* of completed runs is an
@@ -934,8 +981,8 @@ still this escalation, and its remedy is the person's, never a raise-and-retry.
   reservation *The working tree is shared too* forbids, and every `in-progress` row during a run
   should correspond to a stage process that is actually running.
 - **It never answers a design question, narrows a contract, or writes a ticket.** It escalates only
-  what needs a person's judgment — narrowing the outcome, a release action, repeated failure past
-  `bounce_max`, a cap kill — and routes every stage the confirmed outcome needs itself, because an
+  what needs a person's judgment — narrowing the outcome, a release action, a loop it cannot address
+  (Step 2), a cap kill — and routes every stage the confirmed outcome needs itself, because an
   unattended run stalls on every question until the person checks in and the goal is the confirmed
   outcome, not the least spend (Step 2). A `waiting` row with nothing else in scope takeable, a
   `next: queue` row no in-scope bounce or design hand-off sent there, a repair that would narrow the outcome, a stale FR

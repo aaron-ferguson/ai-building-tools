@@ -308,7 +308,9 @@ read_cell() { printf '%s' "$1" | awk -F'|' -v c="$2" '{ v = $c; gsub(/^ +| +$/, 
 
 # --- re-read the row under the lock ------------------------------------------------------------
 row="$(awk -F'|' -v id="$ID" -v c="$Q_ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } }' "$QUEUE")"
-[ -n "$row" ] || { echo "no row for $ID in QUEUE.md" >&2; exit 1; }
+# A slice has no row of its own (0243 FR14); whether this id is one is read below, once the item
+# readers exist, so only an id with neither a row nor an item is refused here.
+[ -n "$row" ] || [ -n "$(ls "$DIR/items/$ID-"*.md 2>/dev/null || true)" ] || { echo "no row for $ID in QUEUE.md" >&2; exit 1; }
 
 row_next="$(read_cell "$row" "$Q_NEXT")"
 row_status="$(read_cell "$row" "$Q_STATUS")"
@@ -368,6 +370,105 @@ fm_has() {
     END { exit !found }
   ' "$1"
 }
+
+# copy-begin: progress-children
+# A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
+# progress_children <item> — one line per child line of its `## Progress`, in file order:
+# `<ticked 0|1> <id>` (0243 FR13). A line carrying no child id is the legacy single-file shape.
+progress_children() {
+  [ -n "$1" ] || return 0
+  awk '
+    /^## / { inp = ($0 == "## Progress"); next }
+    inp && /^- \[[ xX]\] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ {
+      t = (substr($0, 4, 1) != " ")
+      s = $0; sub(/^- \[[ xX]\] S[0-9]+ — /, "", s)
+      print t, substr(s, 1, 4)
+    }
+  ' "$1"
+}
+# copy-end: progress-children
+
+# copy-begin: epic-of
+# A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
+# A slice of an epic is a child ticket with no QUEUE.md row: its row is its epic's, whose Next and
+# Status cells show the epic's first open child (0243 FR15, FR18).
+#
+# epic_of <item> — the epic this item is a slice of: its `parent:`, when that item's `## Progress`
+# lists this id. Empty for an outcome, and for a legacy `parent:` child its parent does not list,
+# which keeps its own row and is acted on as any ticket is.
+epic_of() {
+  eo_parent="$(fm_value "$1" parent)"
+  case "$eo_parent" in [0-9][0-9][0-9][0-9]) ;; *) return 0 ;; esac
+  eo_item="$(ls "$DIR/items/$eo_parent-"*.md 2>/dev/null | head -1 || true)"
+  [ -n "$eo_item" ] || return 0
+  eo_id="$(basename "$1" | sed 's/-.*//')"
+  if progress_children "$eo_item" | awk -v id="$eo_id" '$2 == id { f = 1 } END { exit !f }'; then
+    printf '%s' "$eo_parent"
+  fi
+}
+# epic_row_state <epic item> <id> <next> <status> — `<next>|<status>`, the cells the epic's row
+# shows: its first open child's, with <id> read at the state given, which is the state the caller
+# is about to write. Empty when no line is open.
+epic_row_state() {
+  ers_first="$(progress_children "$1" | awk '$1 == 0 { print $2; exit }')"
+  [ -n "$ers_first" ] || return 0
+  if [ "$ers_first" = "$2" ]; then printf '%s|%s' "$3" "$4"; return 0; fi
+  ers_item="$(ls "$DIR/items/$ers_first-"*.md 2>/dev/null | head -1 || true)"
+  [ -n "$ers_item" ] || return 0
+  printf '%s|%s' "$(fm_value "$ers_item" next)" "$(fm_value "$ers_item" status)"
+}
+# set_row_cells <table> <id col> <next col> <status col> <id> <next> <status> — the table, to
+# stdout, with that row's Next and Status cells rewritten. An empty <next col> leaves Next alone.
+set_row_cells() {
+  awk -F'|' -v OFS='|' -v idc="$2" -v nc="$3" -v sc="$4" -v id="$5" -v n="$6" -v s="$7" '
+    /^\|/ { v = $idc; gsub(/^ +| +$/, "", v); if (v == id) { if (nc != "") $nc = " " n " "; $sc = " " s " " } }
+    { print }
+  ' "$1"
+}
+# copy-end: epic-of
+
+# --- a slice, an epic, or a ticket (0243 FR18, FR19, FR25) -------------------------------------
+# A slice is handed off by its own id. Its row is its epic's, read and written only while it is the
+# epic's first open child (FR15); otherwise the row shows a sibling and is left alone. An epic is
+# held only by `queue` (FR19), and its hand-off releases that claim: `status: active`, an empty
+# `next:`, and the row, which shows a child, untouched.
+EPIC=""
+IS_EPIC=""
+ROW_ID="$ID"
+if [ -z "$row" ]; then EPIC="$(epic_of "$item")"; fi
+[ -n "$row" ] || [ -n "$EPIC" ] || { echo "no row for $ID in QUEUE.md" >&2; exit 1; }
+if [ -n "$EPIC" ]; then
+  EPIC_ITEM="$(ls "$DIR/items/$EPIC-"*.md 2>/dev/null | head -1 || true)"
+  if [ "$(progress_children "$EPIC_ITEM" | awk '$1 == 0 { print $2; exit }')" = "$ID" ]; then
+    ROW_ID="$EPIC"
+    row="$(awk -F'|' -v id="$EPIC" -v c="$Q_ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } }' "$QUEUE")"
+  else
+    row=""
+  fi
+  if [ -n "$row" ]; then
+    row_next="$(read_cell "$row" "$Q_NEXT")"
+    row_status="$(read_cell "$row" "$Q_STATUS")"
+  else
+    ROW_ID=""
+    row_next="$(fm_value "$item" next)"
+    row_status="$(fm_value "$item" status)"
+  fi
+elif [ -n "$(progress_children "$item")" ]; then
+  IS_EPIC=1
+  ROW_ID=""
+  row_next="$(fm_value "$item" next)"
+  row_status="$(fm_value "$item" status)"
+fi
+if [ -n "$SLICE_GIVEN" ] && { [ -n "$EPIC" ] || [ -n "$IS_EPIC" ]; }; then
+  echo "refusing --slice: $ID is $([ -n "$EPIC" ] && echo "a slice of $EPIC, a ticket of its own" || echo "an epic, whose slices are tickets of their own")," >&2
+  echo "so there is no leg to end inside it — hand it off without --slice (0243 FR25); nothing was changed" >&2
+  exit 1
+fi
+if [ -n "$IS_EPIC" ] && { [ "$STAGE" != queue ] || [ "$STATUS" != ready ]; }; then
+  echo "refusing to hand $ID to $STAGE $STATUS: $ID is an epic, held only by queue, and its hand-off" >&2
+  echo "releases that claim — ./handoff $ID <token> queue restores status: active (0243 FR19)" >&2
+  exit 1
+fi
 
 # --- the five fields must exist before any of them can be set ---------------------------------
 # An absent key has nothing for the edit to replace, and `fm_value` returns empty for it — which
@@ -460,6 +561,7 @@ fm_list() {
 # copy-end: fm-list
 
 WRITE_STATUS="$STATUS"
+WRITE_NEXT="$STAGE"
 OPEN_BLOCKERS=""
 if [ "$STATUS" = ready ]; then
   for b in $(fm_list "$item" blocked_by); do
@@ -469,6 +571,8 @@ if [ "$STATUS" = ready ]; then
   done
   [ -z "$OPEN_BLOCKERS" ] || WRITE_STATUS=blocked
 fi
+
+if [ -n "$IS_EPIC" ]; then WRITE_NEXT=""; WRITE_STATUS=active; fi
 
 # --- a waiting hand-off carries a whole decision brief (0231 FR14) ------------------------------
 # `waiting` asks a person for something, and an unattended run reports that ask to someone who was
@@ -792,7 +896,7 @@ trap 'rm -f "$item_tmp" "$queue_tmp"; rm -rf "$LOCK"' EXIT INT TERM
 # `touches:` is cleared with its list entries — a handed-off ticket that keeps reserving files
 # reads as held to the other window (CONCURRENCY.md, 'The working tree is shared too'). `expects:`
 # is left alone: it is the prediction the next capture calibrates on, not a reservation.
-awk -v stage="$STAGE" -v st="$WRITE_STATUS" -v slice="$SLICE" -v given="$SLICE_GIVEN" -v leg=" $LEG " -v tick="$TICK_LEG" '
+awk -v stage="$WRITE_NEXT" -v st="$WRITE_STATUS" -v slice="$SLICE" -v given="$SLICE_GIVEN" -v leg=" $LEG " -v tick="$TICK_LEG" '
   NR == 1 && /^---$/ { fm = 1; print; next }
   fm && /^---$/      {
     if (given && !slice_seen) print "slice: " slice
@@ -806,7 +910,7 @@ awk -v stage="$STAGE" -v st="$WRITE_STATUS" -v slice="$SLICE" -v given="$SLICE_G
   }
   fm {
     if (given && $0 ~ /^slice:/) { print "slice: " slice; slice_seen = 1; next }
-    if ($0 ~ /^next:/)       { print "next: " stage; next }
+    if ($0 ~ /^next:/)       { print (stage == "" ? "next:" : "next: " stage); next }
     if ($0 ~ /^status:/)     { print "status: " st;  next }
     if ($0 ~ /^claimed_by:/) { print "claimed_by:";  next }
     if ($0 ~ /^claimed_at:/) { print "claimed_at:";  next }
@@ -818,14 +922,15 @@ awk -v stage="$STAGE" -v st="$WRITE_STATUS" -v slice="$SLICE" -v given="$SLICE_G
   { print }
 ' "$item" > "$item_tmp"
 
-awk -F'|' -v OFS='|' -v id="$ID" -v idc="$Q_ID" -v nc="$Q_NEXT" -v sc="$Q_STATUS" \
-    -v stage="$STAGE" -v st="$WRITE_STATUS" '
-  /^\|/ {
-    v = $idc; gsub(/^ +| +$/, "", v)
-    if (v == id) { $nc = " " stage " "; $sc = " " st " " }
-  }
-  { print }
-' "$QUEUE" > "$queue_tmp"
+# The row written is this ticket's, or for a slice its epic's while it is the first open child
+# (ROW_ID), and none for an epic or a later slice.
+ROW_NEXT="$WRITE_NEXT"
+ROW_STATUS="$WRITE_STATUS"
+if [ -n "$ROW_ID" ]; then
+  set_row_cells "$QUEUE" "$Q_ID" "$Q_NEXT" "$Q_STATUS" "$ROW_ID" "$ROW_NEXT" "$ROW_STATUS" > "$queue_tmp"
+else
+  cat "$QUEUE" > "$queue_tmp"
+fi
 
 # --- verify all five, and both cells, before anything moves ------------------------------------
 # **This is a redundancy check, and no input reaches it while the editor above is correct** — the
@@ -836,7 +941,7 @@ awk -F'|' -v OFS='|' -v id="$ID" -v idc="$Q_ID" -v nc="$Q_NEXT" -v sc="$Q_STATUS
 # it by breaking the editor and asserting on this message, which is the only mutation that reaches
 # it (`testing-conventions.md`, prove a new guard fails).
 unapplied=""
-[ "$(fm_value "$item_tmp" next)"       = "$STAGE"  ] || unapplied="$unapplied next"
+[ "$(fm_value "$item_tmp" next)"       = "$WRITE_NEXT"  ] || unapplied="$unapplied next"
 [ "$(fm_value "$item_tmp" status)"     = "$WRITE_STATUS" ] || unapplied="$unapplied status"
 [ -z "$(fm_value "$item_tmp" claimed_by)" ]         || unapplied="$unapplied claimed_by"
 [ -z "$(fm_value "$item_tmp" claimed_at)" ]         || unapplied="$unapplied claimed_at"
@@ -870,9 +975,13 @@ if [ -n "$SLICE_GIVEN" ]; then
   done
 fi
 
-new_row="$(awk -F'|' -v id="$ID" -v c="$Q_ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } }' "$queue_tmp")"
-[ "$(read_cell "$new_row" "$Q_NEXT")"   = "$STAGE"  ] || unapplied="$unapplied row.Next"
-[ "$(read_cell "$new_row" "$Q_STATUS")" = "$WRITE_STATUS" ] || unapplied="$unapplied row.Status"
+if [ -n "$ROW_ID" ]; then
+  new_row="$(awk -F'|' -v id="$ROW_ID" -v c="$Q_ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } }' "$queue_tmp")"
+  [ "$(read_cell "$new_row" "$Q_NEXT")"   = "$ROW_NEXT"  ] || unapplied="$unapplied row.Next"
+  [ "$(read_cell "$new_row" "$Q_STATUS")" = "$ROW_STATUS" ] || unapplied="$unapplied row.Status"
+else
+  cmp -s "$QUEUE" "$queue_tmp" || unapplied="$unapplied row.unchanged"
+fi
 
 [ -z "$unapplied" ] || {
   echo "$ID: the hand-off did not apply to:$unapplied" >&2

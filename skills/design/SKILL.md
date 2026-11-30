@@ -184,8 +184,11 @@ Record it in the held item under `## Notes & decisions`, headed `### Sibling con
 <token>`, one entry per affected item: its **id**; the **FR or AC there that must change, and how**;
 **why**; and its **state as you observed it** — open and unheld, held (with its token), or `done`. Then do
 steps 1–2 for your own item and release with `./handoff <id> <token> queue`, never `develop`; `queue`
-folds the entries in (its Step 1). A consequence on **another slice of the item you hold** is not a
-sibling consequence: you hold the file, so write it yourself. A held item whose FR directs a write to
+folds the entries in (its Step 1). A consequence on **another slice of the same outcome** is a sibling
+consequence too, because a slice is its own item (0243): name the slice's child id in the entry. Load the
+epic plus the slice you hold and no other slice's file. A design on a slice at `next: design` may run
+beside a develop leg on a sibling. Only a legacy single-file sliced item, not yet split with
+`./capture --split`, keeps its slices in the file you hold, so there you write the other slice yourself. A held item whose FR directs a write to
 another item is this case too: treat that write as a sibling-consequence entry, write nothing outside the
 held item, and say so in *Notes & decisions*. A decision with no sibling consequence hands off as above.
 

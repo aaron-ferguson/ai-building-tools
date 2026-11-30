@@ -283,6 +283,212 @@ assert_contains "names the holder" "$ERR" "claimed by [ab12]"
 assert_eq "and changes nothing" "$(fingerprint)" "$fp"
 assert_eq "and commits nothing" "$(commits)" "$before"
 
+echo "0243 AC9 — a slice draft takes no rank, joins its outcome's ## Progress, and two levels is the cap"
+epic_fresh() {
+  fresh
+  printf '| 0010 | Outcome | develop | ready |  |\n' >> "$(BL)/QUEUE.md"
+  printf -- '---\nid: "0010"\ntitle: Outcome\nnext:\nstatus: active\nparent:\nblocked_by: []\nclaimed_by:\n---\n\n## Outcome\n\nAll of it.\n\n## Progress\n\n- [ ] S1 — 0011 — first\n- [ ] S2 — 0012 — second\n\n## Notes & decisions\n' > "$(BL)/items/0010-outcome.md"
+  item_md 0011 "Slice one" develop ready | sed 's/^parent:$/parent: "0010"/' > "$(BL)/items/0011-slice-one.md"
+  item_md 0012 "Slice two" design ready | sed 's/^parent:$/parent: "0010"/' > "$(BL)/items/0012-slice-two.md"
+  git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m epic
+}
+epic_fresh
+item_md NNNN "Grandchild" develop ready | sed 's/^parent:$/parent: "0011"/' > "$FIX/draft"
+fp="$(fingerprint)"; before="$(commits)"
+run "$FIX/draft"
+assert_nonzero "a draft whose parent has a parent exits non-zero" "$RC" "$ERR"
+assert_contains "names the two-level cap" "$ERR" "the hierarchy is two levels"
+assert_eq "mints no id and changes nothing" "$(fingerprint)" "$fp"
+assert_eq "and commits nothing" "$(commits)" "$before"
+item_md NNNN "Third slice" develop ready | sed 's/^parent:$/parent: "0010"/' > "$FIX/draft"
+run "$FIX/draft" top
+assert_nonzero "a slice draft given a rank position exits non-zero" "$RC" "$ERR"
+assert_contains "and says a slice takes none" "$ERR" "takes no rank position"
+assert_eq "and changes nothing" "$(fingerprint)" "$fp"
+run "$FIX/draft"
+assert_eq "a slice draft with no position captures" "$RC" 0
+assert_eq "minted after the disk's highest id" "$(printf '%s\n' "$OUT" | tail -1)" 0013
+assert_contains "its S3 line is appended to the outcome's ## Progress" "$(cat "$(BL)/items/0010-outcome.md")" '- [ ] S2 — 0012 — second
+- [ ] S3 — 0013 — Third slice'
+assert_eq "and no QUEUE.md row is added" "$(data_ids)" "0001 0003 0010 "
+assert_eq "all in one commit" "$(commits)" "$((before + 1))"
+assert_eq "which carries the item, the outcome and config.yml (the row is unchanged: 0011 is still first open)" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sort | tr '\n' ' ')" \
+  ".tickets/config.yml .tickets/items/0010-outcome.md .tickets/items/0013-third-slice.md "
+assert_eq "and leaves the tree clean" "$(git -C "$FIX/repo" status --porcelain)" ""
+assert_contains "and the item keeps its parent:" "$(cat "$(BL)/items/0013-third-slice.md")" 'parent: "0010"'
+
+echo "0243 FR15/FR29 — the first open slice sets its outcome's row; a single-file parent is refused"
+fresh
+printf '| 0010 | Outcome | develop | ready |  |\n' >> "$(BL)/QUEUE.md"
+printf -- '---\nid: "0010"\ntitle: Outcome\nnext:\nstatus: active\nparent:\nclaimed_by:\n---\n\n## Progress\n\n- [x] S1 — 0011 — done one\n' > "$(BL)/items/0010-outcome.md"
+item_md 0011 "Done one" develop done | sed 's/^parent:$/parent: "0010"/' > "$(BL)/items/0011-done-one.md"
+git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m epic
+item_md NNNN "Next one" design ready | sed 's/^parent:$/parent: "0010"/' > "$FIX/draft"
+run "$FIX/draft"
+assert_eq "captures" "$RC" 0
+assert_contains "the outcome's row now shows the new first open slice" "$(cat "$(BL)/QUEUE.md")" '| 0010 | Outcome | design | ready |  |'
+fresh
+printf -- '---\nid: "0003"\ntitle: Three\nnext: develop\nstatus: ready\nparent:\nclaimed_by:\n---\n\n## Progress\n\n- [ ] S1 — a legacy slice — discharges AC1\n' > "$(BL)/items/0003-three.md"
+git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m legacy
+item_md NNNN "Child of legacy" develop ready | sed 's/^parent:$/parent: "0003"/' > "$FIX/draft"
+fp="$(fingerprint)"
+run "$FIX/draft"
+assert_nonzero "a parent in the single-file sliced shape is refused" "$RC" "$ERR"
+assert_contains "and names the split" "$ERR" "./capture --split 0003"
+assert_eq "changing nothing" "$(fingerprint)" "$fp"
+fresh
+item_md NNNN "Unranked" develop ready > "$FIX/draft"
+fp="$(fingerprint)"
+run "$FIX/draft"
+assert_nonzero "an outcome draft with no position is still refused" "$RC" "$ERR"
+assert_eq "changing nothing" "$(fingerprint)" "$fp"
+
+# --- 0243 S4: --split ---------------------------------------------------------------------------
+# AC4/AC14. A single-file sliced item, 0003, with three slices — S1 ticked, S2 specified, S3
+# `unspecified` — and a matching stamp. FR1 is cited by AC1 alone, so it moves to S1's child; FR2
+# is cited by AC1 and AC2, which land in different children, and FR3 by nothing, so both stay.
+split_fresh() {
+  fresh
+  printf '# Done\n\n| ID | Title | Type | QA | Closed | Item |\n|------|-------|------|----|--------|------|\n' > "$(BL)/DONE.md"
+  printf -- '---\nid: "0003"\ntitle: Three\ntype: feature\nnext: develop\nstatus: ready\nqa_level: unit\nclose_by: verify\nparent:\nblocked_by: []\nclaimed_by:\nslice: S1\n---\n\n## Outcome\n\nThe outcome.\n\n## Functional requirements\n\n- FR1 — the first\n  thing\n- FR2 — the shared thing\n- FR3 — the uncited thing\n\n## Acceptance criteria\n\n- [x] AC1 — first holds, per FR1 and FR2\n- [ ] AC2 — second holds, per FR2\n\n  Red: second fails.\n- [ ] AC3 — third holds\nA column-0 note under the criteria.\n\n## Progress\n\n- [x] S1 — the first lands — discharges AC1\n- [ ] S2 — the second lands — discharges AC2, AC3\n- [ ] S3 — the third, not yet designed — unspecified\n\n## Notes & decisions\n\n- an old note\n\n## QA evidence\n\nold evidence\n' > "$(BL)/items/0003-three.md"
+  d="$("$(BL)/next" --ac-digest 0003)"
+  awk -v l="$d" 'NR > 1 && /^---$/ && !s { print l; s = 1 } { print }' "$(BL)/items/0003-three.md" > "$FIX/t" && cat "$FIX/t" > "$(BL)/items/0003-three.md"
+  git -C "$FIX/repo" add -A
+  git -C "$FIX/repo" commit -q -m "sliced fixture"
+}
+entries() { "$(BL)/next" --ac-digest "$1" | sed 's/^ac_digest: *//'; }
+pick() { printf '%s\n' $1 | awk -F= -v want=" $2 " 'index(want, " " $1 " ")' | tr '\n' ' '; }
+# /dev/null when absent: an awk given no file name reads stdin, and a refused split mints no child.
+child() { c="$(ls "$(BL)/items/$1-"*.md 2>/dev/null | head -1)"; printf '%s' "${c:-/dev/null}"; }
+
+echo
+echo "0243 AC4 — capture --split mints one child per slice, each AC in one child with its digest, in one commit"
+split_fresh
+pre="$(entries 0003)"
+before="$(commits)"
+run --split 0003
+assert_eq "exits 0" "$RC" 0
+assert_eq "makes exactly one commit" "$(commits)" "$((before + 1))"
+assert_eq "children 0008, 0009 and 0010 are on disk" "$(ls "$(BL)/items" | sed -n 's/^\(00[01][0-9]\)-.*/\1/p' | sort | tr '\n' ' ')" "0001 0003 0007 0008 0009 0010 "
+assert_eq "the commit carries the three children, the outcome, config.yml and DONE.md (the row already read develop/ready)" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sed 's|^.tickets/||; s|^\(items/[0-9]*\)-.*|\1|' | sort | tr '\n' ' ')" \
+  "DONE.md config.yml items/0003 items/0008 items/0009 items/0010 "
+assert_eq "S1's child carries AC1 with its pre-split digest" "$(entries 0008) " "$(pick "$pre" AC1)"
+assert_eq "S2's child carries AC2 and AC3 with their pre-split digests" "$(entries 0009) " "$(pick "$pre" 'AC2 AC3')"
+assert_eq "the unspecified slice's child carries no AC" "$(entries 0010)" ""
+for c in 0008 0009 0010; do
+  st="$("$(BL)/next" --ac-digest "$c" --check 2>&1 || true)"
+  case "$c" in 0010) want="absent" ;; *) want="matches" ;; esac
+  assert_contains "$c's stamp checks ($want)" "$st" "$want"
+done
+n1="$(cat "$(BL)/items/0003-"*.md "$(BL)/items/00"[01][0-9]-*.md 2>/dev/null | grep -c '^- \[[ xX]\] AC1 — first holds' || true)"
+n2="$(cat "$(BL)/items/0003-"*.md "$(BL)/items/00"[01][0-9]-*.md 2>/dev/null | grep -c '^- \[ \] AC2 — second holds' || true)"
+assert_eq "AC1 sits in exactly one item file" "$n1" 1
+assert_eq "AC2 sits in exactly one item file" "$n2" 1
+assert_contains "AC2's indented Red: line moved with it" "$(cat "$(child 0009)")" "  Red: second fails."
+assert_eq "the children are done, at develop ready, and at design ready, in that order" \
+  "$(for c in 0008 0009 0010; do printf '%s/%s ' "$(awk '/^next:/{sub(/^next: */,"");print;exit}' "$(child $c)")" "$(awk '/^status:/{print $2;exit}' "$(child $c)")"; done)" \
+  "/done develop/ready design/ready "
+assert_eq "the outcome's Progress lists them in FR13's form" \
+  "$(awk '/^## Progress/{p=1;next} /^## /{p=0} p && /^- \[/' "$(BL)/items/0003-three.md")" \
+  "- [x] S1 — 0008 — the first lands
+- [ ] S2 — 0009 — the second lands
+- [ ] S3 — 0010 — the third, not yet designed"
+e="$(cat "$(BL)/items/0003-three.md")"
+assert_contains "the outcome is active" "$e" "status: active"
+assert_contains "with an empty next:" "$e" "
+next:
+"
+assert_contains "and an empty ac_digest:" "$e" "
+ac_digest:
+"
+assert_not_contains "and holds no criterion" "$e" "- [ ] AC"
+assert_contains "FR2 (cited by two children) stays in the outcome" "$e" "- FR2 — the shared thing"
+assert_contains "FR3 (cited by none) stays in the outcome" "$e" "- FR3 — the uncited thing"
+assert_not_contains "FR1 left the outcome" "$e" "- FR1 — the first"
+assert_contains "FR1 moved to the child whose AC cites it" "$(cat "$(child 0008)")" "- FR1 — the first
+  thing"
+assert_contains "the outcome keeps its notes" "$e" "- an old note"
+assert_contains "and its QA evidence" "$e" "old evidence"
+assert_contains "each child names its parent" "$(cat "$(child 0010)")" 'parent: "0003"'
+assert_contains "and its notes open with the split" "$(cat "$(child 0009)")" "## Notes & decisions
+
+- Split from 0003 on "
+assert_contains "the ticked slice's child has a DONE.md row" "$(cat "$(BL)/DONE.md")" "| 0008 | the first lands |"
+assert_contains "the outcome's row shows its first open child" "$(cat "$(BL)/QUEUE.md")" "| 0003 | Three | develop | ready |"
+assert_eq "next_id follows the minted children" "$(grep '^next_id:' "$(BL)/config.yml")" "next_id: 11"
+assert_eq "QUEUE.md gains no row for a child" "$(data_ids)" "0001 0003 "
+tk="$(cd "$FIX/repo" && ./.tickets/next design 2>&1 || true)"
+assert_contains "./next design now takes the outcome through its child 0010" "$tk" "TAKE      0010"
+dr="$(cd "$FIX/repo" && ./.tickets/next --drift 2>&1 || true)"
+assert_not_contains "--drift reports nothing about the split family" "$dr" "000"
+assert_eq "prints the outcome's id last" "$(printf '%s\n' "$OUT" | tail -1)" "0003"
+fp="$(fingerprint)"; before="$(commits)"
+run --split 0003
+assert_nonzero "a second split is refused" "$RC" "$ERR"
+assert_contains "naming that it is split" "$ERR" "already name child ids"
+assert_eq "changing nothing" "$(fingerprint)" "$fp"
+
+split_fresh
+sed -i.bak 's/^- \[ \] S2 — /- [x] S2 — /' "$(BL)/items/0003-three.md" && rm -f "$(BL)/items/0003-three.md.bak"; git -C "$FIX/repo" commit -q -am "S2 ticked"
+run --split 0003
+assert_eq "with S1 and S2 ticked, the split exits 0" "$RC" 0
+assert_contains "and the outcome's row takes its first open child's design/ready (FR15)" "$(cat "$(BL)/QUEUE.md")" "| 0003 | Three | design | ready |"
+assert_contains "in the same commit" "$(git -C "$FIX/repo" show --name-only --format= HEAD)" ".tickets/QUEUE.md"
+assert_eq "and both ticked slices have DONE.md rows" "$(grep -c '^| 000[89] |' "$(BL)/DONE.md")" 2
+
+split_fresh
+printf -- '---\nid: "0019"\ntitle: Nineteen\nnext:\nstatus: done\n---\n' > "$(BL)/items/0019-nineteen.md"
+git -C "$FIX/repo" add -A; git -C "$FIX/repo" commit -q -m "0019 on disk"
+run --split 0003
+assert_eq "with 0019 the highest id on disk (no octal reading), the split exits 0" "$RC" 0
+assert_eq "and mints 0020, 0021 and 0022" "$(ls "$(BL)/items" | sed -n 's/^\(002[0-9]\)-.*/\1/p' | tr '\n' ' ')" "0020 0021 0022 "
+
+split_fresh
+awk '/^## Progress/{print; print ""; print "- [ ] S1 — a decision — unspecified"; print "- [ ] S2 — another — unspecified"; skip=1; next} /^## /{skip=0} !skip' "$(BL)/items/0003-three.md" |
+  awk '/^## Acceptance criteria/{print; print ""; print "None yet."; skip=1; next} /^## /{skip=0} !skip' | sed 's/^ac_digest:.*/ac_digest:/' > "$FIX/t" && cat "$FIX/t" > "$(BL)/items/0003-three.md"
+git -C "$FIX/repo" commit -q -am "no criteria yet"
+run --split 0003
+assert_eq "an item with no criteria and only unspecified slices splits (exit 0)" "$RC" 0
+assert_eq "into two children at design" "$(grep -l '^next: design' "$(BL)/items/000"[89]-*.md 2>/dev/null | wc -l | tr -d ' ')" 2
+
+echo
+echo "0243 AC14 — capture --split refuses, names the cause, and leaves tree and history unchanged"
+split_refuses() { # split_refuses <label> <needle> [env...] — run the split on the committed fixture
+  label="$1"; needle="$2"; shift 2
+  fp="$(fingerprint)"; head_before="$(git -C "$FIX/repo" rev-parse HEAD)"
+  if (cd "$FIX/repo" && env "$@" ./.tickets/capture --split 0003 >"$FIX/out" 2>"$FIX/err"); then RC=0; else RC=$?; fi
+  ERR="$(cat "$FIX/err")"
+  assert_nonzero "$label: exits non-zero" "$RC" "$ERR"
+  assert_contains "$label: names the cause" "$ERR" "$needle"
+  assert_eq "$label: the tree is unchanged" "$(fingerprint)" "$fp"
+  assert_eq "$label: the history is unchanged" "$(git -C "$FIX/repo" rev-parse HEAD)" "$head_before"
+}
+recommit() { git -C "$FIX/repo" commit -q -am "$1"; }
+split_fresh
+sed -i.bak 's/^claimed_by:$/claimed_by: ab12/' "$(BL)/items/0003-three.md" && rm -f "$(BL)/items/0003-three.md.bak"; recommit held
+split_refuses "the item claimed" "claimed by [ab12]"
+split_fresh
+sed -i.bak 's/second holds, per FR2/second holds, edited/' "$(BL)/items/0003-three.md" && rm -f "$(BL)/items/0003-three.md.bak"; recommit edited
+split_refuses "ac_digest not matching" "./next --ac-digest 0003 --check fails"
+split_fresh
+sed -i.bak 's/discharges AC2, AC3$/discharges AC2/' "$(BL)/items/0003-three.md" && rm -f "$(BL)/items/0003-three.md.bak"; recommit unplaced
+split_refuses "a stamped AC on no slice line" "AC3 is on no slice line"
+split_fresh
+sed -i.bak 's/discharges AC1$/discharges AC1, AC3/' "$(BL)/items/0003-three.md" && rm -f "$(BL)/items/0003-three.md.bak"; recommit twice
+split_refuses "a stamped AC on two slice lines" "AC3 is on S1 S2"
+split_fresh
+mkdir "$(BL)/.lock"; printf 'claim 0001\n' > "$(BL)/.lock/held-by"
+split_refuses "the backlog lock held" "backlog is locked by" BACKLOG_LOCK_TRIES=1
+rm -rf "$(BL)/.lock"
+split_fresh
+sed -i.bak 's/^status: ready$/status: done/' "$(BL)/items/0003-three.md" && rm -f "$(BL)/items/0003-three.md.bak"; recommit closed
+split_refuses "a closed sliced item" "never split"
+split_fresh
+sed -i.bak 's/^parent:$/parent: "0001"/' "$(BL)/items/0003-three.md" && rm -f "$(BL)/items/0003-three.md.bak"; recommit child
+split_refuses "an item that is itself a slice" "two levels"
+
 echo
 echo "capture: $PASS passed, $FAIL failed"
 TALLIED=1

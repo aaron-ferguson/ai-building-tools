@@ -537,3 +537,24 @@ that runs the unit level can red, and a red that cannot be attributed is read as
 that is silently wrong about the tree. It sits above 0243 because nothing in the queue can be gated
 cleanly until the baseline is green; a repair-first row for a red baseline goes first by the sprint's
 own rule.
+
+
+## 2026-11-29 — the `--drive --scope` step-over for develop and verify rows, at the top
+
+Placed first, above 0240 and every other develop row, at the person's direction (2026-11-29). Tier 1,
+Bleeding: `--drive` names a dispatch the person never confirmed, which is output that is silently
+wrong about what the run should do — observed four times across three sprints, and twice in
+run-20261129T153938Z alone, each time costing a supervisor a by-hand override that sprint Step 2
+forbids.
+
+
+## 2026-11-29 — the sibling-split rule (0256) between 0252 and 0128
+
+0128 took 0240's rank in the 0240 restructure (`7c9be43`); its first open slice is 0240.
+
+0256 goes below 0252 and above 0128. Tier 2, Compounding. Until it lands, every child that outgrows
+one session is restructured by hand. That means a by-hand lock, a one-row `QUEUE.md` Edit, and a
+hand-written `## Progress`, the class of write `CONCURRENCY.md` exists to keep rare, and it took five
+commits for 0240 alone. And the person's direction is that a sprint finishes a parent's whole work in
+one run, which needs this. It sits below 0252, a Tier 1 wrong dispatch. It sits above 0128's cost
+work, which is Value: nothing degrades if it waits.

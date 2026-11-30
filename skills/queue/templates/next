@@ -109,26 +109,9 @@ read_gate_max_rows() {
   GATE_MAX_ROWS="$raw"
 }
 
-# `bounce_max:` — how many times one ticket may re-enter an earlier stage in one run before
-# `--drive` escalates it (0234 FR2): verify -> develop, verify or develop -> queue (an in-scope
-# contract repair), verify or develop -> design. The count is the supervisor's, passed as
-# `--bounces <id>=<n>`, because `--drive` is stateless. Absent means 2. Unlike `gate_max_rows`, 0 is
-# legal and means every bounce escalates — the pre-0234 behaviour, kept one config line away as the
-# rollback. Anything that is not a whole number is a malformed config, loudly.
-BOUNCE_MAX_DEFAULT=2
-BOUNCE_MAX="$BOUNCE_MAX_DEFAULT"
-read_bounce_max() {
-  [ -f "$CONFIG" ] || return 0
-  raw="$(awk '/^bounce_max:/ {
-    v = $0; sub(/^bounce_max: */, "", v); sub(/#.*/, "", v); gsub(/[ \t]/, "", v)
-    print v; exit
-  }' "$CONFIG")"
-  [ -n "$raw" ] || return 0
-  case "$raw" in
-    *[!0-9]*) echo "bounce_max in $CONFIG is not a whole number of 0 or more: $raw" >&2; return 1 ;;
-  esac
-  BOUNCE_MAX="$raw"
-}
+# `bounce_max:` is not read here since 0244 S2 (0249). `--drive` counts nothing: the loop judgement
+# is the supervisor's, from `tools/sprint-ledger.sh loops`, which reads the key as an attention mark
+# (`REVIEW`) and validates it. A count could not tell converging work from a loop (0244 FR1, FR14).
 
 # Entries in FINDINGS.md, tolerant of both shapes the file carries: `- <date> — lead.` and
 # `- **<date> — lead.**`. The obvious `^- 2026-` grep sees only the first, and MEASUREMENT.md
@@ -384,7 +367,9 @@ usage: ./next [<stage> | --waiting | --drift | --ac-digest <id> [--check] | --fi
                      a stamped ac_digest the criteria no longer match, and
                      a closed item keeping a token (done, withdrawn or rejected, claimed_by: set),
                      and an expects: path that exists nowhere and is not marked '# new' (one line
-                     per entry; correct the path, or mark it '# new' if the ticket creates it);
+                     per entry; correct the path, or mark it '# new' if the ticket creates it),
+                     and an epic's family out of shape (a child its ## Progress does not list, a
+                     listed id with no item or another parent, a child holding a row, a third level);
                      one line per row or item, exits 1 if any
   ./next --ac-digest <id> [--check]
                      the digest of the item's acceptance criteria, one key per ACn, as queue and
@@ -425,16 +410,17 @@ usage: ./next [<stage> | --waiting | --drift | --ac-digest <id> [--check] | --fi
                      A ticket carrying ## Progress is its own dispatch unit, one leg per session:
                      after `handoff --slice` the next leg's develop or the leg's verify is
                      dispatched rather than escalated, and a started sliced ticket is finished first.
-                     A RE-ENTRY is routed, not escalated, up to bounce_max (config.yml, default 2;
-                     0 escalates every one): a verify bounce to develop re-dispatches develop, and
-                     an in-scope ticket a verify, develop or design sent to next: queue dispatches
-                     a queue pass (a contract repair, or after design the folding-in of its sibling
-                     consequences); a re-entry into design goes to the rank walk. Past the bound it
-                     escalates. --bounces <id>=<n> carries the count, which the SUPERVISOR keeps,
-                     since this script is stateless: n is that ticket's re-entries in this run since
-                     its last verify pass, including the one --completed reports. Repeatable, one
-                     per id, and only the --completed id's is read; absent counts as 1 (after a
-                     develop -> design hand-off, absent is unbounded).
+                     Every RE-ENTRY is routed and none is counted: a verify bounce to develop
+                     re-dispatches develop, and an in-scope ticket
+                     a verify, develop or design sent to next: queue dispatches a queue pass (a
+                     contract repair, or after design the folding-in of its sibling consequences);
+                     a re-entry into design goes to the rank walk. No re-entry count ever escalates. Whether a ticket is looping is the
+                     SUPERVISOR's judgement, from `tools/sprint-ledger.sh loops`, which also reads
+                     bounce_max (config.yml) as an attention mark, never a cap. An out-of-scope
+                     next: queue, one with no --scope, or one after --completed queue still
+                     escalates: those turn on scope, a person's, not on a count.
+                     --bounces <id>=<n> is accepted and ignored since 0244, with one NOTE saying so,
+                     so a supervisor on an older skill does not stop.
                      --propose describes the dispatch a person is being asked to approve — how many
                      tickets, which, a line of work each, and what holds the gate together — and is
                      for the ONE call a run makes before its first stage. Opt-in because every later
@@ -948,6 +934,9 @@ leg_state() {
   [ -n "$ls_item" ] || { printf 'unsliced'; return 0; }
   ls_slices="$(progress_slices "$ls_item")"
   [ -n "$ls_slices" ] || { printf 'unsliced'; return 0; }
+  # An epic's slices are child tickets, each with its own stage (0243 FR25): no leg of the epic
+  # itself is ever under way, so the legacy leg rules leave it alone.
+  [ -z "$(progress_children "$ls_item")" ] || { printf 'unsliced'; return 0; }
   ls_slice="$(fm "$ls_item" slice | tr -d "\"' ")"
   printf '%s\n' "$ls_slices" | awk -v s="$ls_slice" '
     $3 == 0 { left = 1 }
@@ -1017,6 +1006,105 @@ held_by() {
   printf '%s' "$hb_tok"
 }
 
+# --- outcomes and their slices (0243 FR12–FR17) --------------------------------------------------
+# A slice of an epic is a CHILD TICKET: its own id and item file, `parent:` naming the epic, and no
+# QUEUE.md row. Only outcomes are ranked (FR14). The epic's `## Progress` is the only record of
+# slice order, one line per child (FR13):
+#   - [ ] S<n> — <child id> — <what lands>
+# so an EPIC is an item with at least one line of that form. A `## Progress` whose lines carry no
+# child id is the legacy single-file shape (FR27), read by `progress_slices` above exactly as before.
+#
+# copy-begin: progress-children
+# A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
+# progress_children <item> — one line per child line of its `## Progress`, in file order:
+# `<ticked 0|1> <id>` (0243 FR13). A line carrying no child id is the legacy single-file shape.
+progress_children() {
+  [ -n "$1" ] || return 0
+  awk '
+    /^## / { inp = ($0 == "## Progress"); next }
+    inp && /^- \[[ xX]\] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ {
+      t = (substr($0, 4, 1) != " ")
+      s = $0; sub(/^- \[[ xX]\] S[0-9]+ — /, "", s)
+      print t, substr(s, 1, 4)
+    }
+  ' "$1"
+}
+# copy-end: progress-children
+
+# first_open_child <epic-id> — the first unticked child in `## Progress` order; the epic's row shows
+# its `next:`/`status:` (FR15).
+first_open_child() { progress_children "$(item_for "$1")" | awk '$1 == 0 { print $2; exit }'; }
+
+# Every id a read walks, in rank order, tagged: `R` an outcome with no children, `E` an epic, and
+# under each epic `C` for each unticked child in `## Progress` order. Computed once: the table does
+# not change during a read, and a take loop asks for it per candidate.
+scope_compute() {
+  for sc_id in $(all_ids); do
+    sc_kids="$(progress_children "$(item_for "$sc_id")")"
+    if [ -n "$sc_kids" ]; then
+      printf 'E %s\n' "$sc_id"
+      printf '%s\n' "$sc_kids" | awk '$1 == 0 { print "C", $2 }'
+    else
+      printf 'R %s\n' "$sc_id"
+    fi
+  done
+}
+FAMILY="$(scope_compute)"
+# What a take offers (FR16): an epic's row is replaced by its open children, and the epic itself is
+# never a candidate, since it holds no AC of its own.
+candidate_ids() { printf '%s\n' "$FAMILY" | awk '$1 != "E" && NF { print $2 }'; }
+# What a session can hold: every candidate and every epic (`queue` claims one, FR19).
+owned_ids() { printf '%s\n' "$FAMILY" | awk 'NF { print $2 }'; }
+is_epic_id() { printf '%s\n' "$FAMILY" | awk -v id="$1" '$1 == "E" && $2 == id { f = 1 } END { exit !f }'; }
+
+# A candidate's stage, state and title: its row's cells, or for a child, which has no row, its item's.
+cand_next()   { cd_row="$(row_for "$1")"; if [ -n "$cd_row" ]; then field "$cd_row" "$NEXT";   else fm "$(item_for "$1")" next;   fi; }
+cand_status() { cd_row="$(row_for "$1")"; if [ -n "$cd_row" ]; then field "$cd_row" "$STATUS"; else fm "$(item_for "$1")" status; fi; }
+cand_title()  { cd_row="$(row_for "$1")"; if [ -n "$cd_row" ]; then field "$cd_row" "$TITLE";  else fm "$(item_for "$1")" title;  fi; }
+
+# epic_of_child <id> — the epic whose open `## Progress` lines list <id>, or nothing.
+epic_of_child() { printf '%s\n' "$FAMILY" | awk -v id="$1" '$1 == "E" { e = $2 } $1 == "C" && $2 == id { print e; exit }'; }
+
+# crow_for <id> — the id's QUEUE.md row, or for an open child, which has no row, a row built from its
+# item's `next:`/`status:`/`title:` in the same column positions, so a reader written against rows
+# (`--drive`'s walk and its helpers) reads a child exactly as it reads a row (0243 FR24).
+crow_for() {
+  cr_row="$(row_for "$1")"
+  if [ -n "$cr_row" ] || [ -z "$(epic_of_child "$1")" ]; then printf '%s' "$cr_row"; return 0; fi
+  cr_it="$(item_for "$1")"
+  awk -v id="$1" -v t="$(fm "$cr_it" title)" -v nx="$(fm "$cr_it" next)" -v st="$(fm "$cr_it" status)" \
+      -v ci="$ID" -v ct="$TITLE" -v cn="$NEXT" -v cs="$STATUS" 'BEGIN {
+    m = ci; if (ct > m) m = ct; if (cn > m) m = cn; if (cs > m) m = cs
+    f[ci] = id; f[ct] = t; f[cn] = nx; f[cs] = st
+    out = ""; for (i = 2; i <= m + 1; i++) out = out "| " f[i] " "
+    print out "|"
+  }'
+}
+
+# One outcome builds one slice at a time (0243 FR23). lane_holder <id> prints the sibling that holds
+# its outcome's build lane, and answers 1 where nothing does or <id> is not a build-stage child. A
+# sibling at develop or verify holds it while in-progress, or while ready and earlier in `## Progress`
+# order; a `waiting` or blocked sibling holds nothing (FR6), and a child at design or queue is never
+# held back. Earlier, not merely other, so of two `ready` build children the first is takeable.
+lane_holder() {
+  lh_epic="$(epic_of_child "$1")"
+  [ -n "$lh_epic" ] || return 1
+  case "$(cand_next "$1")" in develop|verify) : ;; *) return 1 ;; esac
+  lh_before=1
+  for lh_sib in $(printf '%s\n' "$FAMILY" | awk -v e="$lh_epic" '$1 == "E" { in_e = ($2 == e); next } in_e && $1 == "C" { print $2 }'); do
+    if [ "$lh_sib" = "$1" ]; then lh_before=0; continue; fi
+    case "$(cand_next "$lh_sib")" in develop|verify) : ;; *) continue ;; esac
+    case "$(cand_status "$lh_sib")" in
+      in-progress) printf '%s' "$lh_sib"; return 0 ;;
+      ready|blocked)
+        [ "$lh_before" = 1 ] || continue
+        [ -z "$(open_blockers_of "$lh_sib")" ] || continue
+        printf '%s' "$lh_sib"; return 0 ;;
+    esac
+  done
+  return 1
+}
+
 # The first line of an item's `## Waiting on` section — the question, without opening the ticket.
 #
 # A section written as the FR14 decision brief (0231) opens on `### Outcome`, so its first line is a
@@ -1079,8 +1167,8 @@ problem_line() {
 # the item, nothing held collides with its `expects:`, and an exclusive row waits while anything is
 # held. Bare `./next` uses it to answer "what can I take?" beside row 1 (0242 FR27, FR30).
 not_takeable_because() {
-  nt_row="$(row_for "$1")"
-  nt_stage="$(field "$nt_row" "$NEXT")"
+  if is_epic_id "$1"; then printf 'an outcome, taken through its slices'; return 0; fi
+  nt_stage="$(cand_next "$1")"
   case "$nt_stage" in
     queue|design|develop|verify) : ;;
     *) printf "stage '%s' is not one a session takes" "$nt_stage"; return 0 ;;
@@ -1088,7 +1176,8 @@ not_takeable_because() {
   nt_ob="$(open_blockers_of "$1")"
   if [ -n "$nt_ob" ]; then printf 'blocked by %s' "${nt_ob% }"; return 0; fi
   if nt_tok="$(held_by "$1")"; then printf 'held by [%s]' "$nt_tok"; return 0; fi
-  nt_written="$(field "$nt_row" "$STATUS")"
+  if nt_lane="$(lane_holder "$1")"; then printf 'one build leg per outcome, and %s holds it' "$nt_lane"; return 0; fi
+  nt_written="$(cand_status "$1")"
   case "$nt_written" in
     ready|blocked) : ;;
     waiting)
@@ -1100,7 +1189,7 @@ not_takeable_because() {
   nt_clash="$(collision_report "$1" "$nt_exp" | head -1)"
   if [ -n "$nt_clash" ]; then printf 'collides with a held file: %s' "${nt_clash#COLLIDES  $1 | }"; return 0; fi
   if contains_word '*' "$nt_exp"; then
-    for nt_x in $(all_ids); do
+    for nt_x in $(owned_ids); do
       [ "$nt_x" != "$1" ] || continue
       if held_by "$nt_x" >/dev/null; then printf 'expects "*", an exclusive claim, and %s is held' "$nt_x"; return 0; fi
     done
@@ -1183,11 +1272,11 @@ declared_scope() {
 # listed as `[no token]`, which reads as a claim where `--drift` calls it drift.
 show_claimed() {
   busy=""
-  for cid in $(all_ids); do
+  for cid in $(owned_ids); do
     ctok="$(held_by "$cid")" || continue
     # An empty `touches:` here is ambiguous — not yet declared, or released as the row closes — and
     # nothing can tell them apart, so `declared_scope` says so rather than implying the row is free.
-    busy="$busy  $cid [$ctok] $(declared_scope "$(item_for "$cid")" "$(field "$(row_for "$cid")" "$NEXT")")
+    busy="$busy  $cid [$ctok] $(declared_scope "$(item_for "$cid")" "$(cand_next "$cid")")
 "
   done
   [ -n "$busy" ] || return 0
@@ -1211,7 +1300,7 @@ show_claimed() {
 #
 # $1 the candidate's id, $2 its `expects:` list.
 collision_report() {
-  for hid in $(all_ids); do
+  for hid in $(owned_ids); do
     htok="$(held_by "$hid")" || continue
     htouches="$(fm_list "$(item_for "$hid")" touches)"
     # An EXCLUSIVE CLAIM — `touches: "*"` — holds the whole tree, so it collides with every
@@ -1262,7 +1351,7 @@ fi
 # --- --drift ----------------------------------------------------------------------------------
 # A row and the item behind it are two records of one ticket, and only one of them is authoritative
 # on each field. This names every row where the two disagree, so the staleness is visible without
-# opening a ticket. Nine classes, and this comment is the one place they are listed — `usage()`
+# opening a ticket. Thirteen classes — nine here, 10–13 at the epic walk below — and these comments are the one place they are listed — `usage()`
 # names them in a line, and the prose that cites this mode cites the contract rather than copying
 # it (0115 FR6):
 #
@@ -1310,6 +1399,35 @@ fi
 # class. Prints one line per drifted row and returns 1 if any drifted, 0 if none — the return is
 # the report's verdict, so a caller that only wants the verdict discards the output rather than
 # re-deriving it. `dr_` prefixes because sh has no locals and both callers loop over `id`.
+# family_report — classes 10, 11 and 13 as `<kind> <id> <id> [<id>]` lines, from one pass over
+# `items/`. An id is the file name's, as `item_for` resolves it.
+family_report() {
+  awk '
+    FNR == 1 { id = FILENAME; sub(/.*\//, "", id); id = substr(id, 1, 4); seen[id] = 1
+               fm = ($0 == "---"); inp = 0; next }
+    fm && /^---$/ { fm = 0; next }
+    fm && /^parent:/ { v = $0; sub(/^parent:[ \t]*/, "", v); sub(/[ \t]#.*$/, "", v); gsub(/["\047 \t]/, "", v)
+                       if (v != "") par[id] = v; next }
+    fm { next }
+    /^## / { inp = ($0 == "## Progress"); next }
+    inp && /^- \[[ xX]\] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ {
+      s = $0; sub(/^- \[[ xX]\] S[0-9]+ — /, "", s); k = substr(s, 1, 4)
+      epic[id] = 1; n++; ke[n] = id; kk[n] = k; listed[id SUBSEP k] = 1
+    }
+    END {
+      for (i = 1; i <= n; i++) {
+        if (!(kk[i] in seen)) print "missing", ke[i], kk[i]
+        else if (par[kk[i]] != ke[i]) print "other", ke[i], kk[i], (par[kk[i]] == "" ? "empty" : par[kk[i]])
+      }
+      for (c in par) {
+        p = par[c]
+        if ((p in epic) && !((p SUBSEP c) in listed)) print "unlisted", c, p
+        if ((p in par) && ((p in epic) || (par[p] in epic))) print "third", c, p, par[p]
+      }
+    }
+  ' "$DIR"/items/*.md 2>/dev/null | sort
+}
+
 drift_report() {
   dr_drifted=0
   for dr_id in $(all_ids); do
@@ -1318,6 +1436,16 @@ drift_report() {
     written="$(field "$row" "$STATUS")"
     derived="$(derived_of "$id")"
     item="$(item_for "$id")"
+    # An epic's row caches its first open child's stage and state (0243 FR15), so classes 3–6 read
+    # that child: the epic's own `next:` is empty and its `status:` is `active` by design.
+    dr_src="$item"
+    dr_hid="$id"
+    dr_epic=""
+    if [ -n "$item" ] && [ -n "$(progress_children "$item")" ]; then
+      dr_epic=1
+      dr_hid="$(first_open_child "$id")"
+      dr_src="$(item_for "$dr_hid")"
+    fi
 
     # Only `blocked` is derived. `waiting` is cleared by a person and `in-progress` by a claim, so
     # neither can drift against the graph — but a row sitting at either WITH an open blocker is
@@ -1332,18 +1460,21 @@ drift_report() {
       printf 'DRIFT     %s | written %s, derived blocked — blocked_by still open: %s\n' \
         "$id" "$written" "$(open_blockers_of "$id")"
       dr_drifted=1
-    elif [ "$(field "$row" "$NEXT")" != "$(fm "$item" next)" ]; then
-      printf 'DRIFT     %s | row Next %s, item next: %s — the row and its item disagree about the stage\n' \
-        "$id" "$(field "$row" "$NEXT")" "$(fm "$item" next)"
+    elif [ -n "$dr_epic" ] && [ -z "$dr_hid" ]; then
+      printf 'DRIFT     %s | every slice line under Progress is ticked, and the outcome still holds a row — close it to DONE.md\n' "$id"
       dr_drifted=1
-    elif [ "$written" != "$(fm "$item" status)" ]; then
-      printf 'DRIFT     %s | row Status %s, item status: %s — the row and its item disagree about the status\n' \
-        "$id" "$written" "$(fm "$item" status)"
+    elif [ "$(field "$row" "$NEXT")" != "$(fm "$dr_src" next)" ]; then
+      printf 'DRIFT     %s | row Next %s, item next: %s — the row and its item disagree about the stage%s\n' \
+        "$id" "$(field "$row" "$NEXT")" "$(fm "$dr_src" next)" "${dr_epic:+ (first open slice $dr_hid)}"
       dr_drifted=1
-    elif [ "$written" = "in-progress" ] && ! held_by "$id" >/dev/null; then
+    elif [ "$written" != "$(fm "$dr_src" status)" ]; then
+      printf 'DRIFT     %s | row Status %s, item status: %s — the row and its item disagree about the status%s\n' \
+        "$id" "$written" "$(fm "$dr_src" status)" "${dr_epic:+ (first open slice $dr_hid)}"
+      dr_drifted=1
+    elif [ "$written" = "in-progress" ] && ! held_by "$dr_hid" >/dev/null; then
       printf 'DRIFT     %s | row Status in-progress, item claimed_by: empty — nobody holds it\n' "$id"
       dr_drifted=1
-    elif [ "$written" != "in-progress" ] && dtok="$(held_by "$id")"; then
+    elif [ "$written" != "in-progress" ] && dtok="$(held_by "$dr_hid")"; then
       printf 'DRIFT     %s | row Status %s, item claimed_by: %s — held, and the row does not say so\n' \
         "$id" "$written" "$dtok"
       dr_drifted=1
@@ -1377,6 +1508,34 @@ drift_report() {
     printf 'DRIFT     %s | status %s, item claimed_by: %s — a closed item keeps its token; clear claimed_by:\n' \
       "$dr_cid" "$dr_status" "$dr_tok"
     dr_drifted=1
+  done
+  # Classes 10–13, the two-level shape (0243 FR17), walking `items/` because a child has no row.
+  # Only an EPIC's family is judged: a legacy `parent:` tree of ranked children predates FR14, and
+  # reporting it would stop `--drive` on every backlog written before the change.
+  #  10. a child whose `parent:` names an epic whose `## Progress` does not list it
+  #  11. a `## Progress` id whose item is missing, or whose `parent:` names another ticket
+  #  12. a child of an epic that holds a QUEUE.md row — a slice is reached only through its outcome
+  #  13. a third level: an item whose parent has a parent, where either of the two is an epic
+  # One awk pass over every item rather than three reads per file: this walk is the whole of
+  # `items/`, and per-file reads cost `--drift` (and `--drive`, which shares it) seconds per call.
+  dr_fam="$(family_report)"
+  if [ -n "$dr_fam" ]; then
+    dr_drifted=1
+    printf '%s\n' "$dr_fam" | while read -r dr_kind dr_a dr_b dr_c; do
+      case "$dr_kind" in
+        missing) printf 'DRIFT     %s | Progress lists %s, and items/%s-*.md resolves to nothing\n' "$dr_a" "$dr_b" "$dr_b" ;;
+        other)   printf 'DRIFT     %s | Progress lists %s, whose parent: is %s — a slice names the outcome that lists it\n' "$dr_a" "$dr_b" "$dr_c" ;;
+        unlisted) printf 'DRIFT     %s | parent: %s, whose Progress does not list it — add its S<n> line, or clear parent:\n' "$dr_a" "$dr_b" ;;
+        third)   printf 'DRIFT     %s | a third level: parent %s has parent %s — an outcome holds slices, and a slice holds none\n' "$dr_a" "$dr_b" "$dr_c" ;;
+      esac
+    done
+  fi
+  for dr_k in $(printf '%s\n' "$FAMILY" | awk '$1 == "E" { print $2 }'); do
+    for dr_c in $(progress_children "$(item_for "$dr_k")" | awk '{ print $2 }'); do
+      [ -n "$(row_for "$dr_c")" ] || continue
+      printf 'DRIFT     %s | a slice of %s holds a QUEUE.md row — only outcomes are ranked; remove the row\n' "$dr_c" "$dr_k"
+      dr_drifted=1
+    done
   done
   return "$dr_drifted"
 }
@@ -1422,12 +1581,11 @@ if [ "${1:-}" = "--drive" ]; then
   read_threshold || exit 1
   read_max_sprints || exit 1
   read_gate_max_rows || exit 1
-  read_bounce_max || exit 1
   shift
   COMPLETED=""
   STARTED=""
   SCOPE=""
-  BOUNCES=""
+  BOUNCES_SEEN=0
   PROPOSE=0
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -1467,28 +1625,25 @@ if [ "${1:-}" = "--drive" ]; then
         contains_word "$1" "$SCOPE" || SCOPE="$SCOPE $1"
         shift ;;
       --bounces)
+        # 0244 FR14 (0249): accepted so a supervisor on an older skills/sprint/SKILL.md does not
+        # stop, and otherwise ignored — `--drive` reads no count. Any value is taken, malformed or
+        # not, and a bare `--bounces` before another flag consumes nothing.
         shift
-        [ $# -gt 0 ] || { echo "--bounces needs <id>=<n>" >&2; usage >&2; exit 2; }
-        # 0234 FR3. A four-digit id and a count of at least 1, else a usage error, for `--started`'s
-        # reason: a malformed entry matches no id and would read as an absent count in silence. A
-        # second value for one id is refused too — which of two counts is the run's is not this
-        # script's to guess.
-        bid="${1%%=*}"; bn="${1#*=}"
-        case "$1" in
-          [0-9][0-9][0-9][0-9]=[0-9]*) : ;;
-          *) echo "--bounces takes <four-digit id>=<n>; got: $1" >&2; usage >&2; exit 2 ;;
-        esac
-        case "$bn" in
-          *[!0-9]*|'') echo "--bounces takes <four-digit id>=<n>; got: $1" >&2; usage >&2; exit 2 ;;
-        esac
-        [ "$bn" -ge 1 ] || { echo "--bounces counts re-entries, at least 1; got: $1" >&2; usage >&2; exit 2; }
-        case " $BOUNCES " in
-          *" $bid="*) echo "--bounces names $bid twice; pass one count per id" >&2; usage >&2; exit 2 ;;
-        esac
-        BOUNCES="$BOUNCES $bid=$bn"
-        shift ;;
+        BOUNCES_SEEN=1
+        if [ $# -gt 0 ]; then case "$1" in --*) : ;; *) shift ;; esac; fi ;;
       *) echo "unknown argument to --drive: $1" >&2; usage >&2; exit 2 ;;
     esac
+  done
+  if [ "$BOUNCES_SEEN" = 1 ]; then
+    echo "NOTE      --bounces is ignored since 0244 — loop judgement is the supervisor's (tools/sprint-ledger.sh loops)"
+  fi
+  # A confirmed scope names outcomes, since only outcomes are ranked (0243 FR14, FR24): an epic in it
+  # brings its open slices, which are what the walk dispatches.
+  for sc_e in $SCOPE; do
+    is_epic_id "$sc_e" || continue
+    for sc_c in $(printf '%s\n' "$FAMILY" | awk -v e="$sc_e" '$1 == "E" { in_e = ($2 == e); next } in_e && $1 == "C" { print $2 }'); do
+      contains_word "$sc_c" "$SCOPE" || SCOPE="$SCOPE $sc_c"
+    done
   done
 
   # A started id with no row is ordinary: the ticket closed, or gained a child and became a
@@ -1503,12 +1658,13 @@ if [ "${1:-}" = "--drive" ]; then
 
   # Every takeable `next: develop` row, in rank order — the same predicate `./next develop` applies.
   takeable_develop() {
-    for tid in $(all_ids); do
-      trow="$(row_for "$tid")"
+    for tid in $(candidate_ids); do
+      trow="$(crow_for "$tid")"
       if [ "$(field "$trow" "$NEXT")" != "develop" ]; then continue; fi
       case "$(field "$trow" "$STATUS")" in in-progress|waiting) continue ;; esac
       if held_by "$tid" >/dev/null; then continue; fi
       if [ -n "$(open_blockers_of "$tid")" ]; then continue; fi
+      if lane_holder "$tid" >/dev/null; then continue; fi
       printf '%s ' "$tid"
     done
   }
@@ -1590,8 +1746,8 @@ if [ "${1:-}" = "--drive" ]; then
   # What the walk would halt on after every takeable gate is spent. Without this a driver's first
   # run stops at the first `next: design` row and reads as broken rather than as finished.
   depth_stopper() {
-    for sid in $(all_ids); do
-      srow="$(row_for "$sid")"
+    for sid in $(candidate_ids); do
+      srow="$(crow_for "$sid")"
       snext="$(field "$srow" "$NEXT")"
       sstatus="$(field "$srow" "$STATUS")"
       if [ "$sstatus" = "in-progress" ]; then continue; fi
@@ -1674,7 +1830,7 @@ if [ "${1:-}" = "--drive" ]; then
     printf 'PROPOSE   %s | %s ticket(s)\n' "$PROPOSE_STAGE" "$pb_n"
     for pb_id in $PROPOSE_IDS; do
       pb_item="$(item_for "$pb_id")"
-      printf 'TICKET    %s | size %s | %s\n' "$pb_id" "$(fm "$pb_item" size)" "$(field "$(row_for "$pb_id")" "$TITLE")"
+      printf 'TICKET    %s | size %s | %s\n' "$pb_id" "$(fm "$pb_item" size)" "$(field "$(crow_for "$pb_id")" "$TITLE")"
       pb_work="$(problem_line "$pb_item")"
       [ -z "$pb_work" ] || printf 'WORK      %s\n' "$pb_work"
     done
@@ -1730,7 +1886,7 @@ if [ "${1:-}" = "--drive" ]; then
   # A takeable `next: design` row: ready, unheld, unblocked. Named in a sprint proposal because a
   # design row ranked inside the sprint ends the run on it unless it is taken into scope.
   takeable_design() {
-    td_row="$(row_for "$1")"
+    td_row="$(crow_for "$1")"
     [ "$(field "$td_row" "$NEXT")" = "design" ] || return 1
     [ "$(field "$td_row" "$STATUS")" = "ready" ] || return 1
     if held_by "$1" >/dev/null; then return 1; fi
@@ -1769,7 +1925,7 @@ if [ "${1:-}" = "--drive" ]; then
     ps_left="$ps_ids"
     ps_head="${PROPOSE_IDS%% *}"
     ps_below=0
-    for ps_id in $(all_ids); do
+    for ps_id in $(candidate_ids); do
       [ -n "$(printf '%s' "$ps_left" | tr -d ' ')" ] || break
       [ "$ps_id" != "$ps_head" ] || ps_below=1
       if contains_word "$ps_id" "$ps_left"; then
@@ -1784,7 +1940,7 @@ if [ "${1:-}" = "--drive" ]; then
         continue
       fi
       printf 'SPRINT    %s | %s | size %s | %s\n' "$ps_id" "$ps_stage" \
-        "$(fm "$(item_for "$ps_id")" size)" "$(field "$(row_for "$ps_id")" "$TITLE")"
+        "$(fm "$(item_for "$ps_id")" size)" "$(field "$(crow_for "$ps_id")" "$TITLE")"
     done
     if [ "$ps_n" -lt "$SPRINT_MIN_TICKETS" ]; then
       printf 'SHORT     %s develop ticket(s), under the minimum of %s — the queue holds no further takeable develop row\n' \
@@ -1803,10 +1959,10 @@ if [ "${1:-}" = "--drive" ]; then
   # Answers 1, printing nothing, where no develop head is reachable.
   plan_head() {
     ph_from=0
-    for ph_id in $(all_ids); do
+    for ph_id in $(candidate_ids); do
       [ "$ph_id" != "$1" ] || ph_from=1
       [ "$ph_from" = 1 ] || continue
-      ph_row="$(row_for "$ph_id")"
+      ph_row="$(crow_for "$ph_id")"
       [ "$(field "$ph_row" "$STATUS")" != in-progress ] || continue
       [ -z "$(open_blockers_of "$ph_id")" ] || continue
       if held_by "$ph_id" >/dev/null; then continue; fi
@@ -1831,7 +1987,7 @@ if [ "${1:-}" = "--drive" ]; then
     pr_parent="$(fm "$(item_for "${PROPOSE_IDS%% *}")" parent)"
     pr_scope=""
     for pr_id in $PROPOSE_IDS; do pr_scope="$pr_scope $(fm_list "$(item_for "$pr_id")" expects)"; done
-    for pr_id in $(all_ids); do
+    for pr_id in $(candidate_ids); do
       if takeable_design "$pr_id"; then
         lparent="$pr_parent"; gscope="$pr_scope"
         if gate_admits "$pr_id"; then PLAN_RELATED="$PLAN_RELATED $pr_id"; fi
@@ -1847,12 +2003,12 @@ if [ "${1:-}" = "--drive" ]; then
     [ "$PROPOSE_STAGE" = develop ] || return 0
     for pd_id in $PLAN_RELATED; do
       printf 'DESIGN    %s | related to this gate | size %s | %s\n' "$pd_id" \
-        "$(fm "$(item_for "$pd_id")" size)" "$(field "$(row_for "$pd_id")" "$TITLE")"
+        "$(fm "$(item_for "$pd_id")" size)" "$(field "$(crow_for "$pd_id")" "$TITLE")"
     done
     pd_scope="$SPRINT_SCOPE $PLAN_RELATED"
-    for pd_id in $(all_ids); do
+    for pd_id in $(candidate_ids); do
       if contains_word "$pd_id" "$pd_scope"; then continue; fi
-      pd_row="$(row_for "$pd_id")"
+      pd_row="$(crow_for "$pd_id")"
       [ "$(field "$pd_row" "$STATUS")" != in-progress ] || continue
       [ -z "$(open_blockers_of "$pd_id")" ] || continue
       if held_by "$pd_id" >/dev/null; then continue; fi
@@ -1870,8 +2026,8 @@ if [ "${1:-}" = "--drive" ]; then
   #
   # running_at <stage> — every row at that stage another session is working: held, or in-progress.
   running_at() {
-    for ra_id in $(all_ids); do
-      ra_row="$(row_for "$ra_id")"
+    for ra_id in $(candidate_ids); do
+      ra_row="$(crow_for "$ra_id")"
       [ "$(field "$ra_row" "$NEXT")" = "$1" ] || continue
       if [ "$(field "$ra_row" "$STATUS")" = in-progress ] || held_by "$ra_id" >/dev/null; then
         printf '%s ' "$ra_id"
@@ -1939,7 +2095,7 @@ if [ "${1:-}" = "--drive" ]; then
   # this answer, where it would read as finished scope and fire the tail mid-run.
   scope_live() {
     for sl_id in $SCOPE; do
-      sl_row="$(row_for "$sl_id")"
+      sl_row="$(crow_for "$sl_id")"
       [ -n "$sl_row" ] || continue
       case "$(field "$sl_row" "$NEXT")" in design|develop|verify) : ;; *) continue ;; esac
       case "$(field "$sl_row" "$STATUS")" in in-progress|waiting) continue ;; esac
@@ -2017,13 +2173,14 @@ if [ "${1:-}" = "--drive" ]; then
   # Rank still decides among the candidates: the walk is `all_ids`, so the ids' arrival order on
   # the command line means nothing. `sv_` prefixes because sh has no locals.
   started_verify_pool() {
-    for sv_id in $(all_ids); do
+    for sv_id in $(candidate_ids); do
       contains_word "$sv_id" "$STARTED" || continue
-      sv_row="$(row_for "$sv_id")"
+      sv_row="$(crow_for "$sv_id")"
       [ "$(field "$sv_row" "$NEXT")" = "verify" ] || continue
       [ "$(field "$sv_row" "$STATUS")" = "ready" ] || continue
       if held_by "$sv_id" >/dev/null; then continue; fi
       if [ -n "$(open_blockers_of "$sv_id")" ]; then continue; fi
+      if lane_holder "$sv_id" >/dev/null; then continue; fi
       printf '%s ' "$sv_id"
     done
   }
@@ -2056,7 +2213,7 @@ if [ "${1:-}" = "--drive" ]; then
     contains_word "$vb_lead" "$vb_pool" || { printf '%s' "$vb_lead"; return 0; }
     vb_gate="$(gate_from "$vb_lead" "$vb_pool")"
     vb_out=""
-    for vb_id in $(all_ids); do
+    for vb_id in $(candidate_ids); do
       if contains_word "$vb_id" "$vb_gate"; then vb_out="$vb_out $vb_id"; fi
     done
     printf '%s' "${vb_out# }"
@@ -2101,8 +2258,8 @@ if [ "${1:-}" = "--drive" ]; then
 
   # The highest-ranked takeable develop row this run started whose last leg ended cleanly with
   # slices left (0231 FR8): finished before the walk opens a different develop row, for 0131's
-  # reason. A bounced leg is not preferred here: the completion arm re-dispatches it directly, under
-  # `bounce_max` (0234 FR1), so the walk never has to.
+  # reason. A bounced leg is not preferred here: the completion arm re-dispatches it directly
+  # (0234 FR1), so the walk never has to.
   started_leg() {
     for sg_id in $(takeable_develop); do
       contains_word "$sg_id" "$STARTED" || continue
@@ -2142,20 +2299,6 @@ if [ "${1:-}" = "--drive" ]; then
     findings_gate gate
     decide "$DISPATCH" "DISPATCH  develop $1"
   }
-
-  # bounce_count <id> <absent> — the supervisor's `--bounces` count for <id>, or <absent> where it
-  # passed none (0234 FR3). Only the named id's entry is read: another ticket's count is not this
-  # one's, however large.
-  bounce_count() {
-    for bc in $BOUNCES; do
-      [ "${bc%%=*}" = "$1" ] && { printf '%s' "${bc#*=}"; return 0; }
-    done
-    printf '%s' "$2"
-  }
-
-  # past_bound <n> — true when a re-entry count is over `bounce_max` (0234 FR2: `n > max` escalates,
-  # so n = max is still routed and `bounce_max: 0` escalates the first bounce).
-  past_bound() { [ "$1" -gt "$BOUNCE_MAX" ]; }
 
   # --- the queue has to agree with itself before anything is dispatched ------------------------
   # FR1/FR2 of 0142. `--drift` exits non-zero on every class precisely so that a row disagreeing
@@ -2204,7 +2347,7 @@ if [ "${1:-}" = "--drive" ]; then
     if [ -z "$lid" ]; then
       printf 'NOTE      %s finished with no ticket of its own — choosing the next gate\n' "$lstage"
     else
-      lrow="$(row_for "$lid")"
+      lrow="$(crow_for "$lid")"
       if [ -z "$lrow" ]; then
         # A row leaving QUEUE.md is two different events and only one of them is a close. A ticket
         # becomes a project the moment it gains a child, and its row leaves — not an error, and not
@@ -2212,7 +2355,7 @@ if [ "${1:-}" = "--drive" ]; then
         if [ -f "$DONE" ] && [ -n "$(awk -F'|' -v id="$lid" '/^\|/ { v = $2; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } }' "$DONE")" ]; then
           printf 'NOTE      %s closed and left QUEUE.md — choosing the next gate\n' "$lid"
         elif [ -n "$(item_for "$lid")" ]; then
-          printf 'NOTE      %s has an item but no row — a ticket that became a project; not an error and not a loop\n' "$lid"
+          printf 'NOTE      %s has an item but no row and is no open slice of an outcome — not an error and not a loop\n' "$lid"
         else
           decide "$ESCALATE" "ESCALATE  $lid has no row in QUEUE.md and no item file — nothing recognises that state"
         fi
@@ -2220,7 +2363,7 @@ if [ "${1:-}" = "--drive" ]; then
         lnext="$(field "$lrow" "$NEXT")"
         lstatus="$(field "$lrow" "$STATUS")"
         lblockers="$(open_blockers_of "$lid")"
-        if [ "$lstatus" = "waiting" ] && [ -n "$SCOPE" ]; then
+        if [ "$lstatus" = "waiting" ] && { [ -n "$SCOPE" ] || [ -n "$(epic_of_child "$lid")" ]; }; then
           # 0231 FR9 (0226): given a confirmed scope, a row left waiting halts the run only when
           # nothing else in scope is takeable. The rank walk decides that, and escalates if so.
           printf 'NOTE      %s is waiting on a person after %s — the rank walk decides whether other in-scope work goes ahead\n' \
@@ -2234,16 +2377,8 @@ if [ "${1:-}" = "--drive" ]; then
           # 0159 FR2. Not an escalation and not a dispatch either: the rank walk below decides,
           # because this row may not be the top one. A design row STILL at design after a completed
           # design falls past this to the same-stage arm, which is a real loop.
-          #
-          # 0234 FR16: a re-entry into design spends the run's one `bounce_max` allowance. After
-          # verify an absent count is 1; after develop only a count the supervisor passed is read,
-          # so a develop -> design hand-off with none stays unbounded exactly as before 0234.
-          ldn=""
-          if [ "$lstage" = verify ]; then ldn="$(bounce_count "$lid" 1)"
-          elif [ "$lstage" = develop ]; then ldn="$(bounce_count "$lid" '')"; fi
-          if [ -n "$ldn" ] && past_bound "$ldn"; then
-            decide "$ESCALATE" "ESCALATE  $lid went back to next: design $ldn time(s) in this run, past bounce_max $BOUNCE_MAX — the loop is not converging, and whether to go round again is a person's call; the record is in $(item_for "$lid")"
-          fi
+          # 0244 FR14 (0249): no count bounds it any more (0234 FR16's was removed); whether a
+          # design re-entry is a loop is the supervisor's judgement, from `sprint-ledger.sh loops`.
           printf 'NOTE      %s is at next: design after %s — design is autonomous work; carrying on to the rank walk\n' \
             "$lid" "$lstage"
         elif [ "$lnext" = "design" ] && [ "$lstage" != "design" ]; then
@@ -2254,25 +2389,21 @@ if [ "${1:-}" = "--drive" ]; then
           && [ -n "$SCOPE" ] && contains_word "$lid" "$SCOPE"; then
           # 0242 FR72 (0236): `design` joins the arm. A design decision that changes what another
           # item must say records it under `### Sibling consequences` and hands its own item to
-          # queue (FR68), and that pass is dispatched, not escalated. It counts against the same
-          # `bounce_max` on purpose — the loop guard the run has today; 0244 replaces it here.
+          # queue (FR68), and that pass is dispatched, not escalated. 0244 FR14 (0249) removed the
+          # `bounce_max` bound it shared with the verify and develop hand-offs: no count escalates
+          # here, and the loop judgement is the supervisor's (`tools/sprint-ledger.sh loops`).
           # 0234 FR5: an in-scope ticket a verify (or a develop) found the CONTRACT wrong on is
           # repaired by a queue session inside the run — the person answered this in advance by
           # confirming the scope. Keyed on the completed stage being verify or develop and never
           # queue, so a queue session's own hand-off back to queue reaches the stale-contract arm
-          # below instead of looping (FR14). Same count and bound as a develop re-dispatch: one
-          # allowance for the whole cycle. No held-design-file wait: a queue session writes only
+          # below instead of looping (FR14). No held-design-file wait: a queue session writes only
           # the backlog.
-          lqn="$(bounce_count "$lid" 1)"
-          if past_bound "$lqn"; then
-            decide "$ESCALATE" "ESCALATE  $lid bounced from $lstage $lqn time(s) in this run, past bounce_max $BOUNCE_MAX — the loop is not converging, and whether to go round again is a person's call; the record is in $(item_for "$lid")"
-          fi
           if [ "$lstage" = "design" ]; then
-            printf "NOTE      %s handed from design to next: queue (%s of %s) — dispatching queue to fold in the sibling consequences recorded in %s\n" \
-              "$lid" "$lqn" "$BOUNCE_MAX" "$(item_for "$lid")"
+            printf "NOTE      %s handed from design to next: queue — dispatching queue to fold in the sibling consequences recorded in %s\n" \
+              "$lid" "$(item_for "$lid")"
           else
-            printf "NOTE      %s bounced from %s to next: queue (%s of %s) — dispatching queue to repair the contract; %s's diagnosis is in %s\n" \
-              "$lid" "$lstage" "$lqn" "$BOUNCE_MAX" "$lstage" "$(item_for "$lid")"
+            printf "NOTE      %s bounced from %s to next: queue — dispatching queue to repair the contract; %s's diagnosis is in %s\n" \
+              "$lid" "$lstage" "$lstage" "$(item_for "$lid")"
           fi
           PROPOSE_STAGE="queue"; PROPOSE_IDS="$lid"
           findings_gate gate
@@ -2296,13 +2427,10 @@ if [ "${1:-}" = "--drive" ]; then
           # 0234 FR1: a verify bounce is re-developed, not escalated — verify handed it to develop
           # rather than queue, so it judged the build wrong, and the supervisor's prompt carries its
           # diagnosis. The bounced ticket alone, through dispatch_leg's findings gate and design
-          # wait; sliced (`leg_state` = bounced) or not alike. Past `bounce_max` it is a person's.
-          lbn="$(bounce_count "$lid" 1)"
-          if past_bound "$lbn"; then
-            decide "$ESCALATE" "ESCALATE  $lid bounced from verify $lbn time(s) in this run, past bounce_max $BOUNCE_MAX — the loop is not converging, and whether to go round again is a person's call; verify's diagnosis is in $(item_for "$lid")"
-          fi
-          printf "NOTE      %s bounced from verify (%s of %s) — re-dispatching develop; verify's diagnosis is in %s\n" \
-            "$lid" "$lbn" "$BOUNCE_MAX" "$(item_for "$lid")"
+          # wait; sliced (`leg_state` = bounced) or not alike. No count bounds it (0244 FR14,
+          # 0249): whether the bounces are a loop is the supervisor's judgement.
+          printf "NOTE      %s bounced from verify — re-dispatching develop; verify's diagnosis is in %s\n" \
+            "$lid" "$(item_for "$lid")"
           dispatch_leg "$lid"
         elif [ "$lnext" = "$lstage" ]; then
           # 0231 FR10 (0212): a develop session that found its files held by a running design stood
@@ -2340,8 +2468,8 @@ if [ "${1:-}" = "--drive" ]; then
   # Line order is the rank and the rank is absolute, so the first row anything can act on decides.
   # `blocked` and `in-progress` are the two the rank legitimately steps over — nobody can act on
   # either and no person is being asked for anything. Everything else dispatches or stops.
-  for id in $(all_ids); do
-    row="$(row_for "$id")"
+  for id in $(candidate_ids); do
+    row="$(crow_for "$id")"
     rnext="$(field "$row" "$NEXT")"
     rstatus="$(field "$row" "$STATUS")"
     if [ "$rstatus" = "in-progress" ]; then
@@ -2351,6 +2479,12 @@ if [ "${1:-}" = "--drive" ]; then
     rblockers="$(open_blockers_of "$id")"
     if [ -n "$rblockers" ]; then
       printf 'NOTE      %s is blocked by %s— stepping over it\n' "$id" "$rblockers"
+      continue
+    fi
+    # 0243 FR23/FR24: the walk is per slice, never per epic, and a later slice's build leg waits while
+    # a sibling holds the outcome's lane; design or queue on a sibling is walked on, beside it.
+    if wlane="$(lane_holder "$id")"; then
+      printf 'NOTE      %s waits: one build leg per outcome, and %s holds it — stepping over it\n' "$id" "$wlane"
       continue
     fi
     # The column said `ready` and the item says otherwise. Unfixed, a driver dispatches an
@@ -2374,6 +2508,13 @@ if [ "${1:-}" = "--drive" ]; then
         [ -n "$WAITED" ] || WAITED="$id"
         continue
       fi
+    fi
+    # 0243 FR6: a waiting slice parks no sibling, scope or none. It is stepped over and remembered,
+    # so the run stops on it only when nothing else is dispatched.
+    if [ "$rstatus" = "waiting" ] && [ -n "$(epic_of_child "$id")" ]; then
+      printf 'NOTE      %s is a slice waiting on a person — its siblings stay takeable; stepping over it\n' "$id"
+      [ -n "$WAITED" ] || WAITED="$id"
+      continue
     fi
     if [ "$rstatus" = "waiting" ]; then
       decide "$ESCALATE" "ESCALATE  $id is waiting on a person and outranks everything below it
@@ -2443,7 +2584,7 @@ if [ "${1:-}" = "--drive" ]; then
         # dispatched before it, so a related row comes out of design and joins the gate rather than
         # being built and then rebuilt.
         if [ -n "$SCOPE" ]; then
-          for sd_id in $(all_ids); do
+          for sd_id in $(candidate_ids); do
             contains_word "$sd_id" "$SCOPE" || continue
             takeable_design "$sd_id" || continue
             if sdconflict="$(design_conflict "$sd_id")"; then
@@ -2486,9 +2627,11 @@ if [ -n "${1:-}" ]; then
 
   took=0
   collided=0
-  for id in $(ids_where "$NEXT" "$stage"); do
-    row="$(row_for "$id")"
-    written="$(field "$row" "$STATUS")"
+  # Candidates, not rows (0243 FR16): an epic's row stands for its open children, each at its own
+  # `next:`, so a child at `design` is found under a row whose Next cell shows a sibling's `develop`.
+  for id in $(candidate_ids); do
+    [ "$(cand_next "$id")" = "$stage" ] || continue
+    written="$(cand_status "$id")"
     # `ready` and `blocked` are both candidates, because `blocked` is derived and the column only
     # caches it. Trusting the cache is the asymmetric half of the defect: a stale `blocked` hides
     # takeable work and no reader ever notices, where a stale `ready` is caught one line below.
@@ -2512,6 +2655,12 @@ if [ -n "${1:-}" ]; then
     if hold="$(held_by "$id")"; then
       printf 'SKIP      %s | held by %s — the item carries a claim (references/CONCURRENCY.md,\n' "$id" "$hold"
       printf '                   *A stage writes only the ticket it holds*); the Status column is a cache of it\n'
+      continue
+    fi
+    # One build leg per outcome (0243 FR23): a later slice at develop or verify waits while a sibling
+    # holds the outcome's lane, so legs advance it in slice order.
+    if lane="$(lane_holder "$id")"; then
+      printf 'SKIP      %s | one build leg per outcome, and %s holds it (0243 FR23)\n' "$id" "$lane"
       continue
     fi
     if [ "$written" = "blocked" ]; then
@@ -2538,7 +2687,7 @@ if [ -n "${1:-}" ]; then
     # The entry must be exactly `*` — `tests/*.test.sh` is a glob naming files, not the whole tree.
     if contains_word '*' "$exp"; then
       xheld=""
-      for xid in $(all_ids); do
+      for xid in $(owned_ids); do
         [ "$xid" != "$id" ] || continue
         xtok="$(held_by "$xid")" || continue
         xheld="$xheld $xid [$xtok]"
@@ -2557,7 +2706,7 @@ if [ -n "${1:-}" ]; then
     take_close_by="$(fm "$it" close_by)"
     [ -n "$take_close_by" ] || take_close_by=verify
     printf 'TAKE      %s | %s | size %s | qa %s | close %s\n' \
-      "$id" "$(field "$row" "$TITLE")" "$(fm "$it" size)" "$(fm "$it" qa_level)" "$take_close_by"
+      "$id" "$(cand_title "$id")" "$(fm "$it" size)" "$(fm "$it" qa_level)" "$take_close_by"
     printf 'EXPECTS   %s\n' "${exp:-not predicted — check this one by hand}"
     took=1
     break
@@ -2610,13 +2759,13 @@ else
 fi
 if [ -n "$row1_why" ]; then
   first_takeable=""
-  for tid in $(all_ids); do
+  # Candidates, so a ranked epic answers with its first takeable child (0243 FR16), never itself.
+  for tid in $(candidate_ids); do
     [ -n "$(not_takeable_because "$tid")" ] || { first_takeable="$tid"; break; }
   done
   if [ -n "$first_takeable" ]; then
-    trow="$(row_for "$first_takeable")"
-    printf 'TAKEABLE:  %s | %s | %s | %s\n' "$first_takeable" "$(field "$trow" "$TITLE")" \
-      "$(field "$trow" "$NEXT")" "$(field "$trow" "$STATUS")"
+    printf 'TAKEABLE:  %s | %s | %s | %s\n' "$first_takeable" "$(cand_title "$first_takeable")" \
+      "$(cand_next "$first_takeable")" "$(cand_status "$first_takeable")"
   else
     printf 'TAKEABLE:  none — no row is takeable at any stage\n'
   fi

@@ -23,10 +23,9 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0243 | Give each slice of an epic its own file, so claims, locks and revisits work per slice | develop | ready |  |
-| 0244 | Make sprint judge loops and likely loops itself, instead of ending a run on a bounce count | develop | ready |  |
-| 0240 | Make a sprint's cost measured, estimated and tunable | develop | ready | 0128 |
-| 0246 | Make sprint refuse to start on a stale main or a stale plugin | develop | ready |  |
+| 0252 | Make ./next --drive --scope step over out-of-scope develop and verify rows as it does design rows | develop | ready |  |
+| 0256 | Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it | develop | ready |  |
+| 0128 | Reshape orchestrate into a sprint that plans, works and closes a slice | develop | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | design | ready |  |
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | design | ready |  |
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | design | ready |  |

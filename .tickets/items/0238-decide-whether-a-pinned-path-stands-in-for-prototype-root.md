@@ -2,8 +2,8 @@
 id: "0238"
 title: Make prototype levels 2 and 3 work inside a consuming project
 type: chore
-next: design
-status: ready
+next:
+status: active
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -16,7 +16,7 @@ relates: ["0208"]
 expects:
   - skills/prototype/SKILL.md
   - skills/prototype/assets/prototype-template.html
-ac_digest: 
+ac_digest:
 claimed_by:
 claimed_at:
 touches:
@@ -57,8 +57,8 @@ Or does the stop stay, with the message naming the minimal block to add?
 **One outcome is one ticket, even across many sessions**; its slices are worked in order, each about
 one develop session's work (`product-definition-conventions.md` → "Slice Vertically and Thinly").
 
-- [ ] S1 — decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3 — unspecified
-- [ ] S2 — the level-2 template keeps focus and plays enter animations once (0208) — unspecified
+- [ ] S1 — 0250 — decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3
+- [ ] S2 — 0251 — the level-2 template keeps focus and plays enter animations once (0208)
 
 
 ## Notes & decisions

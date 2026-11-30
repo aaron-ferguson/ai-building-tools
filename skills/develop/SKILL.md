@@ -586,6 +586,12 @@ condition to wait for is no runner **and** a clean `git status`, sustained over 
 
 ### A sliced ticket is worked a leg at a time
 
+**A slice is usually a child ticket** (0243). `./next develop` hands you the child, never its
+outcome, and you claim, build and hand it off like any ticket. Read the epic file for the outcome,
+the problem and the NFRs, and no other slice's file. One build leg per outcome runs at a time. The
+rest of this section is the legacy single-file shape: an item whose `## Progress` lines name no child
+id, until `./capture --split` migrates it.
+
 **A ticket carrying `## Progress` is one outcome worked across sessions** (`templates/item.md`): your
 work starts at the first unticked slice, and a leg is one or more consecutive slices. **Commit each
 slice as it lands** with a dated *Notes & decisions* line naming it and its SHA, so a killed leg loses

@@ -268,6 +268,18 @@ claim stays invisible until something is written inside it.
   pass, and a held one finishes its leg against the old contract first, at most one leg. This governs a
   session holding one item writing another; `queue`'s own operations on rows nobody holds — Add, Amend,
   Re-specify, `./withdraw`, `./reopen`, an *Absorbed* note, `./capture --restamp` — are unaffected.
+- **A slice is a child ticket, and this section applies to it as to any ticket** (0243). An outcome
+  with slices is an epic: its file holds the outcome, the problem, the NFRs and `## Progress`, and
+  each slice is its own item with `parent: "<epic>"`, its own claim, criteria and `ac_digest:`. Two
+  sessions can hold two slices of one epic at once, and neither writes the other's file or the epic.
+  **The epic is written only by `queue`, under `./claim <epic>`**, which holds the epic file alone and
+  neither refuses a slice's claim nor is refused by one. The exceptions are the scripts that keep it
+  consistent under the lock: `./capture` appends a slice's `## Progress` line, `./close` ticks it and
+  closes the epic on the last, and `./reopen` unticks it. **A session loads the epic plus the one slice
+  it holds**, and any sibling a `### Sibling consequences` entry names, never the whole family. Another
+  slice is another item, so a decision about it is a sibling consequence like any other. A single-file
+  sliced item from before this change is migrated by `./capture --split <id>` in one commit, while
+  nothing is held. Until then it reads, and hands off with `--slice`, as before.
 - **A stage finding a ticket at another stage refuses it** — `develop` skips `next: design`, `verify`
   refuses anything not `next: verify`. That field keeps two stages off one ticket.
 - **`verify` owns closing**, holding the verdict when it acts, so no green goes stale.
