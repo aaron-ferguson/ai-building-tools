@@ -569,3 +569,5 @@ work, which is Value: nothing degrades if it waits.
 - **Gap class in one round, directly below the mutation-mechanics row.** Tier 2: each extra round is a whole develop plus verify session (about USD 34 on one consumer slice). Below the mutation row because I would regret a false green more than an extra round.
 
 - **AC dischargeable by its slice and stage, directly below the gap-class row.** Tier 4: a stuck AC strands one ticket, it does not spread. Above 0128 on tie-breaker 4: size `s`, all projects.
+
+- **Conventions working-directory rung, below 0138.** Tier 5: unreproduced here, and the consumer doubts it still bites. At `next: design`, so it offers nothing to develop until decided.
