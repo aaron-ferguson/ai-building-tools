@@ -150,9 +150,12 @@ tells it from the primary.
 
 A claim committed on any other branch is one no session on the shared branch can see, so the
 single-holder guarantee stops at the branch: a design pass once claimed, decided and handed off on a
-`prototype/` branch while `main` still read the row as unclaimed and takeable. **`claim`, `handoff`,
-`close` and `reopen` refuse when the primary checkout is not on the shared branch**, and a detached
-`HEAD` counts as off it. They refuse, never warn, and write nothing and take no lock.
+`prototype/` branch while `main` still read the row as unclaimed and takeable. What the guarantee
+needs is that **no write passes a claim the shared branch already holds** (0257). So the nine
+lock-taking scripts, `claim`, `handoff`, `close`, `reopen`, `capture`, `drain`, `park`, `rank` and
+`withdraw`, **refuse on divergence, not on the branch's name.** A session writes on the one branch
+it was given, `main` or a harness-assigned `claude/*` branch, unless the shared branch carries
+backlog commits its `HEAD` lacks. They refuse, never warn, and write nothing and take no lock.
 
 The check is made **up front**, directly after the linked-worktree refusal and before the lock, so
 it lands at `./claim`, the first act of every stage, before the session has spent anything on the
@@ -162,10 +165,26 @@ row. The shared branch is resolved in this order, first hit wins, with no fetch:
 2. `origin/HEAD`, when it is a symbolic ref, without its `origin/`;
 3. `main`.
 
-**The fix is one line.** Switch to the branch the refusal names, or, if that branch is wrong for
-this project, write `shared_branch: <name>` into `config.yml`. There is no override flag: the key is
-the one way to name another branch. The check is about which branch, not how fresh it is. A `main`
-behind `origin/main` still claims (*A behind checkout fast-forwards only over backlog commits*).
+The scripts then read **two refs**, `refs/heads/<shared>` and `refs/remotes/origin/<shared>`. For
+each that exists, `git rev-list --count HEAD..<ref> -- <backlog directory>` above 0 refuses. A ref
+that does not exist is skipped, and where neither exists the write goes ahead. Commits outside the
+backlog directory never count. **A detached `HEAD` always refuses**, because a commit there is
+reachable from no branch (0083). Nothing fetches, so the remote-tracking ref is as fresh as the last
+`git fetch`: a `main` behind `origin/main` by backlog commits now refuses, where code-only commits
+still let it claim (*A behind checkout fast-forwards only over backlog commits*).
+
+**The fix is `git merge <ref>`**, which the refusal names with the ref and the count of backlog
+commits `HEAD` lacks. It keeps the session on its branch. The scripts never create, switch, fetch or
+push a branch, and the refusal never suggests one: one branch per session is enough.
+`shared_branch:` names *which* branch is shared, for a project whose shared branch is not `origin/HEAD`
+or `main`; it is no longer the only way to write on another one.
+
+**The accepted cost: a work branch's backlog commits are invisible to the shared branch until they
+are merged.** A claim made on `claude/x` holds against every session that later merges from or
+works on `claude/x`, and against no session reading only `main`. Two sessions on two work branches
+can therefore each claim the same row, and nothing here can see it. What keeps those commits from
+being lost is **pushing that branch** after each commit-bearing outcome, as sync that deploys
+nothing (`git-conventions.md`, *Pushing*). The push is a stage's act, never a lock-held script's.
 
 ## A behind checkout fast-forwards only over backlog commits
 
