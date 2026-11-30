@@ -27,6 +27,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0259 | Dispatch sprint stages detached so the harness's 2-hour background limit cannot kill them | develop | ready |  |
 | 0258 | Stop sprint preflight repairing a clean claude/* branch with git switch main | develop | ready |  |
 | 0128 | Reshape orchestrate into a sprint that plans, works and closes a slice | develop | ready |  |
+| 0260 | Let sprint-ledger record actuals when the run logged no estimate | design | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | design | ready |  |
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | design | ready |  |
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | design | ready |  |
