@@ -160,6 +160,3 @@ commands:
   e2e:
   lint:
   typecheck:
-
-# Backlog branch for this session, the user's decision 2026-11-30 (sprint off a claude/* branch).
-shared_branch: claude/dreamy-hamilton-hrhkfy
