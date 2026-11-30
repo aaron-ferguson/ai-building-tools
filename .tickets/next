@@ -401,9 +401,10 @@ usage: ./next [<stage> | --waiting | --drift | --ac-digest <id> [--check] | --fi
                      is still dispatchable a crossed findings gate DEFERS: the dispatch goes ahead
                      and one NOTE says so. The tail runs at the end of the scope, never in the
                      middle of it. With no --scope the gate waits for the end of the run instead.
-                     Given --scope, a takeable design row the scope does not name is stepped over
-                     with a NOTE, and every in-scope design row is dispatched before any develop
-                     gate: design first, then build.
+                     Given --scope, a takeable design, develop or verify row the scope does not
+                     name is stepped over with a NOTE, a develop gate admits only rows the scope
+                     names, and every in-scope design row is dispatched before any develop gate:
+                     design first, then build. A row --started names is finished regardless.
                      Given --scope, an in-scope waiting row is stepped over with a NOTE while other
                      in-scope work is takeable (exit 4 only when none is), and an out-of-scope
                      waiting or next: queue row is stepped over with a NOTE, never masking exit 5.
@@ -2561,6 +2562,13 @@ if [ "${1:-}" = "--drive" ]; then
         fi
         decide "$ESCALATE" "ESCALATE  $id is at next: queue — it has no acceptance criteria to build against, and specifying it is a person's call" ;;
       verify)
+        # 0252 FR2: given --scope, a verify row the scope does not name is stepped over, as an
+        # out-of-scope design row is. A row this run STARTED is finished whether or not the scope
+        # names it (FR6, 0131's finish-before-start), so `--started` exempts it.
+        if [ -n "$SCOPE" ] && ! contains_word "$id" "$SCOPE" && ! contains_word "$id" "$STARTED"; then
+          printf 'NOTE      %s is at next: verify outside the confirmed scope — stepping over it\n' "$id"
+          continue
+        fi
         # Batched only where this run developed it (0132 AC2): a row nobody here built is one
         # verdict in one session, whatever scope it shares with the rows around it.
         vbatch="$(verify_batch "$id")"
@@ -2580,6 +2588,13 @@ if [ "${1:-}" = "--drive" ]; then
         if sleg="$(started_leg)"; then
           dispatch_leg "$sleg"
         fi
+        # 0252 FR1: given --scope, a develop row the scope does not name is stepped over. Checked
+        # AFTER the two finish-before-start routes above, which finish what this run started whether
+        # or not the scope names it (FR6).
+        if [ -n "$SCOPE" ] && ! contains_word "$id" "$SCOPE"; then
+          printf 'NOTE      %s is at next: develop outside the confirmed scope — stepping over it\n' "$id"
+          continue
+        fi
         # 0188 FR5: design first, then build. An in-scope design row ranked below this gate is
         # dispatched before it, so a related row comes out of design and joins the gate rather than
         # being built and then rebuilt.
@@ -2598,7 +2613,13 @@ if [ "${1:-}" = "--drive" ]; then
           $(design_question "$(item_for "$sd_id")")"
           done
         fi
-        gate="$(gate_from "$id" "$(takeable_develop)" "$GATE_MAX_ROWS")"
+        # 0252 FR3: given --scope, the gate's joiners come from the in-scope rows only; with no
+        # --scope the pool is every takeable develop row, as before (FR5).
+        gpool="$(takeable_develop)"
+        if [ -n "$SCOPE" ]; then
+          gpool="$(for gp_id in $gpool; do if contains_word "$gp_id" "$SCOPE"; then printf '%s ' "$gp_id"; fi; done)"
+        fi
+        gate="$(gate_from "$id" "$gpool" "$GATE_MAX_ROWS")"
         PROPOSE_STAGE="develop"; PROPOSE_IDS="$gate"
         wait_on_design "$gate"
         findings_gate gate

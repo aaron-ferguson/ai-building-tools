@@ -4546,6 +4546,74 @@ out="$(run_next --drive)" && rc=0 || rc=$?
 assert_rc           "with nothing else, the waiting slice is escalated" "$rc" 4 "$out"
 assert_contains     "naming it"                                     "$out" 'ESCALATE  0011 is waiting on a person'
 
+echo "0252 AC1 — --scope steps over an out-of-scope develop row above the in-scope one"
+scaffold
+add_row 0001 'Outside the scope' develop ready ''
+add_row 0002 'In the scope'      develop ready ''
+add_ticket 0001 develop ready '[]' '' own/one.md
+add_ticket 0002 develop ready '[]' '' own/two.md
+seal
+out="$(run_next --drive --scope 0002)" && rc=0 || rc=$?
+assert_rc           "exits 0"                                       "$rc" 0 "$out"
+assert_contains     "a NOTE steps over 0001 as outside the scope"   "$(first_line "$out" 'NOTE      0001')" 'outside the confirmed scope'
+assert_contains     "and dispatches develop 0002"                   "$out" 'DISPATCH  develop 0002'
+assert_not_contains "never develop 0001"                            "$out" 'DISPATCH  develop 0001'
+
+echo "0252 AC5 — with no --scope, AC1's fixture dispatches develop 0001 as before"
+out="$(run_next --drive)" && rc=0 || rc=$?
+assert_contains     "DISPATCH  develop 0001"                        "$out" 'DISPATCH  develop 0001'
+assert_not_contains "with no NOTE about scope"                      "$out" 'outside the confirmed scope'
+
+echo "0252 AC2 — --scope steps over an out-of-scope verify row above the in-scope develop row"
+scaffold
+add_row 0001 'Outside the scope' verify  ready ''
+add_row 0002 'In the scope'      develop ready ''
+add_ticket 0001 verify  ready '[]' '' own/one.md
+add_ticket 0002 develop ready '[]' '' own/two.md
+seal
+out="$(run_next --drive --scope 0002)" && rc=0 || rc=$?
+assert_rc           "exits 0"                                       "$rc" 0 "$out"
+assert_contains     "a NOTE steps over 0001 as outside the scope"   "$(first_line "$out" 'NOTE      0001')" 'outside the confirmed scope'
+assert_contains     "and dispatches develop 0002"                   "$out" 'DISPATCH  develop 0002'
+assert_not_contains "and no verify dispatch"                        "$out" 'DISPATCH  verify'
+
+echo "0252 AC6 — a started out-of-scope verify row is still finished before start"
+out="$(run_next --drive --started 0001 --scope 0002)" && rc=0 || rc=$?
+assert_rc           "exits 0"                                       "$rc" 0 "$out"
+assert_contains     "DISPATCH  verify 0001"                         "$out" 'DISPATCH  verify 0001'
+assert_not_contains "and no develop gate first"                     "$out" 'DISPATCH  develop'
+
+echo "0252 AC3 — given --scope, an out-of-scope row sharing a file is left out of the gate"
+scaffold
+add_row 0001 'In the scope'      develop ready ''
+add_row 0002 'Shares the file'   develop ready ''
+add_ticket 0001 develop ready '[]' '' own/shared.md
+add_ticket 0002 develop ready '[]' '' own/shared.md
+seal
+out="$(run_next --drive --scope 0001)" && rc=0 || rc=$?
+assert_rc           "exits 0"                                       "$rc" 0 "$out"
+assert_eq           "the gate is 0001 alone"                        "$(first_line "$out" 'DISPATCH  develop')" 'DISPATCH  develop 0001'
+
+echo "0252 AC5 — with no --scope, AC3's fixture gates both rows as before"
+out="$(run_next --drive)" && rc=0 || rc=$?
+assert_eq           "the gate is 0001 and 0002"                     "$(first_line "$out" 'DISPATCH  develop')" 'DISPATCH  develop 0001 0002'
+
+echo "0252 AC4 — a scope with nothing left ends the walk rather than dispatching an out-of-scope row"
+scaffold
+add_row 0001 'Outside the scope' develop ready ''
+add_ticket 0001 develop ready '[]' '' own/one.md
+seal
+out="$(run_next --drive --scope 9999)" && rc=0 || rc=$?
+assert_rc           "below the threshold it exits 3"                "$rc" 3 "$out"
+assert_contains     "COMPLETE"                                      "$out" 'COMPLETE'
+assert_not_contains "with no DISPATCH"                              "$out" 'DISPATCH'
+set_threshold 1
+add_findings "$(printf -- '- 2026-01-02 — one entry.')"
+seal
+out="$(run_next --drive --scope 9999)" && rc=0 || rc=$?
+assert_rc           "at the threshold it exits 5"                   "$rc" 5 "$out"
+assert_not_contains "and no develop dispatch"                       "$out" 'DISPATCH  develop'
+
 echo
 echo "$PASS passed, $FAIL failed"
 TALLIED=1
