@@ -15,7 +15,6 @@ blocked_by: []
 relates: []
 expects:
   - skills/verify/SKILL.md
-  - ../ai-building-conventions/testing-conventions.md
 claimed_by:
 claimed_at:
 touches:
