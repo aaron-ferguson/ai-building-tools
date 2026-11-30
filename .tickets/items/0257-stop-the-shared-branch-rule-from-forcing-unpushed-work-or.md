@@ -2,8 +2,8 @@
 id: "0257"
 title: Stop the shared-branch rule from forcing unpushed work or gated main pushes on feature-branch sessions
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -40,30 +40,10 @@ expects:
   - tests/rank.test.sh
   - tests/withdraw.test.sh
   - tests/sprint.test.sh
-claimed_by: "e1cf"
-claimed_at: 2026-11-30T07:23:16Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/templates/claim
-  - skills/queue/templates/close
-  - skills/queue/templates/handoff
-  - skills/queue/templates/reopen
-  - skills/queue/templates/capture
-  - skills/queue/templates/drain
-  - skills/queue/templates/park
-  - skills/queue/templates/rank
-  - skills/queue/templates/withdraw
-  - references/CONCURRENCY.md
-  - tests/claim.test.sh
-  - tests/close.test.sh
-  - tests/handoff.test.sh
-  - tests/reopen.test.sh
-  - tests/capture.test.sh
-  - tests/drain.test.sh
-  - tests/park.test.sh
-  - tests/rank.test.sh
-  - tests/withdraw.test.sh
-  - tests/shared-branch.test.sh
-slice:
+slice: S4
 ac_digest: AC1=f621f724 AC2=0257883a AC3=442ab976 AC4=ea633f93 AC5=67c743c7 AC6=967bb32c AC7=28d0f814 AC8=7617aa4d AC9=d6fb284c
 ---
 
@@ -203,3 +183,8 @@ and is **not** carried here; see *Out of scope*.)
 - 2026-11-30 design d0e1 — **Decision recorded: Option A** (the person's choice above), rejecting B (gives up the 0235 protection: two branches in one checkout each carry their own claims), C (a migration for a case no finding reports) and D (a config line that flips on every branch move). **Re-verified 2026-11-30:** all nine templates carry the `copy-begin: shared-branch` block (`skills/queue/templates/claim:169-206`), kept identical by `tests/declared-copies.test.sh`, and nothing in them fetches or pushes. Every one of the nine has its own `tests/<script>.test.sh` naming `shared_branch`, so `expects:` now lists all nine. Observed in this checkout, on `claude/dreamy-hamilton-hrhkfy`: `git rev-list --count HEAD..main -- .tickets` = 0, `HEAD..origin/main` = 0, and `origin/HEAD` is unset. So under FR8 this session writes with no `shared_branch:` key. That is the result the person asked for.
 - 2026-11-30 design d0e1 — **How the person's goals map to criteria.** *Protect main / never trigger production:* FR11 and AC9 make a `main` push the gated step, and S2's AC1 keeps deploying, shared and ungraded branches "ask". *One branch per cloud session:* FR9, AC4 (branch list unchanged) and AC5 (no switch in the remedy) cover it, and FR11 drops the switch-to-`main` instruction. *Push regularly:* S2's AC2 makes the supervisor push after each commit-bearing outcome, FR11 and AC9 do the same for a standalone session, and FR10 says why: work-branch commits exist only there until merged. Scripts stay push-free. A push is a stage's act, graded by `git-conventions.md` *Pushing*, not something a lock-held script does.
 - 2026-11-30 design d0e1 — **Accounting against the existing criteria.** AC1, AC2: confirmed unchanged; they already carry the push goal. AC3: confirmed. Its "would refuse" test is now FR8's same `rev-list` count, so it needs no rewording. Added: FR8–FR11 and AC4–AC9. FR1, FR2 and FR6 still stand, with FR8–FR11 naming their mechanism. `qa_level: unit` and `close_by: verify` re-read and kept: S1 is script behaviour under `tests/*.test.sh`, and S2–S4 are prose read against their ACs. No new prose guard, per `CLAUDE.md` *Tests*. Cross-check: no AC forbids what an FR requires. AC7 rewrites the 0242 AC70 assertions that FR9 makes stale rather than deleting them. No detector is specified, so none was run. **No sibling consequences:** 0252 and 0240 hold `skills/sprint/SKILL.md`, `CHANGELOG.md` and `tests/sprint.test.sh` by prediction, and none of their criteria changes. This row only needs to wait its turn for those files at `develop`.
+- 2026-11-30 develop e1cf — **S1 built** (`c481965`, `b3a160f`). The `copy-begin: shared-branch` block in all nine templates refuses on divergence: for each of `refs/heads/<shared>` and `refs/remotes/origin/<shared>` that exists, `git -C "$DIR" rev-list --count HEAD..<ref> -- .` above 0, the pathspec `.` being the backlog directory because `-C "$DIR"` makes it the cwd. A detached `HEAD` is tested first and always refuses. The message reads `refusing to <verb> <id>: '<ref>' has <n> backlog commit(s) this checkout's HEAD lacks, and the shared branch is '<sb>'` then `bring them in with: git merge <ref>, then re-run`. `tests/declared-copies.test.sh` green over the nine.
+- 2026-11-30 develop e1cf — **Tests, and their red against the old name check (run, not reasoned).** `tests/claim.test.sh` carries the full set: AC4 (work branch, nothing to merge: exits 0, commit on `work`, `main` unmoved, branch list unchanged; and a `main` commit outside the backlog dir is no divergence), AC5 (count `1`, `git merge main`, no `git switch`/`checkout -b`, no commit, byte-identical backlog, no lock; exits 0 after `git merge main`), AC6 (`origin/main` ahead with local `main` behind, then with no local `main`: both refuse naming `origin/main`; neither ref: writes; detached: refuses), and the 0242 AC70–AC74 cases rewritten to the divergence form, not deleted (AC7). Each of the other eight suites' existing off-branch case was rewritten to diverge `main` first, assert FR9's message and no switch, then `git merge main` and assert exit 0, `HEAD` still on the work branch and the branch list unchanged (AC4/AC5 per script). Copying the new test files into a worktree at `8de3000`'s templates (pre-change) and running them: claim 19 failed, close/handoff/reopen/capture/drain/rank/withdraw 4 each, park 5 — every new 0257 case red; all green on the new templates.
+- 2026-11-30 develop e1cf — **S2–S4 built** (`719aa38`, `8b782b7`, `779af85`, `a4a0b45`). Sprint Step 4 gains the push-after-outcome paragraph (sync → push before next dispatch; deploying, shared or ungraded → no push, one escalation per run); Step 8's bullet now gates only a push `git-conventions.md` *Pushing* gates; the description and run-end line say "gated push". `develop`, `verify` and retro's durability bullet defer to the same rule. queue Step 0 gains the branch check before re-copy. `CLAUDE.md` *Concurrency* sentence replaced per FR11; four `## Unreleased` notes. **`tests/skill-size.test.sh` re-argued** `skills/sprint/SKILL.md` (75984) and `skills/queue/SKILL.md` (54095): both sat within 262 and 34 bytes of their margins, and each new paragraph is on the main path. 0035 FR6 reds a four-digit run in a reason, so the sprint reason names no ticket id (`8b782b7`). No new prose guard (`CLAUDE.md`, *Tests*): AC1–AC3, AC8, AC9 are readings.
+- 2026-11-30 develop e1cf — **This repo's own `.tickets/` scripts re-copied** (`121dc9b`): `tests/backlog-scripts-installed.test.sh` reds on a copy differing from its template. Here `HEAD..main -- .tickets` and `HEAD..origin/main -- .tickets` are both 0 and `origin/HEAD` is unset, so **`shared_branch:` in `.tickets/config.yml` is no longer needed** on this checkout; left in place for the person to remove, per the dispatch.
+- 2026-11-30 develop e1cf — **Not changed, and staled by this ticket: `skills/sprint/preflight` (0246) still prints `REPAIR git switch main` for a clean `claude/*` branch and switches under `--repair`** (`tests/sprint-preflight.test.sh` AC1). That contradicts FR11's "a `claude/*` assignment is no longer a reason to switch to `main`" and the person's one-branch goal, but no FR or AC here names it, so it was left for a row; parked in `FINDINGS.md`. Also `CHANGELOG.md`'s 0.9.53 0246 note describes that repair. Whole suite green at `121dc9b` (51 files, clean tree but this item).
