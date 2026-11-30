@@ -2,8 +2,8 @@
 id: "0252"
 title: Make ./next --drive --scope step over out-of-scope develop and verify rows as it does design rows
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 size: m
@@ -19,10 +19,11 @@ expects:
   - skills/sprint/SKILL.md
   - tests/sprint.test.sh
   - CHANGELOG.md
-claimed_by: "6093"
-claimed_at: 2026-11-30T07:09:46Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=784b1b84 AC2=ddb606a7 AC3=66c510f6 AC4=d1325ede AC5=bb3f7bc3 AC6=a58fe132 AC7=9d13474a AC8=52454757
+closed: 2026-11-30
 ---
 
 ## Problem
@@ -110,32 +111,32 @@ remained in scope (the person's account, 2026-11-29).
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture with develop row 0001 above develop row 0002, disjoint `expects:`, when
+- [x] AC1 — Given a fixture with develop row 0001 above develop row 0002, disjoint `expects:`, when
   `./next --drive --scope 0002` runs, then it exits 0, prints a `NOTE      0001` line containing
   `outside the confirmed scope`, and prints `DISPATCH  develop 0002`. Red: remove the develop-arm
   scope check, and it prints `DISPATCH  develop 0001`. (`tests/next.test.sh`)
-- [ ] AC2 — Given verify row 0001 above develop row 0002, when `./next --drive --scope 0002` runs,
+- [x] AC2 — Given verify row 0001 above develop row 0002, when `./next --drive --scope 0002` runs,
   then it prints a `NOTE      0001` line containing `outside the confirmed scope` and `DISPATCH
   develop 0002`, and no `DISPATCH  verify`. Red: remove the verify-arm scope check.
   (`tests/next.test.sh`)
-- [ ] AC3 — Given develop rows 0001 and 0002 sharing one `expects:` path, when `./next --drive --scope
+- [x] AC3 — Given develop rows 0001 and 0002 sharing one `expects:` path, when `./next --drive --scope
   0001` runs, then the `DISPATCH  develop` line names 0001 and not 0002. Red: form the gate over the
   unfiltered `takeable_develop`. (`tests/next.test.sh`)
-- [ ] AC4 — Given develop row 0001 and `--scope 9999` (a confirmed id with no row, the run's scope
+- [x] AC4 — Given develop row 0001 and `--scope 9999` (a confirmed id with no row, the run's scope
   finished), with the findings buffer below threshold, when `./next --drive --scope 9999` runs, then
   it exits 3 with `COMPLETE` and no `DISPATCH`; with the buffer at threshold, it exits 5. Red: let the
   develop arm dispatch 0001, which exits 0. (`tests/next.test.sh`)
-- [ ] AC5 — Given AC1's and AC3's fixtures, when `./next --drive` runs with no `--scope`, then AC1's
+- [x] AC5 — Given AC1's and AC3's fixtures, when `./next --drive` runs with no `--scope`, then AC1's
   prints `DISPATCH  develop 0001` with no `outside the confirmed scope` NOTE, and AC3's names both 0001
   and 0002. Red: apply the filter when `SCOPE` is empty. (`tests/next.test.sh`)
-- [ ] AC6 — Given a verify row 0001 out of scope and `--started 0001 --scope 0002`, when `--drive`
+- [x] AC6 — Given a verify row 0001 out of scope and `--started 0001 --scope 0002`, when `--drive`
   runs, then it prints `DISPATCH  verify 0001` (finish before start). Red: apply the scope filter
   inside `started_verify`. (`tests/next.test.sh`)
-- [ ] AC7 — Given `.tickets/next` and `skills/queue/templates/next`, when compared byte for byte, then
+- [x] AC7 — Given `.tickets/next` and `skills/queue/templates/next`, when compared byte for byte, then
   they are identical, and `./next --help`'s `--scope` paragraph names develop and verify rows. The
   comparison is `tests/backlog-scripts-installed.test.sh`'s; the help text is a reading. Red: either
   copy left behind.
-- [ ] AC8 — Given `skills/sprint/SKILL.md` and `CHANGELOG.md`, when read, then no step tells the
+- [x] AC8 — Given `skills/sprint/SKILL.md` and `CHANGELOG.md`, when read, then no step tells the
   supervisor to drop an out-of-scope row `--drive` named, the scope paragraph says `--drive` leaves
   them out, and `## Unreleased` names the change. A reading (`CLAUDE.md`, *Tests*). Red: the old
   drop instruction left in place.
@@ -156,6 +157,53 @@ remained in scope (the person's account, 2026-11-29).
 - `--propose`'s plan, which is drawn before a scope exists.
 
 ## QA evidence  *(written by `verify`, never by `queue` or `develop`)*
+
+**Verdict: PASS** — 2026-11-30, verify token 6093, sprint run-20261130T062412Z. Copy executed: the repo
+copy (`skills/queue/templates/next` via `tests/next.test.sh`'s `NEXT_SRC`, and `.tickets/next`); the
+installed skill 0.9.53 ran this verify session only.
+
+Conventions: ../ai-building-conventions (resolved from `.tickets/config.yml` `conventions.path`)
+
+Command (`commands.unit_by_file`, since this session held two tickets): `for t in tests/*.test.sh; do "$t" || true; done`
+— 51 files, every tally `0 failed`; `tests/next.test.sh: 873 passed, 0 failed`,
+`tests/sprint.test.sh: 389 passed, 0 failed, 0 skipped`, `tests/backlog-scripts-installed.test.sh: 106 passed, 0 failed`.
+`./next --ac-digest 0252 --check`: `0252: ac_digest matches`.
+
+Tree: `git status --porcelain` empty at Step 2 and after the last check, so the dirty set is empty and
+the intersection with the evidence set is empty — not advisory.
+
+Mutations were run in a detached worktree of `HEAD` (`baf899d`), never the shared checkout, over a slice of
+`tests/next.test.sh` (its lines 1–415, its `first_line` helper, and the 0252 cases): control `25 passed, 0 failed`
+before and after; every mutation's diff was non-empty and was applied to `skills/queue/templates/next`, the copy the harness installs.
+
+**Clause table**
+
+| AC | Given | Predicate | Object / qualifier |
+|---|---|---|---|
+| AC1 | develop 0001 above develop 0002, disjoint `expects:` | `--drive --scope 0002` exits 0 | NOTE 0001 `outside the confirmed scope`; `DISPATCH  develop 0002` |
+| AC2 | verify 0001 above develop 0002 | `--drive --scope 0002` | NOTE 0001 `outside the confirmed scope`; `DISPATCH  develop 0002`; no `DISPATCH  verify` |
+| AC3 | develop 0001, 0002 sharing one `expects:` | `--drive --scope 0001` | DISPATCH names 0001, not 0002 |
+| AC4 | develop 0001, `--scope 9999`; buffer below / at threshold | exits 3 `COMPLETE`, no DISPATCH / exits 5 | — |
+| AC5 | AC1's and AC3's fixtures, no `--scope` | `--drive` | `DISPATCH  develop 0001`, no NOTE; gate `0001 0002` |
+| AC6 | out-of-scope verify 0001, `--started 0001 --scope 0002` | `--drive` | `DISPATCH  verify 0001` |
+| AC7 | `.tickets/next` vs template; `--help` | byte-identical; `--scope` paragraph | names develop and verify rows |
+| AC8 | `skills/sprint/SKILL.md`, `CHANGELOG.md` | read | no drop instruction; `--drive` leaves them out; `## Unreleased` entry |
+
+| AC / NFR | How checked | Result |
+|---|---|---|
+| AC1 | `tests/next.test.sh` "0252 AC1"; mutation M1 (develop-arm scope check deleted) → slice `19 passed, 6 failed` (NOTE, `DISPATCH  develop 0002`, never 0001, and AC4's three below-threshold asserts) | PASS |
+| AC2 | "0252 AC2"; M2 (verify-arm check `if false`) → `22 passed, 3 failed` (NOTE, develop 0002, no verify dispatch) | PASS |
+| AC3 | "0252 AC3"; M3 (gate over unfiltered `takeable_develop`) → `24 passed, 1 failed` (the gate is 0001 alone) | PASS |
+| AC4 | "0252 AC4"; M1 reds the below-threshold half (exit 3, `COMPLETE`, no DISPATCH). **The exit-5 half is not moved by the AC's own named mutation**: with the develop check deleted, `findings_gate gate` fires before the dispatch and exits 5 anyway. At the AC's altitude, M8 (end-of-walk `findings_gate complete` deleted) → `24 passed, 1 failed` ("at the threshold it exits 5"), so the half is guarded | PASS |
+| AC5 | "0252 AC5" ×2; M4a (pool filter applied with `SCOPE` empty) → `24 passed, 1 failed` (gate 0001 0002); M4b (develop-arm `[ -n "$SCOPE" ]` guard removed) → `22 passed, 3 failed` | PASS |
+| AC6 | "0252 AC6" three fixtures; M5 (scope filter inside `started_verify_pool`) → `23 passed, 2 failed` (below the gate); M6 (`--started` exemption dropped from verify arm) → `23 passed, 2 failed` (alone) | PASS |
+| AC7 | `diff -q skills/queue/templates/next .tickets/next` → identical; `tests/backlog-scripts-installed.test.sh` 106/0; `./next --help` reads "a takeable design, develop or verify row the scope does not name is stepped over with a NOTE, a develop gate admits only rows the scope names" (a reading) | PASS |
+| AC8 | Read `skills/sprint/SKILL.md` *A designed ticket the confirmed scope does not name…*: "`--drive` leaves every other row out … the `DISPATCH` line is dispatched as printed and never trimmed by hand"; `grep -niE 'drop\|trim'` over the file finds no other drop instruction. `CHANGELOG.md` `## Unreleased` carries the 0252 entry (a reading) | PASS |
+| NFR Progressive delivery | M4a/M4b above red the no-scope fixtures; `progressive-delivery-conventions.md` *Deploy Is Not Release* — the change is reachable only by passing `--scope` | PASS, guarded |
+| NFR Observability | M7 (develop NOTE `printf` deleted, silent `continue`) → `24 passed, 1 failed`; verify NOTE reds under M2. `observability-conventions.md` *Structured Logs* — each NOTE names the entity id and the reason | PASS, guarded |
+| NFR Documentation | AC7/AC8 readings; `documentation-conventions.md` | PASS, unguarded (readings) |
+| Newly reachable | A develop/verify row is now skipped under `--scope`; a started row is still finished (AC6), and an emptied scope ends at `COMPLETE`/exit 5, never exit 0 (AC4). No destructive path opened | — |
+| Always-on (`CONVENTIONS_CORE.md`) | TDD cases present; no secrets, PII or egress; commits carry the trailer | PASS |
 
 ## Notes & decisions
 
