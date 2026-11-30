@@ -24,6 +24,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
 | 0256 | Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it | develop | ready |  |
+| 0258 | Stop sprint preflight repairing a clean claude/* branch with git switch main | develop | ready |  |
 | 0128 | Reshape orchestrate into a sprint that plans, works and closes a slice | develop | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | design | ready |  |
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | design | ready |  |
