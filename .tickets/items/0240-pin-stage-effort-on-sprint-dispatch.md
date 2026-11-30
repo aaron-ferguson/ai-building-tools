@@ -176,3 +176,43 @@ high, xhigh, max)`.
   and sprint Step 5's ledger prose, so they run adjacent; 0254 is the harvest's `RATES`, a separate
   file; 0255 decides on the figures the first three make measurable, so it goes last. 0128 became a
   ranked epic to hold them (its *Notes & decisions*).
+- **2026-11-30 (develop, token 3e4e, sprint run-20261130T062412Z) — built** in `5457ed0` (`effort`
+  mode, `Effort` column, both configs, tests) and `09f5b69` (sprint Step 3/5/7 prose, CHANGELOG,
+  template block moved).
+  - **Taken by explicit id over a higher row.** After 0252's hand-off `./next develop` offered
+    0256 (rank above 0240). The dispatch named this gate as 0252 + 0240, and 0256 was not in it, so
+    0240 was taken as dispatched.
+  - **`Effort` is the LAST window-table column**, so every existing substring guard on the
+    `| <sid> | <stage> | … | USD |` rows and the total/average rows (0041 AC16) still holds; total
+    and average get an empty `Effort` cell. Effort is keyed by the dispatch event's `session_id`,
+    the same key `sessions_of` builds windows from (0173), and an empty or non-string `effort` reads
+    `unrecorded`. Older `LEDGER.md` blocks keep their five-column header; nothing parses them.
+  - **The template's block sits ABOVE `stage_budget_usd:`, not below it.** Placed below, the
+    `sprint.test.sh` AC26 guard (an awk that treats every `#` line after `stage_budget_usd:` as
+    inside that block) read the digits in the new comment ("0240") as a shipped cap figure, and
+    went red on a correct config. Moving the block kept the guard unchanged. In `.tickets/config.yml`
+    it follows the budget block's TAIL SCALING comment, which no guard reads that way.
+  - **The repo config's comment cites the host's `effortLevel: medium`** as the ticket's Problem
+    recorded it (read 2026-11-26); not re-read this session (a cloud host, not the recording one).
+  - **Mutations, each run once against the committed files** (`tests/sprint-ledger.test.sh`,
+    control 343/0, all run):
+
+    | Mutation | AC | Result |
+    |---|---|---|
+    | `effort` prints constant `medium` | AC1 | red (1) |
+    | value check reduced to "key present" | AC2 | red (8) |
+    | a missing stage defaults to `medium` | AC3 | red (3) |
+    | missing block refuses | AC4 | red (2) |
+    | missing block prints `medium` | AC4 | red (1) |
+    | `Effort` column read as constant `high` | AC5 | red (1) |
+    | `queue:` line deleted from the template | AC6 | red (1) |
+    | `retro:` line deleted from `.tickets/config.yml` | AC6 | red (1) |
+
+    AC2's "nothing on stdout" half was already green before the build (the unknown mode printed
+    nothing), so it only bites with the value check removed.
+  - **AC7/AC8 (readings):** Step 3's dispatch block passes `--effort "$STAGE_EFFORT"`, and the bullet
+    after `--model` says it comes from `effort --stage` and the flag is omitted on `inherit`; Step 7's
+    resume passes the `--effort` the session's `dispatch` event recorded; Step 5's
+    `scope_confirmed`/`dispatch` paragraph says every `dispatch` event carries `effort`, the level or
+    `inherit`. `CHANGELOG.md` `## Unreleased` names `stage_effort:` and says a project without it
+    dispatches exactly as before.
