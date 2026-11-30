@@ -174,6 +174,68 @@ and is **not** carried here; see *Out of scope*.)
 
 ## QA evidence  *(written by `verify`, never by `queue` or `develop`)*
 
+**PASS** — verify 2a7f, 2026-11-30, at `ad8e82f` (claim commit over develop's `c52a49a`), closing
+leg (slice S4). Repo copy is the authority; the executing verify skill was the installed 0.9.53 copy.
+
+Conventions: ../ai-building-conventions
+Command: `for t in tests/*.test.sh; do "$t" || true; done` (`commands.unit_by_file`; `qa_level: unit`, lint/typecheck unconfigured). All 51 files tallied `0 failed`.
+`./next --ac-digest 0257 --check`: `0257: ac_digest matches`.
+Dirty set at Step 2: empty. At verdict: empty. Intersection empty → not advisory.
+
+Mutations (run by this pass, applied to all nine committed templates, restored by path, diff confirmed non-empty each time; control run green afterwards: claim 254/0, close 353/0, handoff 300/0, reopen 136/0, capture 165/0, drain 101/0, park 120/0, rank 76/0, withdraw 92/0, declared-copies 26/0):
+
+| Mutation | Suites run | Result |
+|---|---|---|
+| M1 pre-change name check (templates from `8de3000`) | all nine | red in each: claim 19, close/handoff/reopen/capture/drain/rank/withdraw 4, park 5 failed |
+| M2 count never refuses | all nine | red in each (4–20 failed: "exits 1", "names main and the count", "changes nothing and leaves no lock") |
+| M3 remedy says `git switch` | all nine | red in each ("names git merge main", "never suggests a switch") |
+| M4 `refs/remotes/origin/<sb>` dropped from the loop | claim | 6 failed ("with local main behind it exits 1", "naming origin/main") |
+| M5 a missing ref refuses | claim | ABORTED, 120 failed (every no-key `main` case) |
+| M6 detached HEAD allowed | claim | 3 failed ("names the detached HEAD", "no commit is added") |
+| M7 count dropped from the message | claim | 6 failed |
+| M8b write creates a branch (inside the function) | all nine | red in each ("the branch list is unchanged") |
+| M9b write switches to `main` (inside the function) | close handoff reopen capture drain rank withdraw (claim, park via M9) | red in each ("HEAD is still feature/side"; claim "the claim commit lands on work") |
+| M10 refusal prints but writes anyway | claim | 9 failed ("no commit is added", "byte-identical") |
+| M11 one copy of the block differs (rank) | declared-copies | 2 failed ("block shared-branch differs") |
+
+A first M8 placement (a top-level line after `copy-end`, outside the function) stayed green in close's suite. That came from where the line was placed, not from a gap: at that point the script had not yet set `$DIR`. Placed inside the function (M8b), it went red in all nine.
+
+Clause table (AC4–AC7 behavioural; plural "each of the nine" rows were swept across all nine suites):
+
+| AC | Clause | Guard / reading | Result |
+|---|---|---|---|
+| AC1 | sprint Step 8, retro durability, every stage push rule defer to *Pushing* | reading: `skills/sprint/SKILL.md:994-998`, `skills/retro/SKILL.md:358-361`, `skills/develop/SKILL.md:683`, `skills/verify/SKILL.md:506`; grep of all `skills/*/SKILL.md` and `references/*.md` for push rules finds no other blanket rule | pass |
+| AC1 | gated cases (deploying, shared, ungraded) still need approval | sprint:997 and retro:359 name all three; develop/verify exempt only a sync-graded push | pass |
+| AC2 | sync-graded branch → push before next dispatch | reading `skills/sprint/SKILL.md:674-680` | pass |
+| AC2 | deploying branch → one escalation, no push | same paragraph: "push nothing, escalate once per run" | pass |
+| AC3 | refusing branch → re-copy nothing, escalate naming both branches; check runs first | reading `skills/queue/SKILL.md:120-125` ("Run that check first") | pass |
+| AC3 | accepted branch → re-copy as before | same: "Where it accepts, re-copy." | pass |
+| AC4 | Given work cut from main, no key, no divergence | fixtures in each `tests/<nine>.test.sh` | pass, M1 red |
+| AC4 | each of the nine exits 0, commit on work | M1, M9/M9b red in all nine | pass |
+| AC4 | branch list unchanged | M8b red in all nine | pass |
+| AC5 | refuses non-zero before lock, changes nothing | M2, M10 red | pass |
+| AC5 | stderr names main, count 1, `git merge main`; no switch/checkout -b | M3, M7 red | pass |
+| AC5 | after `git merge main` exits 0 | M9b ("after git merge main it exits 0" cases) / M1 | pass |
+| AC6 | origin/main ahead (local behind or absent) refuses naming origin/main | M4 red | pass |
+| AC6 | neither ref → writes | M5 red | pass |
+| AC6 | detached HEAD refuses | M6 red | pass |
+| AC7 | no-key `main` cases still pass; 0242 AC70 rewritten, not deleted | full suite green; M5 reds them; `git diff 8de3000 -- tests/claim.test.sh` shows AC70–AC74 rewritten | pass |
+| AC7 | declared-copies green over nine | M11 red | pass |
+| AC8 | CONCURRENCY section states divergence check, both refs, detached refusal, `git merge`, never create/switch/push, accepted cost + push | reading `references/CONCURRENCY.md:151-187`, matched against the shipped block in `skills/queue/templates/claim` | pass |
+| AC9 | CLAUDE.md one branch, no new branch, push after outcome, main only via release/approval, no claude/* switch | reading `CLAUDE.md:91-98`; "Work on `main`, and push to `main`" count 0 | pass |
+| AC9 | four Unreleased notes (FR1/FR8, FR3, FR4, FR5) | reading `CHANGELOG.md` `## Unreleased`, first four bullets | pass |
+
+NFRs:
+
+| Row | Check | Result |
+|---|---|---|
+| Security | sprint Step 4/8 text read: deploying, shared and ungraded → no push, escalate; ungraded = deploying per `git-conventions.md` *Pushing* | holds. **Unguarded**: prose only, and no sprint fixture exists (`CLAUDE.md` *Tests*: no new prose guard) |
+| Progressive delivery | no-key `main` cases in claim/close/handoff/reopen/capture | holds and guarded (M5 reds 120) |
+| Documentation | four Unreleased notes present; CONCURRENCY matches block | holds. The `tools/release --bump` refusal on an empty Unreleased is guarded by that tool's own suite, not by this ticket |
+| Always-on (`CONVENTIONS_CORE.md`) | no company material, repo-relative paths, no secrets in diff | holds |
+
+Noted, not failing: `skills/sprint/preflight` still repairs a `claude/*` branch with `git switch main`. That contradicts the person's one-branch goal. It is in `expects:`, but no AC covers it. develop parked it in `FINDINGS.md` (`1aaf42b`).
+
 ## Notes & decisions
 
 - 2026-11-30 queue — **Minted, not amended.** Searched the open rows' outcomes (0252, 0256, 0128, 0238, 0214, 0069, 0070, 0138, 0239): none is about which branch the backlog is written on or the push grade, so this outcome has no home. Filed at the person's request in sprint run-20261130T062412Z, so the held-finding rule (`CLAUDE.md`, *Where toolkit work comes from*) does not hold it.
