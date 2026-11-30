@@ -565,3 +565,5 @@ work, which is Value: nothing degrades if it waits.
 ## 2026-11-30 queue — findings sweep (tail of run-20261130T062412Z): four rows from the consumer proposals file
 
 - **Mutation mechanics below 0258, above 0128.** Tier 2, Compounding: each shape publishes a guard as holding when it does not — verify's evidence silently wrong — and every project's verify inherits it. Below 0259/0258, which kill or misroute sprints today; above 0128, which is Value.
+
+- **Gap class in one round, directly below the mutation-mechanics row.** Tier 2: each extra round is a whole develop plus verify session (about USD 34 on one consumer slice). Below the mutation row because I would regret a false green more than an extra round.
