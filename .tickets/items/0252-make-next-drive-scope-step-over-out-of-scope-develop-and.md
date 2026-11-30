@@ -3,7 +3,7 @@ id: "0252"
 title: Make ./next --drive --scope step over out-of-scope develop and verify rows as it does design rows
 type: bug
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 size: m
@@ -19,9 +19,15 @@ expects:
   - skills/sprint/SKILL.md
   - tests/sprint.test.sh
   - CHANGELOG.md
-claimed_by:
-claimed_at:
+claimed_by: "3e4e"
+claimed_at: 2026-11-30T06:45:33Z
 touches:
+  - skills/queue/templates/next
+  - .tickets/next
+  - tests/next.test.sh
+  - skills/sprint/SKILL.md
+  - tests/sprint.test.sh
+  - CHANGELOG.md
 ac_digest: AC1=784b1b84 AC2=ddb606a7 AC3=66c510f6 AC4=d1325ede AC5=bb3f7bc3 AC6=a58fe132 AC7=9d13474a AC8=52454757
 ---
 
