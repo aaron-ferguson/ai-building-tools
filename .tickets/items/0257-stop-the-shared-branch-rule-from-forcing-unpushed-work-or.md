@@ -2,8 +2,8 @@
 id: "0257"
 title: Stop the shared-branch rule from forcing unpushed work or gated main pushes on feature-branch sessions
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -40,11 +40,12 @@ expects:
   - tests/rank.test.sh
   - tests/withdraw.test.sh
   - tests/sprint.test.sh
-claimed_by: "2a7f"
-claimed_at: 2026-11-30T07:46:15Z
+claimed_by:
+claimed_at:
 touches:
 slice: S4
 ac_digest: AC1=f621f724 AC2=0257883a AC3=442ab976 AC4=ea633f93 AC5=67c743c7 AC6=967bb32c AC7=28d0f814 AC8=7617aa4d AC9=d6fb284c
+closed: 2026-11-30
 ---
 
 ## Problem
@@ -143,22 +144,22 @@ and is **not** carried here; see *Out of scope*.)
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given sprint Step 8, retro's durability rule and every stage text that states a push rule, when each is read against `git-conventions.md` *Pushing*, then none forbids a push that rule grades as sync, and each gated case (deploying branch, shared branch, ungraded branch) still requires approval. Red: any of those texts still saying "never pushes … without the user approving" with no carve-out for a sync-graded branch, or a carve-out that drops the ungraded → ask case.
-- [ ] AC2 — Given a sprint run on a work branch whose Environments block grades it sync, when a stage outcome carries commits, then the supervisor's Step text directs a push of that branch before the next dispatch; and given the same run on a branch graded as deploying, then it directs one escalation and no push. Red: a supervisor text that pushes in the deploying case, or that leaves the sync case unpushed.
-- [ ] AC3 — Given a backlog whose scripts differ from the installed templates and whose re-copied scripts would refuse on the current branch, when queue Step 0 runs, then it re-copies nothing and escalates naming both branches; and given the same backlog on a branch the scripts accept, then it re-copies as before. Red: Step 0 text that re-copies before the branch check, or that escalates in the accepted-branch case.
-- [ ] AC4 — Given a fixture checkout on a branch `work` cut from `main`, with no `shared_branch:` key and no backlog commits on `main` that `work` lacks, when each of `claim`, `close`, `handoff`, `reopen`, `capture`, `drain`, `park`, `rank` and `withdraw` makes its ordinary write, then it exits 0 and its commit lands on `work`, and `git branch --list` afterwards names the same branches as before. Red: any of the nine refusing with "is shared on 'main'", or a run that adds or switches a branch; each case proven red against the pre-change name check.
-- [ ] AC5 — Given the same fixture after a backlog commit lands on `main` that `work` lacks, when each of the nine scripts runs, then it exits non-zero before taking the lock and changes nothing. Its stderr names `main`, the count `1`, and `git merge main`, and contains neither `git switch` nor `checkout -b`. Given `git merge main` is then run, the same script exits 0. Red: a write going ahead past the missing commit, a `.tickets/.lock` left behind, or a remedy naming a branch switch.
-- [ ] AC6 — Given a fixture whose `refs/remotes/origin/main` carries a backlog commit `HEAD` lacks while local `main` does not (or no local `main` exists), when `./claim` runs, then it refuses as in AC5, naming `origin/main`. Given a clone with neither `main` nor `origin/main`, it writes. Given a detached `HEAD`, it still refuses. Red: the remote-tracking ref ignored, a missing ref treated as a refusal, or a detached `HEAD` allowed to commit.
-- [ ] AC7 — Given a `main` checkout with no `shared_branch:` key (the Progressive delivery row), when the existing `tests/claim.test.sh`, `close`, `handoff`, `reopen` and `capture` suites run, then every case that passed before still passes. The existing 0242 AC70 assertions on the old "switch with: git switch main" message are rewritten to FR9's message, not deleted. `tests/declared-copies.test.sh` is green over the nine copies. Red: a no-key `main` case refusing, or the nine blocks differing.
-- [ ] AC8 — Given `references/CONCURRENCY.md` *The backlog is written on one branch*, read against the shipped block, then it states the divergence check, both refs it reads, the detached-`HEAD` refusal, the `git merge` remedy, that the scripts never create, switch or push a branch, and the accepted cost: work-branch claims stay invisible to the shared branch until merged, so the branch is pushed. Red: the section still describing a branch-name refusal or `shared_branch:` as the only way to write elsewhere.
-- [ ] AC9 — Given this repo's `CLAUDE.md` *Concurrency*, when read, then it directs a session to work and commit on the one branch it was given, create no other branch, push that branch after each commit-bearing outcome, and push `main` only through `tools/release` or the person's approval. It no longer tells a `claude/*` session to switch to `main`. Given `CHANGELOG.md` `## Unreleased`, it carries one note each for FR1/FR8 (divergence refusal), FR3, FR4 and FR5. Red: "Work on `main`, and push to `main`" still present, a rule permitting an ungated `main` push, or a missing note.
+- [x] AC1 — Given sprint Step 8, retro's durability rule and every stage text that states a push rule, when each is read against `git-conventions.md` *Pushing*, then none forbids a push that rule grades as sync, and each gated case (deploying branch, shared branch, ungraded branch) still requires approval. Red: any of those texts still saying "never pushes … without the user approving" with no carve-out for a sync-graded branch, or a carve-out that drops the ungraded → ask case.
+- [x] AC2 — Given a sprint run on a work branch whose Environments block grades it sync, when a stage outcome carries commits, then the supervisor's Step text directs a push of that branch before the next dispatch; and given the same run on a branch graded as deploying, then it directs one escalation and no push. Red: a supervisor text that pushes in the deploying case, or that leaves the sync case unpushed.
+- [x] AC3 — Given a backlog whose scripts differ from the installed templates and whose re-copied scripts would refuse on the current branch, when queue Step 0 runs, then it re-copies nothing and escalates naming both branches; and given the same backlog on a branch the scripts accept, then it re-copies as before. Red: Step 0 text that re-copies before the branch check, or that escalates in the accepted-branch case.
+- [x] AC4 — Given a fixture checkout on a branch `work` cut from `main`, with no `shared_branch:` key and no backlog commits on `main` that `work` lacks, when each of `claim`, `close`, `handoff`, `reopen`, `capture`, `drain`, `park`, `rank` and `withdraw` makes its ordinary write, then it exits 0 and its commit lands on `work`, and `git branch --list` afterwards names the same branches as before. Red: any of the nine refusing with "is shared on 'main'", or a run that adds or switches a branch; each case proven red against the pre-change name check.
+- [x] AC5 — Given the same fixture after a backlog commit lands on `main` that `work` lacks, when each of the nine scripts runs, then it exits non-zero before taking the lock and changes nothing. Its stderr names `main`, the count `1`, and `git merge main`, and contains neither `git switch` nor `checkout -b`. Given `git merge main` is then run, the same script exits 0. Red: a write going ahead past the missing commit, a `.tickets/.lock` left behind, or a remedy naming a branch switch.
+- [x] AC6 — Given a fixture whose `refs/remotes/origin/main` carries a backlog commit `HEAD` lacks while local `main` does not (or no local `main` exists), when `./claim` runs, then it refuses as in AC5, naming `origin/main`. Given a clone with neither `main` nor `origin/main`, it writes. Given a detached `HEAD`, it still refuses. Red: the remote-tracking ref ignored, a missing ref treated as a refusal, or a detached `HEAD` allowed to commit.
+- [x] AC7 — Given a `main` checkout with no `shared_branch:` key (the Progressive delivery row), when the existing `tests/claim.test.sh`, `close`, `handoff`, `reopen` and `capture` suites run, then every case that passed before still passes. The existing 0242 AC70 assertions on the old "switch with: git switch main" message are rewritten to FR9's message, not deleted. `tests/declared-copies.test.sh` is green over the nine copies. Red: a no-key `main` case refusing, or the nine blocks differing.
+- [x] AC8 — Given `references/CONCURRENCY.md` *The backlog is written on one branch*, read against the shipped block, then it states the divergence check, both refs it reads, the detached-`HEAD` refusal, the `git merge` remedy, that the scripts never create, switch or push a branch, and the accepted cost: work-branch claims stay invisible to the shared branch until merged, so the branch is pushed. Red: the section still describing a branch-name refusal or `shared_branch:` as the only way to write elsewhere.
+- [x] AC9 — Given this repo's `CLAUDE.md` *Concurrency*, when read, then it directs a session to work and commit on the one branch it was given, create no other branch, push that branch after each commit-bearing outcome, and push `main` only through `tools/release` or the person's approval. It no longer tells a `claude/*` session to switch to `main`. Given `CHANGELOG.md` `## Unreleased`, it carries one note each for FR1/FR8 (divergence refusal), FR3, FR4 and FR5. Red: "Work on `main`, and push to `main`" still present, a rule permitting an ungated `main` push, or a missing note.
 
 ## Progress
 
-- [ ] S1 — the replacement mechanism for the shared-branch refusal in the templates, its behaviour tests and `CONCURRENCY.md` (FR1, FR2, FR8, FR9, FR10) — discharges AC4, AC5, AC6, AC7, AC8
-- [ ] S2 — push grading in sprint Step 8, retro and stage texts, and the supervisor pushing the work branch after each commit-bearing outcome (FR3, FR4) — discharges AC1, AC2
-- [ ] S3 — queue Step 0's branch check before re-sync (FR5) — discharges AC3
-- [ ] S4 — this repo's `CLAUDE.md` rule rewritten, and the `CHANGELOG.md` notes (FR6, FR7, FR11) — discharges AC9
+- [x] S1 — the replacement mechanism for the shared-branch refusal in the templates, its behaviour tests and `CONCURRENCY.md` (FR1, FR2, FR8, FR9, FR10) — discharges AC4, AC5, AC6, AC7, AC8
+- [x] S2 — push grading in sprint Step 8, retro and stage texts, and the supervisor pushing the work branch after each commit-bearing outcome (FR3, FR4) — discharges AC1, AC2
+- [x] S3 — queue Step 0's branch check before re-sync (FR5) — discharges AC3
+- [x] S4 — this repo's `CLAUDE.md` rule rewritten, and the `CHANGELOG.md` notes (FR6, FR7, FR11) — discharges AC9
 
 ## QA plan
 
