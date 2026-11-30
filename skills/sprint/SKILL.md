@@ -473,9 +473,12 @@ dispatched before any develop gate. For an in-scope row:
    design`, which is a design session that changed nothing rather than a stage to re-dispatch.
 
 **A designed ticket the confirmed scope does not name is not added to the running gate.** A related
-row the person confirmed comes out of design at `develop ready` and joins the gate it was taken for;
-any other row `--drive` adds to a gate is dropped from the dispatch, and none left means the run has
-reached its scope's edge. Step 9 names the designed tickets.
+row the person confirmed comes out of design at `develop ready` and joins the gate it was taken for.
+Given `--scope`, `--drive` leaves every other row out: a develop gate admits only rows the scope
+names, and a develop or verify row outside it is stepped over with a NOTE, as a design row is (0252),
+so the `DISPATCH` line is dispatched as printed and never trimmed by hand. A row `--started` names is
+finished whether or not the scope names it. Nothing left in scope ends the walk at the findings gate
+or `COMPLETE`. Step 9 names the designed tickets.
 
 **Retro and queue run alone: design runs never beside `retro` or `queue`**, which rewrite the skills
 and scripts every other session executes, and Step 6 enforces that with this check before the tail.

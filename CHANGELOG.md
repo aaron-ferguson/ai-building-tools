@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- **`./next --drive --scope` now steps over develop and verify rows the confirmed scope does not name**, with one `NOTE … outside the confirmed scope — stepping over it` line each, as it already did for design, waiting and `next: queue` rows, and a develop gate formed under `--scope` admits only in-scope joiners. A row `--started` names is still finished first, and a scope with nothing left ends at the findings gate (exit 5) or `COMPLETE` (exit 3) rather than dispatching unconfirmed work. A supervisor no longer drops out-of-scope rows from a `DISPATCH` line by hand. With no `--scope`, dispatch is unchanged (0252).
+
 ## 0.9.53 — 2026-11-29
 
 - **A sprint now runs `skills/sprint/preflight --repair --scope <ids>` before its CLI probe** (0246). It reports a stale checkout or install and never refuses the run: a `claude/*` branch or a checkout behind `origin/<shared>` is repaired with `git switch` or `git merge --ff-only` only when nothing gives a reason not to (uncommitted tracked changes, a held `.tickets/runs/.active`, an `in-progress` row, local-only commits, a person's branch); everything else — ahead, diverged, an install older than the release or not holding its bytes, unreleased `## Unreleased` work, and which of the scope's `expects:` those unreleased rules reach — is an `ASK` the proposal quotes with a recommendation, and a confirmation over one is logged as `preflight_waived`. Step 1 is now five checks.
