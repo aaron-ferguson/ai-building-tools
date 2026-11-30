@@ -567,3 +567,5 @@ work, which is Value: nothing degrades if it waits.
 - **Mutation mechanics below 0258, above 0128.** Tier 2, Compounding: each shape publishes a guard as holding when it does not — verify's evidence silently wrong — and every project's verify inherits it. Below 0259/0258, which kill or misroute sprints today; above 0128, which is Value.
 
 - **Gap class in one round, directly below the mutation-mechanics row.** Tier 2: each extra round is a whole develop plus verify session (about USD 34 on one consumer slice). Below the mutation row because I would regret a false green more than an extra round.
+
+- **AC dischargeable by its slice and stage, directly below the gap-class row.** Tier 4: a stuck AC strands one ticket, it does not spread. Above 0128 on tie-breaker 4: size `s`, all projects.
