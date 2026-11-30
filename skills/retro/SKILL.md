@@ -328,7 +328,10 @@ than residue left by this one, which is why a healthy buffer is rarely empty and
 
 **Enumerate what you remove with `./next --findings-list`**, never the header's pattern by hand: it
 lists each entry as `<buffer>:<line>` by the rule `--findings` counts with, so the header's own
-fenced example is not an entry, and a line it cannot date reads `MALFORMED`.
+fenced example is not an entry, and a line it cannot date reads `MALFORMED`. **In a project that
+reads the tools buffer too, the listing interleaves both and `./drain` addresses only its own**: drain
+only the lines whose `<buffer>` is the local one, or a tools entry whose date and line coincide with a
+local entry drains the wrong one.
 
 ---
 

@@ -46,6 +46,9 @@ means another session holds it — stop and report, having spent nothing on the 
 prints is yours for the whole pass, and the script takes the lock itself (`CONCURRENCY.md`, *Claim tokens*
 and *Lock every write to the backlog directory*). A pass that spends first and claims last is two sessions
 reasoning over one ticket, and in a sprint it is a second design session dispatched onto the same row.
+**A `waiting` row whose person has answered is resumed with `./reopen <id> --resume` first**: `./claim`
+refuses it as `waiting`, and the by-hand status flip a session reached for instead is a write
+`CONCURRENCY.md` forbids.
 
 Then read its **Open design question** section. That is the contract — answer *that*, not a broader topic
 you find more interesting. **A row with no such section** — 0180 arrived with its open decisions

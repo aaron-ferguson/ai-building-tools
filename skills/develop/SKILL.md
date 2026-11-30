@@ -601,6 +601,9 @@ carrying a session's climb into more work (its FAIL re-entry pricing); otherwise
 end the leg, since a fresh session for a normal slice is usually cheaper as well as fresher. Never
 meter spend: no session reads its running cost (`references/TRACKER.md`). A next slice marked
 `unspecified` is `design`'s. Unticked slices you may re-split or re-order with a dated note; an AC never.
+**Scope a leg from every assignment in the item, not the `## Progress` line alone**: a "goes in S<n>"
+or "until S<n>" anywhere in its FRs, constraints or Notes is that slice's contract. A leg built to its
+ACs' literal names dropped three RPCs its item assigned it in six places, and was re-dispatched.
 
 **End the leg with `./handoff <id> <token> <stage> --slice S<n>`**, S<n> its last slice: to `develop`
 when no slice in it discharges an AC (ticks them; outcome `progressed`, `slice: {done, next}`), else
