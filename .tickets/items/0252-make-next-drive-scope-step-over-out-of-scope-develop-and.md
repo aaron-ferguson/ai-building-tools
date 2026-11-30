@@ -177,3 +177,36 @@ remained in scope (the person's account, 2026-11-29).
 - **FR6 is a judgement, recorded so a reviewer can overturn it:** a row the run already started is
   finished even if the scope does not name it, because 0131's finish-before-start promise is the
   stronger rule and `--started` is the supervisor's own record of what this run opened.
+- **2026-11-30 (develop, token 3e4e, sprint run-20261130T062412Z) — built** in `c7f3bf4` (code,
+  tests), `e5e7308` (AC6 fixtures), `95f7229` (sprint prose, CHANGELOG).
+  - **Where the checks sit.** The verify arm steps over an out-of-scope row unless `--started` names
+    it; the develop arm's check comes AFTER `started_verify` and `started_leg`, so an out-of-scope
+    develop lead still triggers finish-before-start (FR6). The gate's pool is `takeable_develop`
+    filtered to `$SCOPE` only when `--scope` is given (FR3/FR5).
+  - **A `set -e` trap met on the way:** `$(for … do contains_word … && printf …; done)` exits 1
+    when the last id is out of scope, which killed `--drive` silently (empty output, exit 1). Written
+    as `if …; then printf; fi` instead.
+  - **AC4's exit-5 half prints `DISPATCH  retro, then queue`**, which is the tail rather than a
+    dispatch of the out-of-scope row, so that half asserts no `DISPATCH  develop` and exit 5.
+  - **AC6 needed three fixtures, not one, to make each route's mutation red** (run, not reasoned).
+    With verify 0001 ranked above the in-scope develop row the verify arm reaches it first, so
+    AC6's named mutation (scope filter inside `started_verify`) stayed green. Added: 0001 alone
+    (only the verify-arm `--started` exemption finishes it) and 0001 ranked below develop 0002 (only
+    `started_verify` finishes it).
+  - **Mutations, each run once against the committed file over the 0252 cases** (scratch slice of
+    `tests/next.test.sh`, control 25/0):
+
+    | Mutation | AC | Result |
+    |---|---|---|
+    | develop-arm scope check removed | AC1, AC4 | red (6) |
+    | verify-arm scope check removed | AC2 | red (3) |
+    | gate formed over unfiltered `takeable_develop` | AC3 | red (1) |
+    | `--started` exemption dropped from the verify arm | AC6 | red (2) |
+    | scope filter inside `started_verify_pool` | AC6 | red (2) |
+    | pool filter applied with `SCOPE` empty | AC5 | red (1) |
+    | develop-arm check moved above `started_verify` (silent `continue`) | — | red on AC1's NOTE only; no fixture has an out-of-scope develop lead with a started verify row below it |
+
+  - **AC7/AC8 (readings):** `.tickets/next` is a byte copy of the template; `--help`'s `--scope`
+    paragraph names design, develop and verify rows; `skills/sprint/SKILL.md`'s *A designed ticket
+    the confirmed scope does not name…* paragraph now says `--drive` leaves them out and the
+    `DISPATCH` line is never trimmed by hand; `CHANGELOG.md` `## Unreleased` has the entry.
