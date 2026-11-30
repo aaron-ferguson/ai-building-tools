@@ -107,6 +107,87 @@ and is **not** carried here; see *Out of scope*.)
 | Progressive delivery | Consumer backlogs already working on their shared branch with no `shared_branch:` key keep claiming, closing and capturing unchanged after re-sync | A `tests/claim.test.sh` case on a `main` checkout with no key that refuses after the FR1 change | `progressive-delivery-conventions.md` |
 | Documentation | Each changed behaviour has a `CHANGELOG.md` Unreleased note, and `CONCURRENCY.md` describes what the scripts do rather than the old refusal | `tools/release --bump` refusing on an empty `## Unreleased`; a reading of the rewritten section against the script's check | `documentation-conventions.md` |
 
+## Waiting on  *(only while `status: waiting`)*
+
+### Outcome
+A session pinned to a branch other than the shared one (a harness `claude/*` branch, or a work branch
+kept because `main` deploys) can write the backlog with no person's decision, and two sessions still
+cannot both hold one row.
+
+### Where it stands
+Design pass e875, 2026-11-30, sprint run-20261130T062412Z, re-read from the tree:
+- All nine lock-taking templates carry the same `copy-begin: shared-branch` block (`claim`, `close`,
+  `handoff`, `reopen`, `capture`, `drain`, `park`, `rank`, `withdraw`, under `skills/queue/templates/`).
+  It compares the current branch *name* with `shared_branch:` → `origin/HEAD` → `main` and refuses on
+  any difference (`skills/queue/templates/claim:183-205`).
+- **Nothing in the scripts fetches or pushes.** The comment at `skills/queue/templates/claim:156`
+  says "A second CLONE passes this". So the single-holder guarantee only ever covered **one primary
+  checkout**: its lock, its working tree, its one `HEAD`. A cloud session on `claude/*` is its own
+  clone, so the name check protects nothing there and only refuses. The one hazard the check guards
+  against is the one it was written for (0235): inside a single checkout, backlog commits get
+  stranded on a branch the next session will not read. A `prototype/` claim was invisible once the
+  checkout was back on `main`.
+- S2 (push grading, AC1–AC2) and S3 (queue Step 0's check, AC3) already have their criteria. S3's
+  "would refuse" test depends on this decision. S2 does not, but it rides this row, so nothing builds
+  until this is answered. Nothing else in the sprint waits on it.
+
+### What needs you
+Choose what replaces the branch-name refusal. It is an architecture choice about the backlog's
+concurrency guarantee (`coding-conventions.md`, *What Not to Delegate to AI*), and the session was
+unattended.
+
+### Options
+#### Option A — Refuse on divergence, not on the name
+The check becomes "the shared branch has backlog commits `HEAD` lacks":
+`git rev-list --count HEAD..<shared> -- <backlog dir>` > 0. The shared branch is resolved as today.
+A branch cut from the shared branch, or kept level with it, writes freely. A branch missing claims
+the shared branch holds still refuses, naming the commit count and the `git merge` that brings
+them in.
+Pros: a small change to one block in nine copies. No person's decision on `claude/*` branches or
+work branches made from `main`. A `main` checkout with no key behaves exactly as now, which keeps
+the Progressive delivery row. It never lets a session miss a claim that already exists.
+Cons: it guards one direction only. Claims written on the work branch stay invisible to a later
+session on `main` in the same checkout until merged, which is the 0235 shape in reverse. Wins if
+that reverse case is rare enough to leave to merge discipline. It is rare today: cloud sessions are
+separate clones, and a work-branch project merges into `main` as its gated step.
+#### Option B — The backlog lives on the work branch (feature-branch workflow)
+With no `shared_branch:` key, the current branch is the shared one. The check refuses only a
+detached `HEAD`. Merging into `main` is the one gated step.
+Pros: the simplest option, and it matches how Traitors-and-Allies already works.
+Cons: it removes the 0235 protection outright. Two work branches in one checkout each carry their
+own claims. Wins only if a primary checkout never switches branch mid-backlog.
+#### Option C — A dedicated backlog ref written by plumbing
+Backlog commits go to one ref (e.g. `refs/heads/backlog`) through `git commit-tree`/`update-ref`
+under the lock, whatever `HEAD` is. Work branches never carry `.tickets/`.
+Pros: the strongest guarantee. The backlog's position no longer depends on `HEAD`, and backlog
+pushes become separate from code pushes.
+Cons: the biggest build. Every script, `next`, QUEUE.md generation and every consumer's layout
+change, and a migration is needed. Wins if multi-branch checkouts are common enough to justify a
+breaking change.
+#### Option D — Keep the refusal, let an unattended stage take the remedy
+A stage writes `shared_branch: <current>` itself when no other local branch has backlog commits
+`HEAD` lacks.
+Pros: the smallest change to the prose.
+Cons: a config line that flips on every branch move, set by whichever session ran first. It is
+Option A with a stateful side effect.
+
+### Recommendation
+**Option A.** Today's guarantee is per checkout and already ignores clones. A divergence check
+keeps the only protection the name check actually provides against losing an existing claim, and
+removes every refusal the findings report. It also gives S3 a mechanical "would refuse" test: the
+same `rev-list` count. Its cost is the reverse direction, stated above. B gives that protection up,
+and C pays a migration for a case no finding has reported.
+
+### What to do
+Reply with the option (A, B, C or D, or another), plus any reason the stated cost is unacceptable.
+To resume, set `status: ready` with the choice recorded under *Notes & decisions*, then run
+`/ai-building-tools:design 0257`. Design then writes S1's and S4's FRs and ACs and restamps
+`ac_digest:`.
+
+### If no answer
+The row stays `waiting`. Sessions off the shared branch keep needing `shared_branch:` set by a
+person, as this run did. Nothing else regresses.
+
 ## Open design question
 
 - **Question:** What replaces the up-front shared-branch refusal in `claim`/`close`/`handoff`/
