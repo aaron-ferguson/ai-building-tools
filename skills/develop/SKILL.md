@@ -680,8 +680,8 @@ reason, or a `blocked_by` entry naming the ticket that must land first, since `b
 never typed — clear the claim and `touches:`, and report what is left. Never hand a red tree to QA
 as though it were done.
 
-**Do not push** unless the project's `CLAUDE.md` or `git-conventions.md` says so, or the user asks.
-Building a ticket is not authority to publish it.
+**Do not push** unless `git-conventions.md` *Pushing* grades the push as sync, the project's
+`CLAUDE.md` says so, or the user asks. Building a ticket is not authority to publish it.
 
 **Then stop and report.** Built and awaiting QA; name the command the next session runs — `/ai-building-tools:verify
 <id>`, in a new session. Do not invoke it here.

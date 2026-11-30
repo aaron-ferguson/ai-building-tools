@@ -8,7 +8,7 @@ description: >
   "do the next few tickets", "run develop then verify", "run a sprint", or invokes /sprint. Also use
   when the user is about to hand-drive several cycles and would rather watch than type. Reads
   .tickets/ — created by the queue skill. NOT for building one ticket, which is /develop,
-  and NOT for deciding anything: a design question, a push, a release and a narrowed contract are
+  and NOT for deciding anything: a design question, a gated push, a release and a narrowed contract are
   all escalations to the user, never automation.
 ---
 
@@ -671,6 +671,14 @@ its detail landed.
 **It is an array because a gate is several tickets.** Three tickets with three different verdicts
 is the ordinary case, and all three route independently.
 
+**After an outcome whose `commits` is non-empty, push the work branch before the next dispatch,
+where `git-conventions.md` *Pushing* grades that push as sync**: the project's Environments block
+says the branch deploys nothing, and no one else works from it. It is the only off-machine copy of
+claims that exist on that branch alone (`CONCURRENCY.md`, *The backlog is written on one branch*),
+and it satisfies a harness Stop hook demanding pushed commits rather than fighting it. A branch that
+can deploy, that others work from, or that no Environments row grades is gated: push nothing,
+escalate once per run naming the branch and its unpushed count, and keep dispatching.
+
 **A stage that will not produce the shape fails loudly.** Record an escalation, start nothing
 further, and stop. Do not parse prose, infer a verdict from an exit code, or proceed on a partial
 object — an inferred verdict is indistinguishable from a real one afterwards, and it is the one
@@ -895,7 +903,7 @@ killed mid-run offered the buffer no opportunity to be swept. Unwritten, this ru
 and the age limit silently measures one sprint short.
 
 **The run ends at the tail, and the release chain is handed over as a checklist.** See the retro's
-and the queue sweep's edits committed, then stop. **No push, no version bump, no install, no restart, and no further
+and the queue sweep's edits committed, then stop. **No gated push, no version bump, no install, no restart, and no further
 stage** — report every remaining step of the chain `retro`'s durability step names, each marked
 done or outstanding, so no step can go silently missing. A chain reported as a sentence is a chain
 with a step missing; the installed copy diverging from source at the same version number is exactly
@@ -983,9 +991,11 @@ still this escalation, and its remedy is the person's, never a raise-and-retry.
 
 ## Step 8 — What this never does
 
-- **It never pushes, bumps a version, installs, or restarts** without the user approving that
-  specific action in that session. "Ship it" earlier in the session is not that approval, however
-  clearly the loop was asked to keep moving.
+- **It never bumps a version, installs, restarts, or makes a gated push** without the user approving
+  that specific action in that session. "Ship it" earlier in the session is not that approval,
+  however clearly the loop was asked to keep moving. Which push is gated is `git-conventions.md`
+  *Pushing*'s call, never this skill's: a deploying branch, a shared one, and one no Environments
+  row grades. A push it grades as sync is Step 4's, and needs no approval.
 - **It never claims a row and never mints a claim token.** Stage sessions claim and release their
   own — `CONCURRENCY.md`, *Claim tokens*. A supervisor holding rows it is not working is the scope
   reservation *The working tree is shared too* forbids, and every `in-progress` row during a run

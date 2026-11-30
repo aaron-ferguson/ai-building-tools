@@ -503,7 +503,8 @@ code failing. Re-anchoring a spec is code work, so it routes to `develop`; what 
 than expensive is that the send-back must **name the commit that moved the ground and state that the
 mechanism was cleared**. Without that line the next session opens a correct component and debugs it.
 
-**Do not push** unless the project's conventions say a close should, or the user asks.
+**Do not push** unless `git-conventions.md` *Pushing* grades the push as sync, the project's
+conventions say a close should, or the user asks.
 
 ---
 

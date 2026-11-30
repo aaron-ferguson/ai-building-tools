@@ -355,8 +355,10 @@ sessions it was written for.
   letting one sweep another's staged work. **This skill holds no ticket, so its writes are invisible to
   every ownership check built on rows and claim tokens** — a concurrent `verify` sees a clean queue over
   a dirty tree. Commit promptly rather than accumulating, and name the paths you touched when reporting.
-- **Push per each repo's own rules.** A project may treat a push as a release; the conventions and tools
-  repos are the source of truth for other machines, so an unpushed edit there is lost at the next install.
+- **Push per each repo's own rules**, graded by `git-conventions.md` *Pushing*: a sync push needs no
+  approval; a deploying, shared or ungraded branch does. A project may treat a push as a release;
+  the conventions and tools repos are the source of truth for other machines, so an unpushed edit
+  there is lost at the next install.
 - **A skill edit has a release chain — ask for the push, then run `tools/release --bump --yes`
   from the repo root.** It bumps the version, pushes, updates the install, and verifies the bytes
   match before reporting done. Run it rather than performing the steps by hand: `claude plugin
