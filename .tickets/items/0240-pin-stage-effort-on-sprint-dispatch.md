@@ -2,8 +2,8 @@
 id: "0240"
 title: Pin and log each stage's effort on its sprint dispatch
 type: chore
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 size: m
@@ -20,15 +20,9 @@ expects:
   - .tickets/config.yml
   - CHANGELOG.md
   - tests/sprint.test.sh
-claimed_by: "3e4e"
-claimed_at: 2026-11-30T06:55:13Z
+claimed_by:
+claimed_at:
 touches:
-  - tools/sprint-ledger.sh
-  - tests/sprint-ledger.test.sh
-  - skills/sprint/SKILL.md
-  - skills/queue/templates/config.yml
-  - .tickets/config.yml
-  - CHANGELOG.md
 ac_digest: AC1=a189a364 AC2=c596ad7d AC3=f32163d4 AC4=42c38151 AC5=e1970d71 AC6=15d3aab7 AC7=786e7dcb AC8=1cb16db0
 ---
 
