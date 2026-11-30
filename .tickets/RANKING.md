@@ -558,3 +558,5 @@ hand-written `## Progress`, the class of write `CONCURRENCY.md` exists to keep r
 commits for 0240 alone. And the person's direction is that a sprint finishes a parent's whole work in
 one run, which needs this. It sits below 0252, a Tier 1 wrong dispatch. It sits above 0128's cost
 work, which is Value: nothing degrades if it waits.
+
+- 2026-11-30 queue — **The shared-branch / push-grade ticket slotted at #1, above 0252**, at the person's direction (sprint run-20261130T062412Z). On the merits too: Tier 2, compounding — every consumer sprint on a harness `claude/*` branch or a work branch whose `main` deploys either has its backlog writes refused, leaves work unpushed, or pushes to a gated `main`, and each re-sync of the scripts spreads the refusal to another backlog. Blast radius is every project using the toolkit, which beats 0252's one router path. It sits at `next: design`, so `./next develop` still offers 0252 first.
