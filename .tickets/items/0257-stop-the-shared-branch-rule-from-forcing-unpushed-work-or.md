@@ -3,7 +3,7 @@ id: "0257"
 title: Stop the shared-branch rule from forcing unpushed work or gated main pushes on feature-branch sessions
 type: bug
 next: design
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -32,8 +32,8 @@ expects:
   - CHANGELOG.md
   - tests/claim.test.sh
   - tests/sprint.test.sh
-claimed_by:
-claimed_at:
+claimed_by: "d0e1"
+claimed_at: 2026-11-30T07:10:22Z
 touches:
 slice:
 ac_digest: AC1=f621f724 AC2=0257883a AC3=442ab976
