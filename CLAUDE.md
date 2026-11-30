@@ -88,8 +88,11 @@ file-scope rule is weaker here than it reads. What holds instead is one session 
 designed wait when every row collides, and no opening a `verify`-held file mid-session:
 `references/CONCURRENCY.md`, *The working tree is shared too*.
 
-**Work on `main`, and push to `main`.** The backlog is written on one shared branch, and the
-backlog scripts refuse off it, because a claim committed elsewhere is invisible to every other
-session (`references/CONCURRENCY.md`, *The backlog is written on one branch*). A cloud session
-assigned a `claude/*` branch switches to `main` before its first backlog write, and that
-assignment is not a reason to set `shared_branch:` (the user's decision, 2026-11-28).
+**One branch per session, pushed as you go; `main` is the gated push** (the user's decision,
+2026-11-30, 0257). A session works and commits on the one branch it was given, `main` or its
+assigned `claude/*` branch, and creates no further branch; a `claude/*` assignment is not a reason
+to switch to `main`. The backlog scripts accept that branch unless the shared branch holds backlog
+commits it lacks, and then name `git merge <ref>` as the fix (`references/CONCURRENCY.md`, *The
+backlog is written on one branch*). It pushes that branch after each commit-bearing outcome, as
+sync that deploys nothing, since a claim made there exists nowhere else until merged. A push to
+`main` is the gated step, taken only through `tools/release` or the person's approval of that push.
