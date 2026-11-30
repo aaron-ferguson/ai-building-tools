@@ -3,7 +3,7 @@ id: "0257"
 title: Stop the shared-branch rule from forcing unpushed work or gated main pushes on feature-branch sessions
 type: bug
 next: design
-status: waiting
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -235,3 +235,4 @@ person, as this run did. Nothing else regresses.
 - 2026-11-30 queue — **Minted, not amended.** Searched the open rows' outcomes (0252, 0256, 0128, 0238, 0214, 0069, 0070, 0138, 0239): none is about which branch the backlog is written on or the push grade, so this outcome has no home. Filed at the person's request in sprint run-20261130T062412Z, so the held-finding rule (`CLAUDE.md`, *Where toolkit work comes from*) does not hold it.
 - 2026-11-30 queue — **`next: design`** because the person left the replacement mechanism unchosen (decision 1) and FR1/FR2/FR5/FR6 cannot get ACs until it is. The ACs written here cover only what the person already decided (decision 2): push grading, the supervisor's push, Step 0's branch check. `design` writes S1's and S4's ACs and restamps `ac_digest:`.
 - 2026-11-30 queue — Absorbed FINDINGS.md entries dated 2026-11-28 (×3) and 2026-11-30 (the Stop hook entry), and FINDINGS-HELD.md's 2026-11-28 `claude/*` capture refusal entry; each quoted verbatim in *Problem*.
+- 2026-11-30 person (answer to the *Waiting on* brief, relayed by sprint run-20261130T062412Z) — **Option A: refuse only when the shared branch has backlog commits `HEAD` lacks.** Chosen to meet these goals, in the person's words: *protect main and never accidentally trigger a change to production; make sure a cloud session has the right access and does not keep creating new branches, one branch per cloud session is enough; push regularly to that branch as we go so work is not lost.* Status set `ready` so design can resume.
