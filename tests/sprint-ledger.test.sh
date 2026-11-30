@@ -2290,6 +2290,71 @@ hasnt "an event's free text is absent" "$out" "SENTINEL-0248-text"
 hasnt "an action that is a sentence, not a word, is withheld" "$out" "SENTINEL-0248-action"
 has   "and its ADDRESSED line still prints, marked withheld" "$out" "ADDRESSED 0901 2026-11-29T12:12:00Z (action withheld"
 
+# --- 0240 -- effort: stage_effort: per stage, pinned on the dispatch --------------------------
+EF="$FIX/effort"; mkdir -p "$EF"
+printf 'project: Fixture\nstage_effort:\n  develop: high\n  verify: medium\n' > "$EF/high.yml"
+printf 'project: Fixture\nstage_effort:\n  develop: extreme\n' > "$EF/bad.yml"
+printf 'project: Fixture\nstage_effort:\n  develop: medium\n' > "$EF/noverify.yml"
+printf 'project: Fixture\nstage_budget_usd:\n  develop: 6.05\n' > "$EF/none.yml"
+
+echo "0240 AC1 -- effort prints the level stage_effort: names for the stage"
+out="$("$TOOL" effort --stage develop --config "$EF/high.yml" 2>/dev/null)" && rc=0 || rc=$?
+if [ "$rc" -eq 0 ] && [ "$out" = "high" ]; then ok "develop: high prints exactly high, exit 0"
+else bad "0240 AC1 -- wanted 'high' exit 0, got '$out' exit $rc"; fi
+
+echo "0240 AC2 -- a level the CLI does not accept is refused, naming the stage and the five levels"
+"$TOOL" effort --stage develop --config "$EF/bad.yml" > "$EF/out" 2> "$EF/err" && rc=0 || rc=$?
+if [ "$rc" -ne 0 ]; then ok "develop: extreme exits non-zero"; else bad "0240 AC2 -- develop: extreme exited 0"; fi
+if [ ! -s "$EF/out" ]; then ok "and prints nothing on stdout"; else bad "0240 AC2 -- stdout was: $(cat "$EF/out")"; fi
+for w in develop low medium high xhigh max; do
+  if grep -q -- "$w" "$EF/err"; then ok "stderr names $w"; else bad "0240 AC2 -- stderr does not name $w: $(cat "$EF/err")"; fi
+done
+
+echo "0240 AC3 -- a stage the block does not name is refused, not defaulted"
+"$TOOL" effort --stage verify --config "$EF/noverify.yml" > "$EF/out" 2> "$EF/err" && rc=0 || rc=$?
+if [ "$rc" -ne 0 ]; then ok "verify, unnamed, exits non-zero"; else bad "0240 AC3 -- verify exited 0 with: $(cat "$EF/out")"; fi
+if grep -q verify "$EF/err"; then ok "naming verify"; else bad "0240 AC3 -- stderr does not name verify: $(cat "$EF/err")"; fi
+if [ ! -s "$EF/out" ]; then ok "with nothing on stdout"; else bad "0240 AC3 -- stdout was: $(cat "$EF/out")"; fi
+
+echo "0240 AC4 -- with no stage_effort: block, effort prints inherit and says which key pins it"
+"$TOOL" effort --stage develop --config "$EF/none.yml" > "$EF/out" 2> "$EF/err" && rc=0 || rc=$?
+if [ "$rc" -eq 0 ]; then ok "exit 0"; else bad "0240 AC4 -- exit $rc: $(cat "$EF/err")"; fi
+if [ "$(cat "$EF/out")" = "inherit" ]; then ok "stdout is exactly inherit"; else bad "0240 AC4 -- stdout was: $(cat "$EF/out")"; fi
+if grep -q stage_effort "$EF/err"; then ok "stderr names stage_effort"; else bad "0240 AC4 -- stderr does not name stage_effort: $(cat "$EF/err")"; fi
+
+echo "0240 AC6 -- both committed configs pin every stage at medium"
+for cfg in "$ROOT/skills/queue/templates/config.yml" "$ROOT/.tickets/config.yml"; do
+  for st in develop verify queue design retro; do
+    out="$("$TOOL" effort --stage "$st" --config "$cfg" 2>/dev/null)" || out="(refused)"
+    if [ "$out" = "medium" ]; then ok "${cfg#$ROOT/} $st is medium"
+    else bad "0240 AC6 -- ${cfg#$ROOT/} $st printed: $out"; fi
+  done
+done
+
+echo "0240 AC5 -- record's window table carries each window's Effort from its dispatch event"
+E5="$FIX/e5"; mkdir -p "$E5"
+cp -R "$W41/store" "$E5/store"
+cat > "$E5/run.jsonl" <<JSON
+{"ts":"2026-09-20T09:00:00Z","run":"r-e5","event":"scope_confirmed","tickets":["0101","0102"]}
+{"ts":"2026-09-20T09:01:00Z","run":"r-e5","event":"dispatch","stage":"develop","session_id":"$SW1","effort":"high","tickets":["0101","0102"]}
+{"ts":"2026-09-20T09:40:00Z","run":"r-e5","event":"outcome","stage":"develop","session_id":"$SW1","tickets":[{"id":"0101","verdict":"built","next":"verify","status":"ready"},{"id":"0102","verdict":"built","next":"verify","status":"ready"}]}
+{"ts":"2026-09-20T09:41:00Z","run":"r-e5","event":"dispatch","stage":"verify","session_id":"$SW2","tickets":["0101","0102"]}
+{"ts":"2026-09-20T10:00:00Z","run":"r-e5","event":"outcome","stage":"verify","session_id":"$SW2","tickets":[{"id":"0101","verdict":"pass","next":"done","status":"done"},{"id":"0102","verdict":"pass","next":"done","status":"done"}]}
+{"ts":"2026-09-20T10:01:00Z","run":"r-e5","event":"sprint_ended"}
+JSON
+cp "$EMPTY" "$E5/ledger.md"
+"$TOOL" record --ledger "$E5/ledger.md" --run "$E5/run.jsonl" --transcripts "$E5/store" \
+  --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-wall no-prior \
+  --estimate-tokens 1 --estimate-usd 1.00 --estimate-source "$EST_SOURCE" >/dev/null 2>&1 || true
+E5B="$(awk '/^## sprint /{s=1} s' "$E5/ledger.md")"
+for want in '| Window | Stage | Elapsed min | Context tokens | USD | Effort |' \
+            '| aaaaaaa1 | develop | 30.0 | 0 | 10.00 | high |' '| bbbbbbb2 | verify | 12.0 | 0 | 6.00 | unrecorded |'; do
+  case "$E5B" in
+    *"$want"*) ok "the block holds: $want" ;;
+    *) bad "0240 AC5 -- the block does not hold: $want" ;;
+  esac
+done
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 TALLIED=1
 [ "$FAIL" -eq 0 ]

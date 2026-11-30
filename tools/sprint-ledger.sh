@@ -44,6 +44,10 @@
 #
 #   tools/sprint-ledger.sh tail-cap  --findings N --threshold N --base-cap X
 #
+#   tools/sprint-ledger.sh effort    --stage <stage> --config <config.yml>
+#              the stage's stage_effort: level, or `inherit` where the config has no such block
+#              (0240); refuses a stage the block omits or a level the CLI does not accept
+#
 #   tools/sprint-ledger.sh reading   --stream <stage stdout> --stage <stage> --session <id>
 #                                   [--now <ISO-8601 UTC>]
 #              one run-log `headroom` event from a stream-json capture (0234 FR18)
@@ -76,7 +80,7 @@
 set -eu
 
 if [ $# -lt 1 ]; then
-  echo "usage: $0 estimate|record|tail-cap|reading|outcome|envelope|loops ..." >&2
+  echo "usage: $0 estimate|record|tail-cap|effort|reading|outcome|envelope|loops ..." >&2
   exit 2
 fi
 
@@ -690,23 +694,33 @@ def record(opts):
     # 0041 FR10 -- one row per context window, from the transcript's own clock, then the tickets
     # this run closed and what each cost beside the record's pair.
     win = windows(opts["transcripts"], run_ids)
-    out.append("| Window | Stage | Elapsed min | Context tokens | USD |")
-    out.append("|---|---|---|---|---|")
+    # 0240 FR6: each window's effort, read from the `dispatch` event that opened it. A dispatch
+    # carrying none predates the key or inherited the host's level, and is labelled, never guessed.
+    effort_of = {}
+    for e in events:
+        if e.get("event") == "dispatch" and isinstance(e.get("session_id"), str):
+            effort_of.setdefault(e["session_id"],
+                                 e["effort"] if isinstance(e.get("effort"), str) and e["effort"]
+                                 else "unrecorded")
+    out.append("| Window | Stage | Elapsed min | Context tokens | USD | Effort |")
+    out.append("|---|---|---|---|---|---|")
     priced, dv_usd = [], 0.0
     for stage, sid, _tickets in sessions:
         w = win.get(sid.split("-")[0][:10])
         if w is None:
-            out.append("| %s | %s | unpriced | unpriced | unpriced |" % (sid.split("-")[0], stage))
+            out.append("| %s | %s | unpriced | unpriced | unpriced | %s |"
+                       % (sid.split("-")[0], stage, effort_of.get(sid, "unrecorded")))
             continue
         priced.append(w)
         if stage in ("develop", "verify"):
             dv_usd += w[2]
-        out.append("| %s | %s | %.1f | %d | %.2f |" % (sid.split("-")[0], stage, w[0], w[1], w[2]))
+        out.append("| %s | %s | %.1f | %d | %.2f | %s |"
+                   % (sid.split("-")[0], stage, w[0], w[1], w[2], effort_of.get(sid, "unrecorded")))
     if priced:
         n = len(priced)
         tot = [sum(w[i] for w in priced) for i in range(3)]
-        out.append("| total | %d window(s) | %.1f | %d | %.2f |" % (n, tot[0], tot[1], tot[2]))
-        out.append("| average | per window | %.1f | %d | %.2f |" % (tot[0] / n, tot[1] // n, tot[2] / n))
+        out.append("| total | %d window(s) | %.1f | %d | %.2f | |" % (n, tot[0], tot[1], tot[2]))
+        out.append("| average | per window | %.1f | %d | %.2f | |" % (tot[0] / n, tot[1] // n, tot[2] / n))
     out.append("WINDOWS elapsed is first to last turn per transcript and excludes start-up "
                "(harvest-usage.sh --by-session over %d session id(s) @ %s)" % (len(run_ids), stamp))
     closed_pairs = closed_tickets(events)
@@ -897,6 +911,53 @@ if mode == "tail-cap":
         die("tail-cap: --threshold must be a positive findings_threshold, got %d" % tc_opts["threshold"])
     multiplier = max(1, math.ceil(tc_opts["findings"] / tc_opts["threshold"]))
     print("%.2f" % (tc_opts["base_cap"] * multiplier))
+    sys.exit(0)
+
+# effort is ledger-free too (0240 FR2-FR4): the level config.yml's `stage_effort:` pins for one
+# stage, which the supervisor passes as `claude -p --effort`. A project whose config has NO block
+# prints `inherit` -- dispatch with no --effort, as before -- because `queue` Step 0 never rewrites
+# a config.yml and refusing would stop every sprint that predates the key. A block that IS there and
+# misses the stage, or names a level the CLI rejects, is refused: that is a typo, not an opt-out.
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+if mode == "effort":
+    ef_args = sys.argv[3:]
+    ef_opts = {"stage": None, "config": None}
+    i = 0
+    while i < len(ef_args):
+        if ef_args[i] in ("--stage", "--config") and i + 1 < len(ef_args):
+            ef_opts[ef_args[i][2:]] = ef_args[i + 1]
+            i += 2
+        else:
+            die("effort: unknown or incomplete argument: %s" % ef_args[i])
+    for k in ef_opts:
+        if ef_opts[k] is None:
+            die("effort needs --%s" % k)
+    if not os.path.exists(ef_opts["config"]):
+        die("no config at %s" % ef_opts["config"])
+    in_block, found, levels = False, False, {}
+    for line in open(ef_opts["config"], errors="replace").read().splitlines():
+        if re.match(r"^stage_effort:", line):
+            in_block, found = True, True
+            continue
+        if in_block and re.match(r"^\S", line):
+            in_block = False
+        if in_block:
+            m = re.match(r"^\s+(\w+):\s*([^\s#]*)", line)
+            if m:
+                levels[m.group(1)] = m.group(2)
+    stage = ef_opts["stage"]
+    if not found:
+        sys.stderr.write("sprint-ledger: %s has no stage_effort: block, so %s inherits the host's "
+                         "effortLevel; add stage_effort: %s: <level> to pin it\n"
+                         % (ef_opts["config"], stage, stage))
+        print("inherit")
+        sys.exit(0)
+    level = levels.get(stage)
+    if level not in EFFORT_LEVELS:
+        what = "names no %s" % stage if level is None else "sets %s to %r" % (stage, level)
+        die("effort: stage_effort: in %s %s; give %s one of: %s"
+            % (ef_opts["config"], what, stage, ", ".join(EFFORT_LEVELS)))
+    print(level)
     sys.exit(0)
 
 # --- the headroom gate (0234 FR18, FR19) --------------------------------------------------------
@@ -1416,5 +1477,5 @@ elif mode == "record":
                 "would forge one" % flag)
     print(record(opts))
 else:
-    die("unknown mode: %s (expected estimate, record, tail-cap, reading, outcome, envelope, or loops)" % mode)
+    die("unknown mode: %s (expected estimate, record, tail-cap, effort, reading, outcome, envelope, or loops)" % mode)
 PY

@@ -101,6 +101,23 @@ stage_budget_usd:
 # tools/sprint-ledger.sh tail-cap --findings N --threshold findings_threshold --base-cap base
 # returns the scaled figure.
 
+# The effort level each stage is dispatched at, passed as `claude -p --effort <level>` (`sprint`
+# Step 3) and logged on every `dispatch` event (0240). Accepted: low, medium, high, xhigh, max.
+# `tools/sprint-ledger.sh effort --stage <stage>` reads it, and refuses a stage missing here or a
+# level the CLI rejects; with the whole block absent every stage inherits the host's `effortLevel`.
+#
+# `medium` is the level the ledger's figures were recorded at: the host that recorded
+# `.tickets/LEDGER.md` carries `"effortLevel": "medium"` in `~/.claude/settings.json` (read
+# 2026-11-26), and every stage inherited it. Pinning a model's default effort costs nothing in
+# cache, since prompt caches are per model rather than per effort. Which stage repays another level
+# is a measured trial, and 0255's to decide.
+stage_effort:
+  develop: medium
+  verify: medium
+  queue: medium
+  design: medium
+  retro: medium
+
 # Where work in this project is tracked.
 #   local — this backlog is the source of truth. May live in a public repo.
 #   jira  — Jira is the source of truth; this backlog holds a pulled slice, company policy

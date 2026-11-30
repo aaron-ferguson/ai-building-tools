@@ -91,6 +91,22 @@ stage_budget_usd:
   verify:
   retro:
 
+# The effort level each stage is dispatched at, passed as `claude -p --effort <level>` (`sprint`
+# Step 3) and logged on every `dispatch` event. Accepted: low, medium, high, xhigh, max. Read by
+# `tools/sprint-ledger.sh effort --stage <stage>`, which refuses a stage missing here or a level
+# the CLI does not accept. Remove the whole block and each stage inherits the host's
+# `effortLevel` instead, exactly as before this key existed (0240).
+#
+# `medium` is the level the toolkit's own sprint ledger figures were recorded at, so a project
+# starting here is priced against the same priors. Pinning a model's default effort costs nothing in
+# cache: prompt caches are per model, not per effort. Change a level only as a measured trial.
+stage_effort:
+  develop: medium
+  verify: medium
+  queue: medium
+  design: medium
+  retro: medium
+
 # Optional, and deliberately absent. `qa_level: review` is the level for a repo whose artifact is
 # PROSE and whose checks are judgement — a conventions or documentation repo, where `develop`'s TDD
 # cycle has nothing to turn red and an NFR table citing accessibility for a wording edit is
