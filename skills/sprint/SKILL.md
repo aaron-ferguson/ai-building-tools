@@ -516,6 +516,7 @@ for tid in sorted(state):
 ```sh
 claude -p \
   --model "$RUN_MODEL" \
+  --effort "$STAGE_EFFORT" \
   --session-id "$RUN_STAGE_UUID" \
   --json-schema "$(cat <plugin root>/skills/sprint/outcome.schema.json)" \
   --add-dir ../ai-building-conventions \
@@ -541,6 +542,12 @@ Every flag earns its place, and two of them are load-bearing in a way that is no
   run: the gates ran `claude-opus-5`, the queue sweep all 42 turns `claude-opus-5-5`, and every
   per-session cost comparison assumes one model. The id lives in the run log only — no committed file
   carries one to dispatch on — so `opus` stays the single statement of which model is current.
+- **`--effort "$STAGE_EFFORT"` is what `tools/sprint-ledger.sh effort --stage <stage> --config
+  .tickets/config.yml` prints, read before each dispatch (0240).** Unpinned, a stage inherits the
+  host's `effortLevel`, and the same sprint costs differently on two hosts with nothing recording
+  why. Where it prints `inherit` the config has no `stage_effort:` block: **omit the flag**, as
+  before. A refusal (a stage missing from the block, a level the CLI rejects) stops the dispatch:
+  fix the config, never guess a level.
 - **A `--resume` of the run passes the run's resolved id too** (Step 7), so a resumed leg cannot
   re-resolve the alias: the retro legs of run-20260922T031109Z ran 50 turns of `claude-opus-5-5`
   beside 29 of `claude-opus-5`.
@@ -725,7 +732,7 @@ log rather than in a flag on the harvest, because the log is where every other s
 pinned, and a bound that depends on someone remembering a flag goes back to spanning the directory
 the first time they forget.
 
-**`scope_confirmed` also carries `model`, the id Step 1 resolved, and every `dispatch` event carries the `model` it passed.**
+**`scope_confirmed` also carries `model`, the id Step 1 resolved, and every `dispatch` event carries the `model` it passed**, and the `effort` it passed: the level, or `inherit` where the flag was omitted (0240). `record`'s window table reads it as its `Effort` column.
 A captured stdout carries no model, so without these a session's model is recoverable only by
 re-reading its transcript, and a cost comparison cannot tell whether two sessions ran on one model.
 The read, which fails on a dispatch that carries none rather than reporting one model:
@@ -937,7 +944,7 @@ claim, the dirty tree and possibly the lock exactly as a cap kill does. The diff
 the work is local and unpushed and no other session starts while one waits, so the same session
 picks it back up. Log a `limit_hit` event carrying the reset time the message names, wait for the
 reset or for the person to say tokens are back, then log `resumed` and dispatch
-`claude -p --resume <session-id>` with the same schema, flags and `--model "$RUN_MODEL"`, capped at what that session
+`claude -p --resume <session-id>` with the same schema, flags, `--model "$RUN_MODEL"` and the `--effort` that session's `dispatch` event recorded (none where it reads `inherit`), capped at what that session
 has left. **The resume prompt names what to check, never what is held:** a session limited before
 its claim left no claim and a clean tree, so the prompt asks it to read the row's `claimed_by:` and
 `git status` first. Every resume re-pays the session's context floor — a cost of being interrupted, not of

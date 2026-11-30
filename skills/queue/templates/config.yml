@@ -75,22 +75,6 @@ findings_max_sprints: 2
 # writes without a timestamp.
 lock_stale_seconds: 900
 
-# Per-stage spend cap a driver passes as `--max-budget-usd`, in USD — a runaway catch for one
-# session, never a sprint budget: a driver may raise it for a dispatch, logging `cap_raised` first
-# (`sprint` Step 3), and no figure here stops a sprint. DELIBERATELY UNSET: this is
-# the one key a template must not fill in. A number shipped here is another project's derivation,
-# and a cap below a session's startup floor kills every stage identically while reading exactly
-# like a broken CLI.
-#
-# Fill it from THIS project's own `cost_tracking:` history once there is some — the mean cost per
-# session for each stage, with headroom because the mean is not the maximum, plus that mean again
-# per ticket beyond the first in a gate — and record the figures it came from beside it, so the
-# next person to change it re-derives rather than rounds.
-stage_budget_usd:
-  develop:
-  verify:
-  retro:
-
 # The effort level each stage is dispatched at, passed as `claude -p --effort <level>` (`sprint`
 # Step 3) and logged on every `dispatch` event. Accepted: low, medium, high, xhigh, max. Read by
 # `tools/sprint-ledger.sh effort --stage <stage>`, which refuses a stage missing here or a level
@@ -106,6 +90,22 @@ stage_effort:
   queue: medium
   design: medium
   retro: medium
+
+# Per-stage spend cap a driver passes as `--max-budget-usd`, in USD — a runaway catch for one
+# session, never a sprint budget: a driver may raise it for a dispatch, logging `cap_raised` first
+# (`sprint` Step 3), and no figure here stops a sprint. DELIBERATELY UNSET: this is
+# the one key a template must not fill in. A number shipped here is another project's derivation,
+# and a cap below a session's startup floor kills every stage identically while reading exactly
+# like a broken CLI.
+#
+# Fill it from THIS project's own `cost_tracking:` history once there is some — the mean cost per
+# session for each stage, with headroom because the mean is not the maximum, plus that mean again
+# per ticket beyond the first in a gate — and record the figures it came from beside it, so the
+# next person to change it re-derives rather than rounds.
+stage_budget_usd:
+  develop:
+  verify:
+  retro:
 
 # Optional, and deliberately absent. `qa_level: review` is the level for a repo whose artifact is
 # PROSE and whose checks are judgement — a conventions or documentation repo, where `develop`'s TDD

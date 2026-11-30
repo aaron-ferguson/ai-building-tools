@@ -14,6 +14,7 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- **A sprint now pins each stage's effort on its dispatch** (0240). New `stage_effort:` in `config.yml`, one level per stage (`develop`, `verify`, `queue`, `design`, `retro`; shipped at `medium`), is read by new `tools/sprint-ledger.sh effort --stage <stage> --config <config.yml>` and passed as `claude -p --effort`; a `--resume` reuses the dispatched level, every `dispatch` event carries `effort`, and `record`'s window table gains an `Effort` column (`unrecorded` for a dispatch without one). `effort` refuses a stage missing from the block or a level the CLI rejects. **A project whose `config.yml` has no `stage_effort:` block dispatches exactly as before**: `effort` prints `inherit` and the flag is omitted.
 - **`./next --drive --scope` now steps over develop and verify rows the confirmed scope does not name**, with one `NOTE … outside the confirmed scope — stepping over it` line each, as it already did for design, waiting and `next: queue` rows, and a develop gate formed under `--scope` admits only in-scope joiners. A row `--started` names is still finished first, and a scope with nothing left ends at the findings gate (exit 5) or `COMPLETE` (exit 3) rather than dispatching unconfirmed work. A supervisor no longer drops out-of-scope rows from a `DISPATCH` line by hand. With no `--scope`, dispatch is unchanged (0252).
 
 ## 0.9.53 — 2026-11-29
