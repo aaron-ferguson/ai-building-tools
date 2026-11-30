@@ -2,8 +2,8 @@
 id: "0240"
 title: Pin and log each stage's effort on its sprint dispatch
 type: chore
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 size: m
@@ -20,10 +20,11 @@ expects:
   - .tickets/config.yml
   - CHANGELOG.md
   - tests/sprint.test.sh
-claimed_by: "0426"
-claimed_at: 2026-11-30T07:09:47Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=a189a364 AC2=c596ad7d AC3=f32163d4 AC4=42c38151 AC5=e1970d71 AC6=15d3aab7 AC7=786e7dcb AC8=1cb16db0
+closed: 2026-11-30
 ---
 
 ## Problem
@@ -87,30 +88,30 @@ high, xhigh, max)`.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture `config.yml` whose `stage_effort:` sets `develop: high`, when
+- [x] AC1 — Given a fixture `config.yml` whose `stage_effort:` sets `develop: high`, when
   `sprint-ledger.sh effort --stage develop --config <it>` runs, then it prints exactly `high` and exits
   0. Red: make `effort` print a constant `medium`. (`tests/sprint-ledger.test.sh`)
-- [ ] AC2 — Given a fixture whose `stage_effort:` sets `develop: extreme`, when `effort --stage develop`
+- [x] AC2 — Given a fixture whose `stage_effort:` sets `develop: extreme`, when `effort --stage develop`
   runs, then it exits non-zero, prints nothing on stdout, and its stderr names `develop` and all five
   accepted levels. Red: remove the value check. (`tests/sprint-ledger.test.sh`)
-- [ ] AC3 — Given a fixture whose `stage_effort:` names `develop` but not `verify`, when `effort --stage
+- [x] AC3 — Given a fixture whose `stage_effort:` names `develop` but not `verify`, when `effort --stage
   verify` runs, then it exits non-zero naming `verify`. Red: default a missing stage to `medium`.
   (`tests/sprint-ledger.test.sh`)
-- [ ] AC4 — Given a fixture `config.yml` with no `stage_effort:` block, when `effort --stage develop`
+- [x] AC4 — Given a fixture `config.yml` with no `stage_effort:` block, when `effort --stage develop`
   runs, then stdout is exactly `inherit`, the exit is 0, and stderr names `stage_effort`. Red: refuse
   on the missing block, or print `medium`. (`tests/sprint-ledger.test.sh`)
-- [ ] AC5 — Given a fixture run log with two `dispatch` events, one carrying `"effort":"high"` and one
+- [x] AC5 — Given a fixture run log with two `dispatch` events, one carrying `"effort":"high"` and one
   carrying no `effort`, when `record` writes its block, then the window table's `Effort` column reads
   `high` for the first window and `unrecorded` for the second. Red: read the column from a constant.
   (`tests/sprint-ledger.test.sh`)
-- [ ] AC6 — Given the committed `skills/queue/templates/config.yml` and `.tickets/config.yml`, when
+- [x] AC6 — Given the committed `skills/queue/templates/config.yml` and `.tickets/config.yml`, when
   `effort` runs for each of the five stages against each file, then every call prints `medium`. Red:
   delete one stage's line from either file. (`tests/sprint-ledger.test.sh`)
-- [ ] AC7 — Given `skills/sprint/SKILL.md`, when Step 3's dispatch block, Step 7's resume and Step 5's
+- [x] AC7 — Given `skills/sprint/SKILL.md`, when Step 3's dispatch block, Step 7's resume and Step 5's
   `dispatch` event are read, then the dispatch takes `--effort` from `effort --stage`, omits it on
   `inherit`, the resume reuses the dispatched level, and the event names `effort`. A reading, not a
   grep (`CLAUDE.md`, *Tests*). Red: any of the three absent.
-- [ ] AC8 — Given `CHANGELOG.md`, when `## Unreleased` is read, then one entry names `stage_effort:` and
+- [x] AC8 — Given `CHANGELOG.md`, when `## Unreleased` is read, then one entry names `stage_effort:` and
   says a project without it dispatches as before. A reading. Red: entry absent.
 
 ## QA plan
@@ -130,6 +131,52 @@ high, xhigh, max)`.
   run log.
 
 ## QA evidence  *(written by `verify`, never by `queue` or `develop`)*
+
+**Verdict: PASS** — 2026-11-30, verify token 0426, sprint run-20261130T062412Z. Copy executed: the repo
+copy (`tools/sprint-ledger.sh`, both configs, via `tests/sprint-ledger.test.sh`); the installed skill
+0.9.53 ran this verify session only.
+
+Conventions: ../ai-building-conventions (resolved from `.tickets/config.yml` `conventions.path`)
+
+Command (`commands.unit_by_file`, since this session held two tickets): `for t in tests/*.test.sh; do "$t" || true; done`
+— 51 files, every tally `0 failed`; `tests/sprint-ledger.test.sh: 343 passed, 0 failed`,
+`tests/sprint.test.sh: 389 passed, 0 failed, 0 skipped`.
+`./next --ac-digest 0240 --check`: `0240: ac_digest matches`.
+
+Tree: `git status --porcelain` empty at Step 2 and after the last check, so the dirty set is empty and
+the intersection with the evidence set is empty — not advisory.
+
+Mutations were run in a detached worktree of `HEAD` (`baf899d`), never the shared checkout, against the
+whole `tests/sprint-ledger.test.sh`: control `343 passed, 0 failed` after the last restore, worktree clean; every diff non-empty.
+
+**Clause table**
+
+| AC | Given | Predicate | Object / qualifier |
+|---|---|---|---|
+| AC1 | `stage_effort:` sets `develop: high` | `effort --stage develop` | prints exactly `high`, exit 0 |
+| AC2 | `develop: extreme` | `effort --stage develop` | non-zero, empty stdout, stderr names `develop` and **all five** levels (each asserted) |
+| AC3 | block names develop, not verify | `effort --stage verify` | non-zero, naming `verify` |
+| AC4 | no `stage_effort:` block | `effort --stage develop` | stdout exactly `inherit`, exit 0, stderr names `stage_effort` |
+| AC5 | run log with **two** dispatch events, one `"effort":"high"`, one without | `record` | Effort `high` for window 1, `unrecorded` for window 2 (differing values, so a first-only or constant read reds) |
+| AC6 | both committed configs | `effort` × five stages × two files | every call `medium` |
+| AC7 | `skills/sprint/SKILL.md` Steps 3, 5, 7 | read | `--effort` from `effort --stage`; omitted on `inherit`; resume reuses; event names `effort` |
+| AC8 | `CHANGELOG.md` `## Unreleased` | read | names `stage_effort:`; without it dispatches as before |
+
+| AC / NFR | How checked | Result |
+|---|---|---|
+| AC1 | "0240 AC1"; N1 (`print("medium")`) → `342 passed, 1 failed` | PASS |
+| AC2 | "0240 AC2"; N2 (value check reduced to `level is None`) → `335 passed, 8 failed` (exit, stdout, all six stderr names) | PASS |
+| AC3 | "0240 AC3"; N3 (`levels.get(stage, "medium")`) → `340 passed, 3 failed` | PASS |
+| AC4 | "0240 AC4"; N4a (missing block exits 1) → `341 passed, 2 failed`; N4b (prints `medium`) → `342 passed, 1 failed`; N4c (stderr line suppressed) → `342 passed, 1 failed` | PASS |
+| AC5 | "0240 AC5"; N5 (priced row's Effort constant `high`) → `342 passed, 1 failed` (window 2 `unrecorded`); N7 (dispatch `effort` never read) → `342 passed, 1 failed` (window 1 `high`) | PASS |
+| AC6 | "0240 AC6"; N6a (`queue:` deleted from `skills/queue/templates/config.yml`) → `342 passed, 1 failed`; N6b (`retro:` deleted from `.tickets/config.yml`) → `342 passed, 1 failed` | PASS |
+| AC7 | Read `skills/sprint/SKILL.md`: Step 3's dispatch block passes `--effort "$STAGE_EFFORT"` and the bullet after `--model` says it is what `effort --stage <stage> --config .tickets/config.yml` prints and "Where it prints `inherit` … **omit the flag**"; Step 7 resume passes "the `--effort` that session's `dispatch` event recorded (none where it reads `inherit`)"; Step 5: "every `dispatch` event carries the `model` it passed, and the `effort` it passed: the level, or `inherit`". Observation, not a gap: the code block itself shows the flag unconditionally, so the omission lives in the bullet beside it | PASS (reading) |
+| AC8 | Read `CHANGELOG.md` `## Unreleased`: "New `stage_effort:` in `config.yml` … **A project whose `config.yml` has no `stage_effort:` block dispatches exactly as before**" | PASS (reading) |
+| NFR Observability | N5/N7 red; `observability-conventions.md` *Structured Logs* — `effort` is a key on the JSON `dispatch` event | PASS, guarded |
+| NFR Progressive delivery | N4a/N4b red; a config without the block keeps today's dispatch (`progressive-delivery-conventions.md` *Deploy Is Not Release*) | PASS, guarded |
+| NFR Documentation | AC6 (both config comments present beside the key, read) and AC8 reading; `documentation-conventions.md` | PASS, comments unguarded (readings) |
+| Privacy pass (new log field) | `effort` is a fixed enum value, no PII; no new egress (`data-privacy-conventions.md`) | PASS |
+| Always-on (`CONVENTIONS_CORE.md`) | Fails loudly on a bad level/stage; no secrets; trailer present | PASS |
 
 ## Notes & decisions
 

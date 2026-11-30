@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0240 | Pin and log each stage's effort on its sprint dispatch | chore | unit | 2026-11-30 | [items/0240-pin-stage-effort-on-sprint-dispatch.md](items/0240-pin-stage-effort-on-sprint-dispatch.md) |
 | 0252 | Make ./next --drive --scope step over out-of-scope develop and verify rows as it does design rows | bug | unit | 2026-11-30 | [items/0252-make-next-drive-scope-step-over-out-of-scope-develop-and.md](items/0252-make-next-drive-scope-step-over-out-of-scope-develop-and.md) |
 | 0246 | Make sprint refuse to start on a stale main or a stale plugin | bug | unit | 2026-11-29 | [items/0246-make-sprint-refuse-to-start-on-a-stale-main-or-a-stale.md](items/0246-make-sprint-refuse-to-start-on-a-stale-main-or-a-stale.md) |
 | 0244 | Make sprint judge loops and likely loops itself, instead of ending a run on a bounce count | feature | unit | 2026-11-29 | [items/0244-make-sprint-judge-loops-and-likely-loops-itself-instead-of.md](items/0244-make-sprint-judge-loops-and-likely-loops-itself-instead-of.md) |
