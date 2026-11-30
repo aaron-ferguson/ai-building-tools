@@ -4582,6 +4582,24 @@ out="$(run_next --drive --started 0001 --scope 0002)" && rc=0 || rc=$?
 assert_rc           "exits 0"                                       "$rc" 0 "$out"
 assert_contains     "DISPATCH  verify 0001"                         "$out" 'DISPATCH  verify 0001'
 assert_not_contains "and no develop gate first"                     "$out" 'DISPATCH  develop'
+# With no in-scope row left to reach the develop arm, the verify arm itself must finish it.
+scaffold
+add_row 0001 'Outside the scope, started' verify ready ''
+add_ticket 0001 verify ready '[]' '' own/one.md
+seal
+out="$(run_next --drive --started 0001 --scope 0002)" && rc=0 || rc=$?
+assert_rc           "alone, it exits 0"                             "$rc" 0 "$out"
+assert_contains     "alone, DISPATCH  verify 0001"                  "$out" 'DISPATCH  verify 0001'
+# Ranked below an in-scope develop row, it is finished through started_verify, ahead of the gate.
+scaffold
+add_row 0002 'In the scope'               develop ready ''
+add_row 0001 'Outside the scope, started' verify  ready ''
+add_ticket 0002 develop ready '[]' '' own/two.md
+add_ticket 0001 verify  ready '[]' '' own/one.md
+seal
+out="$(run_next --drive --started 0001 --scope 0002)" && rc=0 || rc=$?
+assert_contains     "below the gate, DISPATCH  verify 0001"         "$out" 'DISPATCH  verify 0001'
+assert_not_contains "below the gate, no develop gate first"         "$out" 'DISPATCH  develop'
 
 echo "0252 AC3 — given --scope, an out-of-scope row sharing a file is left out of the gate"
 scaffold
