@@ -560,3 +560,8 @@ one run, which needs this. It sits below 0252, a Tier 1 wrong dispatch. It sits 
 work, which is Value: nothing degrades if it waits.
 
 - 2026-11-30 queue — **The shared-branch / push-grade ticket slotted at #1, above 0252**, at the person's direction (sprint run-20261130T062412Z). On the merits too: Tier 2, compounding — every consumer sprint on a harness `claude/*` branch or a work branch whose `main` deploys either has its backlog writes refused, leaves work unpushed, or pushes to a gated `main`, and each re-sync of the scripts spreads the refusal to another backlog. Blast radius is every project using the toolkit, which beats 0252's one router path. It sits at `next: design`, so `./next develop` still offers 0252 first.
+
+
+## 2026-11-30 queue — findings sweep (tail of run-20261130T062412Z): four rows from the consumer proposals file
+
+- **Mutation mechanics below 0258, above 0128.** Tier 2, Compounding: each shape publishes a guard as holding when it does not — verify's evidence silently wrong — and every project's verify inherits it. Below 0259/0258, which kill or misroute sprints today; above 0128, which is Value.
