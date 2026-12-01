@@ -4632,6 +4632,60 @@ out="$(run_next --drive --scope 9999)" && rc=0 || rc=$?
 assert_rc           "at the threshold it exits 5"                   "$rc" 5 "$out"
 assert_not_contains "and no develop dispatch"                       "$out" 'DISPATCH  develop'
 
+# --- 0256 S4 (FR15) — a child's split request routes to queue, and its pieces join the run ------
+# A sprint's `--scope` names the outcome only. The route under test is the existing re-entry plus the
+# `--scope` loop's epic expansion: a child handed from develop to `next: queue` (a `split requested:`
+# line) is dispatched to queue, and a sibling the split mints under the epic, after the scope was
+# named, is dispatched on a later `--drive`. 0020 is a ranked row outside the scope.
+# split_epic <0011 next> <0011 status> <Progress lines> — epic 0010, its row showing 0011's stage.
+split_epic() {
+  scaffold
+  add_row 0010 "Outcome" "$1" "$2" ""
+  add_row 0020 "Plain" develop ready ""
+  cat > "$FIX/.tickets/items/0010-fixture.md" <<ITEM
+---
+id: "0010"
+title: Outcome
+next:
+status: active
+parent:
+blocked_by: []
+claimed_by:
+---
+
+## Outcome
+
+The whole of it.
+
+## Progress
+
+$3
+ITEM
+  add_child 0011 "$1" "$2" 0010
+  add_item 0020 ready '[]'
+}
+
+echo "0256 AC12 — a child handed from develop to next: queue, scoped only by its epic, is dispatched to queue"
+split_epic queue ready '- [ ] S1 — 0011 — the slice that asked to be split'
+seal
+out="$(run_next --drive --scope 0010 --completed develop:0011)" && rc=0 || rc=$?
+assert_rc           "exits 0 — a dispatch"                          "$rc" 0 "$out"
+assert_contains     "queue on the child"                            "$out" 'DISPATCH  queue 0011'
+assert_not_contains "and no escalation"                             "$out" 'ESCALATE'
+
+echo "0256 AC13 — a sibling minted under the epic after the scope was named is dispatched"
+split_epic queue ready '- [x] S1 — 0011 — the kept slice
+- [ ] S2 — 0012 — the split-off slice'
+sed -i 's/^status: .*/status: done/; s/^next: .*/next:/' "$FIX/.tickets/items/0011-fixture.md"
+add_done 0011
+add_child 0012 develop ready 0010
+sed -i 's/^| 0010 | Outcome | queue | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
+seal
+out="$(run_next --drive --scope 0010)" && rc=0 || rc=$?
+assert_rc           "exits 0 — a dispatch"                          "$rc" 0 "$out"
+assert_contains     "develop on the new sibling"                    "$out" 'DISPATCH  develop 0012'
+assert_not_contains "and not the out-of-scope row"                  "$out" 'DISPATCH  develop 0020'
+
 echo
 echo "$PASS passed, $FAIL failed"
 TALLIED=1
