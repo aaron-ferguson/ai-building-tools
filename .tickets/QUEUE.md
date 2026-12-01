@@ -24,7 +24,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
 | 0261 | Refuse the four false-green mutation shapes a consumer's verify passes hit | verify | ready |  |
-| 0262 | Settle a gap class in the verify round that first finds it, not one sample per round | develop | ready |  |
+| 0262 | Settle a gap class in the verify round that first finds it, not one sample per round | develop | in-progress |  |
 | 0263 | Assign each acceptance criterion only to a slice and a stage that can discharge it | develop | ready |  |
 | 0128 | Reshape orchestrate into a sprint that plans, works and closes a slice | develop | ready |  |
 | 0260 | Let sprint-ledger record actuals when the run logged no estimate | design | ready |  |
