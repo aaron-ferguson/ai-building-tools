@@ -2,8 +2,8 @@
 id: "0256"
 title: Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it
 type: feature
-next: develop
-status: in-progress
+next: design
+status: ready
 qa_level: unit
 close_by: verify
 size: l
@@ -25,21 +25,9 @@ expects:
   - skills/sprint/SKILL.md
   - tests/sprint.test.sh
   - CHANGELOG.md
-claimed_by: "6e2e"
-claimed_at: 2026-12-01T16:21:06Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/templates/capture
-  - .tickets/capture
-  - tests/capture.test.sh
-  - skills/queue/templates/next
-  - .tickets/next
-  - tests/next.test.sh
-  - skills/queue/templates/item.md
-  - .tickets/item.md
-  - skills/queue/SKILL.md
-  - skills/sprint/SKILL.md
-  - tests/sprint.test.sh
-  - CHANGELOG.md
 ac_digest: AC1=8cb61941 AC2=c8ed870b AC3=1a6a0928 AC4=238e6af1 AC5=4ad47cc8 AC6=2b39692f AC7=58dbb3c6 AC8=79970de2 AC9=984ea79b AC10=cdc43071 AC11=5812e265
 slice: S3
 ---
