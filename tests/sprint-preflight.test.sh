@@ -83,17 +83,46 @@ run() { OUT="$(cd "$C" && "$TOOL" "$@" 2>&1)" && RC=0 || RC=$?; }
 after() { printf '%s\n' "$OUT" | awk -v k="FINDING $1 " 'p { print; exit } index($0, k) == 1 { p = 1 }'; }
 has() { printf '%s\n' "$OUT" | grep -qF -- "$1"; }
 
-echo "AC1 — a clean harness branch is switched only under --repair"
+echo "0258 AC1 — a clean claude/* branch level with main is OK and never switched (0257 made it the session's branch)"
 fixture
 git -C "$C" switch -q -c claude/x
 run
-check "AC1 exits 0" '[ "$RC" -eq 0 ]'
-check "AC1 FINDING names claude/x and main" 'printf "%s\n" "$OUT" | grep "^FINDING branch " | grep -q "claude/x" && printf "%s\n" "$OUT" | grep "^FINDING branch " | grep -q "main"'
-check "AC1 followed by REPAIR git switch main" '[ "$(after branch)" = "REPAIR git switch main" ]'
-check "AC1 without --repair HEAD is still claude/x" '[ "$(git -C "$C" symbolic-ref HEAD)" = refs/heads/claude/x ]'
+check "0258 AC1 exits 0" '[ "$RC" -eq 0 ]'
+check "0258 AC1 FINDING names claude/x and main" 'printf "%s\n" "$OUT" | grep "^FINDING branch " | grep -q "claude/x" && printf "%s\n" "$OUT" | grep "^FINDING branch " | grep -q "main"'
+check "0258 AC1 without --repair: the branch check prints OK" '[ "$(after branch)" = OK ]'
+check "0258 AC1 without --repair: no line starts REPAIR git switch" '! printf "%s\n" "$OUT" | grep -q "^REPAIR git switch"'
 run --repair
-check "AC1 --repair exits 0" '[ "$RC" -eq 0 ]'
-check "AC1 with --repair HEAD is main" '[ "$(git -C "$C" symbolic-ref HEAD)" = refs/heads/main ]'
+check "0258 AC1 --repair exits 0" '[ "$RC" -eq 0 ]'
+check "0258 AC1 --repair: no line starts REPAIR git switch" '! printf "%s\n" "$OUT" | grep -q "^REPAIR git switch"'
+check "0258 AC1 --repair: the branch check prints OK" '[ "$(after branch)" = OK ]'
+check "0258 AC1 --repair: HEAD is still claude/x" '[ "$(git -C "$C" symbolic-ref HEAD)" = refs/heads/claude/x ]'
+# A commit on main outside the backlog is not what the backlog scripts refuse on, so neither is this.
+git -C "$C" switch -q main; printf 'm\n' > "$C/m.txt"; git -C "$C" add m.txt; git -C "$C" commit -qm code
+git -C "$C" switch -q claude/x
+run --repair
+check "0258 AC1 a non-backlog commit on main: still OK, no ASK git merge" '[ "$(after branch)" = OK ] && ! printf "%s\n" "$OUT" | grep -q "^ASK git merge"'
+
+echo "0258 AC2 — main holding a backlog commit claude/x lacks is ASK git merge main, HEAD unchanged"
+fixture
+git -C "$C" switch -q -c claude/x
+git -C "$C" switch -q main
+mkdir -p "$C/.tickets"; printf '| ID | Title | Next | Status | Blocked by |\n' > "$C/.tickets/QUEUE.md"
+git -C "$C" add -A; git -C "$C" commit -qm backlog
+git -C "$C" switch -q claude/x
+X_BEFORE="$(git -C "$C" rev-parse HEAD)"
+run --repair
+check "0258 AC2 exits 0" '[ "$RC" -eq 0 ]'
+check "0258 AC2 FINDING names main and the count" 'printf "%s\n" "$OUT" | grep "^FINDING branch " | grep -q "'"'"'main'"'"' has 1 backlog commit"'
+check "0258 AC2 prints ASK git merge main" '[ "$(after branch)" = "ASK git merge main" ]'
+check "0258 AC2 no line starts REPAIR git switch" '! printf "%s\n" "$OUT" | grep -q "^REPAIR git switch"'
+check "0258 AC2 HEAD is unchanged" '[ "$(git -C "$C" symbolic-ref HEAD)" = refs/heads/claude/x ] && [ "$(git -C "$C" rev-parse HEAD)" = "$X_BEFORE" ]'
+
+echo "0258 AC3 — a non-claude/* branch prints what it did before this change"
+fixture
+git -C "$C" switch -q -c topic
+run --repair
+check "0258 AC3 the branch block is the two lines it was" '[ "$(printf "%s\n" "$OUT" | grep -A1 "^FINDING branch ")" = "FINDING branch on '"'"'topic'"'"', the shared branch is '"'"'main'"'"'
+ASK '"'"'topic'"'"' is not a claude/* harness branch, so it is assumed deliberate; git switch main only if the person agrees" ]'
 
 echo "AC2 — behind is fetched first, fast-forwarded only under --repair; diverged is ASK"
 fixture

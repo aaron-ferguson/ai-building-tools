@@ -23,9 +23,10 @@
 # NETWORK: one `git fetch` of the shared branch from origin, and nothing else. A re-check after
 # --repair re-reads the refs that fetch wrote rather than fetching again.
 #
-# --repair applies only REPAIR lines, which are only ever `git switch <shared>` and
-# `git merge --ff-only origin/<shared>`. It never pushes, resets, bumps, installs or releases: each
-# of those is an ASK, and Step 8 of skills/sprint/SKILL.md forbids them without approval.
+# --repair applies only REPAIR lines, which are only ever `git merge --ff-only origin/<shared>`. It
+# never switches branch (0258: a claude/* branch is the session's own, 0257), and never pushes,
+# resets, bumps, installs or releases: each of those is an ASK, and Step 8 of
+# skills/sprint/SKILL.md forbids them without approval.
 
 set -eu
 
@@ -88,8 +89,6 @@ checks() {
   HELD_ROWS=""
   [ -f "$BACKLOG/QUEUE.md" ] && HELD_ROWS="$(awk -F'|' '{ s = $5; gsub(/[ \t]/, "", s); id = $2; gsub(/[ \t]/, "", id)
     if (s == "in-progress") printf "%s ", id }' "$BACKLOG/QUEUE.md")"
-  UNIQUE=0
-  git rev-parse -q --verify "$UP" >/dev/null && UNIQUE="$(git rev-list --count "$UP..HEAD")"
 
   reasons() { # prints each reason as FINDING + ASK; returns 0 when any is present
     _any=1
@@ -107,22 +106,34 @@ checks() {
   show_reasons() { [ "$REASONS_SHOWN" -eq 1 ] || { REASONS_SHOWN=1; reasons && BLOCKED=0 || BLOCKED=1; }; }
 
   # --- the branch (FR2/FR3) ---
+  # A claude/* branch is the session's assigned branch (0257): it is never switched (0258). It is a
+  # finding only where the shared branch holds backlog commits HEAD lacks, the same test
+  # skills/queue/templates/claim's refuse_off_shared_branch applies, and the remedy is its remedy.
   SWITCH_OK=1
+  ASSIGNED=0
   if [ "$CUR" != "$SB" ]; then
     SWITCH_OK=0
     _shown="${CUR:-HEAD (detached)}"
-    show_reasons
-    line "FINDING branch on '$_shown', the shared branch is '$SB'"
     case "$CUR" in
       claude/*)
-        if [ "$UNIQUE" -gt 0 ]; then
-          line "ASK '$_shown' has $UNIQUE commit(s) not on $UP; carry them to $SB (cherry-pick or push), then git switch $SB"
-        elif [ "$BLOCKED" -eq 0 ]; then
-          line "ASK resolve the reasons above, then git switch $SB"
+        ASSIGNED=1; _lacks=""
+        for _ref in "refs/heads/$SB" "refs/remotes/origin/$SB"; do
+          git rev-parse -q --verify "$_ref^{commit}" >/dev/null 2>&1 || continue
+          _n="$(git rev-list --count "HEAD..$_ref" -- "$BACKLOG" 2>/dev/null)" || _n=0
+          [ "${_n:-0}" -gt 0 ] || continue
+          _lacks="${_ref#refs/heads/}"; _lacks="${_lacks#refs/remotes/}"; break
+        done
+        if [ -n "$_lacks" ]; then
+          line "FINDING branch on '$_shown', the shared branch is '$SB': '$_lacks' has $_n backlog commit(s) HEAD lacks"
+          line "ASK git merge $_lacks"
         else
-          line "REPAIR git switch $SB"; printf 'git switch %s\n' "$SB" >> "$TMP/repairs"; SWITCH_OK=1
+          line "FINDING branch on '$_shown', the shared branch is '$SB', which holds no backlog commit HEAD lacks"
+          line "OK"
         fi ;;
-      *) line "ASK '$_shown' is not a claude/* harness branch, so it is assumed deliberate; git switch $SB only if the person agrees" ;;
+      *)
+        show_reasons
+        line "FINDING branch on '$_shown', the shared branch is '$SB'"
+        line "ASK '$_shown' is not a claude/* harness branch, so it is assumed deliberate; git switch $SB only if the person agrees" ;;
     esac
   fi
 
@@ -137,7 +148,7 @@ checks() {
     _local="refs/heads/$SB"
     if ! git rev-parse -q --verify "$_local" >/dev/null; then
       line "FINDING checkout no local $SB yet; $UP is $(git rev-parse --short "$UP")"
-      if [ "$SWITCH_OK" -eq 1 ] && [ "$CUR" != "$SB" ]; then line "OK"; else line "ASK git switch $SB creates it from $UP"; fi
+      if [ "$ASSIGNED" -eq 1 ]; then line "OK"; else line "ASK git switch $SB creates it from $UP"; fi
     else
       _b="$(git rev-list --count "$_local..$UP")"; _a="$(git rev-list --count "$UP..$_local")"
       _at="$SB $(git rev-parse --short "$_local") against $UP $(git rev-parse --short "$UP")"
@@ -246,9 +257,9 @@ cat "$TMP/out"
 
 if [ "$REPAIR" -eq 1 ] && [ -s "$TMP/repairs" ]; then
   while read -r _cmd; do
-    # Only the two commands checks() writes; anything else in the file is refused, not run.
+    # Only the one command checks() writes; anything else in the file is refused, not run.
     case "$_cmd" in
-      "git switch $SB"|"git merge --ff-only $UP") ;;
+      "git merge --ff-only $UP") ;;
       *) echo "FAILED $_cmd (not a permitted repair)"; break ;;
     esac
     if $_cmd >/dev/null 2>"$TMP/err"; then echo "APPLIED $_cmd"
