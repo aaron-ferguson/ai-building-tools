@@ -240,6 +240,92 @@ progress_lists() {
   ' "$1"
 }
 
+# has_row <id>: true when QUEUE.md holds a row for <id>.
+has_row() {
+  awk -F'|' -v id="$1" -v c="$QIDC" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) f = 1 } END { exit !f }' "$QUEUE"
+}
+
+# --- a rowless legacy parent is converted, not left unreachable (0256 FR6, FR7) -------------------
+# A parent with no QUEUE.md row and no `parent:` of its own predates the two-level shape: `./next`
+# reaches a child only through a ranked epic's Progress, so a slice written under it is reached by
+# nothing. A split or a capture naming it converts it in the same commit: its row goes where its
+# highest-ranked child's row was, every child's row goes, and every child naming it is written into
+# its Progress — closed ones ticked first, in id order, then open ones. The children's own files are
+# never touched. It refuses when an open child other than the one being split holds a row (folding a
+# ranked row under an epic is a rank decision), and when no child holds one (there is no rank).
+
+# legacy_children <id>: one line per item whose `parent:` names <id>: <id> TAB <status> TAB <title>.
+legacy_children() {
+  awk -v p="$1" '
+    function val(s) { sub(/^[^:]*:[ \t]*/, "", s); sub(/[ \t]+#.*$/, "", s); gsub(/["\047]/, "", s); sub(/[ \t]+$/, "", s); return s }
+    FNR == 1 { fm = ($0 == "---"); id = ""; par = ""; st = ""; ti = ""; next }
+    fm && /^---$/ { if (par == p && id != "") print id "\t" st "\t" ti; fm = 0; next }
+    fm && /^id:/ { id = val($0) } fm && /^parent:/ { par = val($0) } fm && /^status:/ { st = val($0) } fm && /^title:/ { ti = $0; sub(/^title:[ \t]*/, "", ti) }
+  ' "$DIR"/items/*.md | sort
+}
+
+# legacy_plan <parent-id> <id being split, or empty>: sets LEG_ANCHOR, the child row the parent's
+# row replaces, and LEG_ROWS, every child row; LEG_WHY and 1 on a refusal.
+legacy_plan() {
+  LEG_KIDS="$(legacy_children "$1")"
+  lp_rows="$(awk -F'|' -v c="$QIDC" 'NR == FNR { kid[$1] = $2; next } /^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v in kid) print v "\t" kid[v] }' FS='\t' - FS='|' "$QUEUE" <<EOF
+$LEG_KIDS
+EOF
+)"
+  LEG_ANCHOR="$(printf '%s\n' "$lp_rows" | awk -F'\t' 'NF { print $1; exit }')"
+  LEG_ROWS="$(printf '%s\n' "$lp_rows" | awk -F'\t' 'NF { printf "%s ", $1 }')"
+  lp_others="$(printf '%s\n' "$lp_rows" | awk -F'\t' -v me="$2" 'NF && $1 != me && $2 !~ /^(done|withdrawn|rejected)$/ { printf " %s", $1 }')"
+  [ -z "$lp_others" ] || { LEG_WHY="its parent $1 has no QUEUE.md row, and its open child(ren)$lp_others hold QUEUE.md rows of their own — moving a ranked row under an epic is a rank decision for a person; settle those rows first"; return 1; }
+  [ -n "$LEG_ANCHOR" ] || { LEG_WHY="its parent $1 has no QUEUE.md row and no child of it holds one — give $1 a position (a row of its own) first, then re-run"; return 1; }
+  return 0
+}
+
+# legacy_apply <parent file> <parent id> <queue out> <parent out>: the converted QUEUE.md and parent
+# file, written to the two outs. The parent's row carries its first open slice's Next and Status,
+# which the caller fills once that slice is known.
+legacy_apply() {
+  la_title="$(fm_value "$1" title | tr '|' '/')"
+  la_head="$(header_of "$QUEUE")"
+  la_row="$(printf '%s' "$la_head" | awk -F'|' -v id="$2" -v title="$la_title" '{
+    out = "|"; for (i = 2; i < NF; i++) { v = $i; gsub(/^ +| +$/, "", v)
+      val = (v == "ID") ? id : (v == "Title") ? title : ""; out = out " " val " |" }
+    print out }')"
+  awk -F'|' -v c="$QIDC" -v anchor="$LEG_ANCHOR" -v rows=" $LEG_ROWS" -v row="$la_row" '
+    /^\|/ { v = $c; gsub(/^ +| +$/, "", v)
+      if (v == anchor) { print row; next }
+      if (index(rows, " " v " ")) next }
+    { print }
+  ' "$QUEUE" > "$3"
+  la_add="$TMPD/legacy-add"
+  printf '%s\n' "$LEG_KIDS" | while IFS="$(printf '\t')" read -r la_id la_st la_ti; do
+    [ -n "$la_id" ] || continue
+    progress_lists "$1" "$la_id" && continue
+    case "$la_st" in done|withdrawn|rejected) printf '0\t%s\tx\t%s\n' "$la_id" "$la_ti" ;; *) printf '1\t%s\t \t%s\n' "$la_id" "$la_ti" ;; esac
+  done | sort > "$la_add"
+  awk -v addf="$la_add" '
+    { line[NR] = $0 }
+    /^## / { if (inp) he = NR - 1; inp = ($0 == "## Progress"); if (inp) hs = NR; next }
+    inp && /^- \[[ xX]\] S[0-9]+[ \t]/ { last = NR; s = $0; sub(/^- \[[ xX]\] S/, "", s); sub(/[^0-9].*$/, "", s); if (s + 0 > max) max = s + 0 }
+    END {
+      if (inp && !he) he = NR
+      while ((getline l < addf) > 0) { split(l, a, "\t"); n++; add[n] = "- [" a[3] "] S" (max + n) " — " a[2] " — " a[4] }
+      if (!hs) { for (i = 1; i <= NR; i++) print line[i]; print ""; print "## Progress"; print ""; for (j = 1; j <= n; j++) print add[j]; exit }
+      at = last
+      if (!at) { at = he; while (at > hs && line[at] ~ /^[ \t]*$/) at-- }
+      for (i = 1; i <= NR; i++) { print line[i]; if (i == at) { if (!last && at == hs) print ""; for (j = 1; j <= n; j++) print add[j] } }
+    }
+  ' "$1" > "$4"
+}
+
+# set_row_stage <queue file> <id> <next> <status>: rewrites that row's Next and Status in place.
+set_row_stage() {
+  ss_head="$(header_of "$1")"
+  awk -F'|' -v OFS='|' -v nc="$(column_in "$ss_head" Next)" -v sc="$(column_in "$ss_head" Status)" -v ic="$(column_in "$ss_head" ID)" -v id="$2" -v nx="$3" -v st="$4" '
+    /^\|/ { v = $ic; gsub(/^ +| +$/, "", v); if (v == id) { $nc = " " nx " "; $sc = " " st " " } }
+    { print }
+  ' "$1" > "$1.ss" && cat "$1.ss" > "$1" && rm -f "$1.ss"
+}
+
 # split_preflight: every refusal --split makes, read from disk; runs before the lock and again
 # under it. Prints the reason and returns 1; sets SPLIT_PLAN, SPLIT_KEYS and, for a child its
 # parent's Progress lists, SPLIT_PARENT and SPLIT_PARENT_F on success.
@@ -254,7 +340,11 @@ split_preflight() {
     # A child its parent's Progress lists splits into siblings under that parent (0256 FR1, FR5);
     # anything else naming a parent keeps the two-level refusal.
     pf="$(ls "$DIR/items/$p-"*.md 2>/dev/null | head -1 || true)"
-    if [ -z "$pf" ] || ! progress_lists "$pf" "$ID"; then
+    SPLIT_LEGACY=""
+    if [ -n "$pf" ] && ! has_row "$p" && [ -z "$(fm_value "$pf" parent | tr -d "\"' ")" ]; then
+      legacy_plan "$p" "$ID" || { SPLIT_WHY="$LEG_WHY"; return 1; }
+      SPLIT_LEGACY=1
+    elif [ -z "$pf" ] || ! progress_lists "$pf" "$ID"; then
       SPLIT_WHY="it is itself a slice of $p, whose Progress does not list it — the hierarchy is two levels, so its slices cannot become children"; return 1
     fi
     SPLIT_PARENT="$p"; SPLIT_PARENT_F="$pf"
@@ -262,7 +352,7 @@ split_preflight() {
     [ -z "$ph" ] || { SPLIT_WHY="its parent $p is claimed by [$ph] — the parent's Progress is held; split it when nothing holds it"; return 1; }
     pst="$(fm_value "$pf" status)"
     case "$pst" in done|withdrawn) SPLIT_WHY="its parent $p is $pst — a closed outcome is a record and takes no new slices"; return 1 ;; esac
-    [ -n "$(awk -F'|' -v id="$p" '/^\|/ { for (i = 2; i < NF; i++) { v = $i; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } } }' "$QUEUE")" ] ||
+    [ -n "$SPLIT_LEGACY" ] || has_row "$p" ||
       { SPLIT_WHY="its parent $p has no QUEUE.md row, so siblings written under it would be reached by nothing — give $p a row first"; return 1; }
   fi
   SPLIT_PLAN="$(split_plan "$item")"
@@ -302,6 +392,7 @@ split_preflight() {
 }
 
 [ -f "$QUEUE" ]  || { echo "no QUEUE.md at $QUEUE" >&2; exit 1; }
+QIDC="$(column_in "$(header_of "$QUEUE")" ID)"; [ -n "$QIDC" ] || QIDC=2
 [ -f "$CONFIG" ] || { echo "no config.yml at $CONFIG" >&2; exit 1; }
 [ -x "$DIR/next" ] || { echo "no executable next beside this script — the digest is computed by ./next --ac-digest" >&2; exit 1; }
 
@@ -318,7 +409,7 @@ if [ "$MODE" = capture ]; then
   D_STATUS="$(fm_value "$DRAFT" status)"
   case "$D_STATUS" in ready|waiting|blocked) : ;; *) capture_refuse "the draft's status: is '$D_STATUS' — expected ready, waiting or blocked" ;; esac
   D_PARENT="$(fm_value "$DRAFT" parent | tr -d "\"' ")"
-  EPIC=""
+  EPIC=""; LEGACY=""
   if [ -n "$D_PARENT" ]; then
     case "$D_PARENT" in [0-9][0-9][0-9][0-9]) : ;; *) capture_refuse "the draft's parent: is '$D_PARENT' — expected a four-digit id" ;; esac
     [ -z "$POSITION" ] || capture_refuse "it names parent: $D_PARENT, so it is a slice of that outcome and takes no rank position — drop '$POSITION'; only outcomes are ranked"
@@ -330,6 +421,8 @@ if [ "$MODE" = capture ]; then
       capture_refuse "its parent $D_PARENT still holds its slices in one file (## Progress lines with no child id) — split it with ./capture --split $D_PARENT first"
     fi
     ANCHOR=""; SIDE=""; POSITION="parent:$D_PARENT"
+    # A rowless legacy parent is converted in the minting commit (0256 FR6, FR7).
+    if ! has_row "$D_PARENT"; then legacy_plan "$D_PARENT" "" || capture_refuse "$LEG_WHY"; LEGACY=1; fi
   fi
   case "$POSITION" in
     parent:*) : ;;
@@ -552,6 +645,13 @@ trim_blank_tail() { awk '{ l[NR] = $0 } END { n = NR; while (n > 0 && l[n] ~ /^[
 # renumbered. Called under the lock with the preflight passed; exits.
 split_child() {
   par="$SPLIT_PARENT_F"; par_rel="items/$(basename "$par")"
+  # The conversion is planned before any sibling is on disk: a sibling names the parent too.
+  par_src="$par"
+  if [ -n "$SPLIT_LEGACY" ]; then
+    legacy_plan "$SPLIT_PARENT" "$ID" || split_refuse "$LEG_WHY"
+    legacy_apply "$par" "$SPLIT_PARENT" "$TMPD/conv-queue" "$TMPD/conv-parent"
+    par_src="$TMPD/conv-parent"
+  fi
   pre="$("$DIR/next" --ac-digest "$ID" | sed 's/^ac_digest: *//')"
   base="$(ls "$DIR/items" | sed -n 's/^\([0-9][0-9][0-9][0-9]\)-.*\.md$/\1/p' | sort -n | tail -1)"
   base="$(printf '%s' "${base:-0}" | awk '{ print ($1 + 0) + 1 }')"
@@ -663,17 +763,31 @@ split_child() {
       next
     }
     { print }
-  ' "$par" > "$par_tmp"
+  ' "$par_src" > "$par_tmp"
 
   backup_i="$TMPD/item.bak"; cp "$item" "$backup_i"
   backup_p="$TMPD/parent.bak"; cp "$par" "$backup_p"
-  child_undo() { cat "$backup_i" > "$item"; cat "$backup_p" > "$par"; split_refuse "$1"; }
+  backup_q="$TMPD/QUEUE.bak"; cp "$QUEUE" "$backup_q"
+  child_undo() { cat "$backup_i" > "$item"; cat "$backup_p" > "$par"; cat "$backup_q" > "$QUEUE"; split_refuse "$1"; }
   cat "$self_tmp" > "$item"
   # shellcheck disable=SC2086
   add_relates "$item" $sibs
   append_note "$item" "- $TODAY — split by \`./capture --split $ID\`: $mapping. The notes above are from before the split and stay here."
   if line="$(digest_line "$ID")"; then stamp_into "$item" "$line"; else stamp_into "$item" "ac_digest:"; fi
   cat "$par_tmp" > "$par"
+  paths="config.yml $item_rel $par_rel"
+  if [ -n "$SPLIT_LEGACY" ]; then
+    # The converted parent's row caches its first open slice's Next and Status (0243 FR15).
+    fo="$(awk '/^## /{ inp = ($0 == "## Progress"); next } inp && /^- \[ \] S[0-9]+ — [0-9][0-9][0-9][0-9]/ { s = $0; sub(/^- \[ \] S[0-9]+ — /, "", s); print substr(s, 1, 4); exit }' "$par")"
+    fo_f="$(ls "$DIR/items/$fo-"*.md 2>/dev/null | head -1 || true)"
+    [ -n "$fo_f" ] || child_undo "$SPLIT_PARENT's first open slice $fo has no item file"
+    set_row_stage "$TMPD/conv-queue" "$SPLIT_PARENT" "$(fm_value "$fo_f" next)" "$(fm_value "$fo_f" status)"
+    cat "$TMPD/conv-queue" > "$QUEUE"
+    paths="$paths QUEUE.md"
+    has_row "$SPLIT_PARENT" || child_undo "$SPLIT_PARENT did not get a QUEUE.md row"
+    for r in $LEG_ROWS; do ! has_row "$r" || child_undo "$r still holds a QUEUE.md row under its converted parent"; done
+    for r in $(printf '%s\n' "$LEG_KIDS" | cut -f1); do progress_lists "$par" "$r" || child_undo "$SPLIT_PARENT's Progress does not list its child $r"; done
+  fi
 
   # --- read the result back: every AC in exactly one piece, each with its pre-split digest -------
   moved=""
@@ -701,7 +815,7 @@ EOF
   git -C "$DIR" add -- $SIB_RELS
   STAGED="$SIB_RELS"
   # shellcheck disable=SC2086
-  commit_paths "Split $ID into siblings under $SPLIT_PARENT:$summary" config.yml "$item_rel" "$par_rel" $SIB_RELS || {
+  commit_paths "Split $ID into siblings under $SPLIT_PARENT:$summary" $paths $SIB_RELS || {
     cat "$backup_c" > "$CONFIG"; child_undo "the commit did not land"
   }
   CREATED=""; STAGED=""
@@ -977,6 +1091,14 @@ else
   # A slice (0243 FR29): no row of its own. Its line goes after the parent's last slice line, or
   # closes the `## Progress` section, or opens one at the end of the file when there is none.
   epic_tmp="$TMPD/epic.md"
+  EPIC_IN="$EPIC"; QUEUE_IN="$QUEUE"
+  if [ -n "$LEGACY" ]; then
+    legacy_plan "$D_PARENT" "" || { echo "refusing to capture $ID: $LEG_WHY" >&2; echo "nothing was changed and the lock is released" >&2; exit 1; }
+    # The new item is on disk already and names the parent; its own line is the one appended below.
+    LEG_KIDS="$(printf '%s\n' "$LEG_KIDS" | awk -F'\t' -v n="$NEW" '$1 != n')"
+    legacy_apply "$EPIC" "$D_PARENT" "$TMPD/conv-queue" "$TMPD/conv-epic"
+    EPIC_IN="$TMPD/conv-epic"; QUEUE_IN="$TMPD/conv-queue"
+  fi
   awk -v id="$NEW" -v title="$TITLE" '
     { line[NR] = $0 }
     /^## / { if (inp) he = NR - 1; inp = ($0 == "## Progress"); if (inp) hs = NR; next }
@@ -989,7 +1111,7 @@ else
       if (!at) { at = he; while (at > hs && line[at] ~ /^[ \t]*$/) at-- }
       for (i = 1; i <= NR; i++) { print line[i]; if (i == at) { if (!last && at == hs) print ""; print new } }
     }
-  ' "$EPIC" > "$epic_tmp"
+  ' "$EPIC_IN" > "$epic_tmp"
   # The parent's row, when it has one, shows its first open slice's Next and Status (FR15).
   first_open="$(awk '/^## /{ inp = ($0 == "## Progress"); next } inp && /^- \[ \] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ { s = $0; sub(/^- \[ \] S[0-9]+ — /, "", s); print substr(s, 1, 4); exit }' "$epic_tmp")"
   if [ "$first_open" = "$NEW" ]; then fo_next="$D_NEXT"; fo_status="$D_STATUS"
@@ -999,7 +1121,7 @@ else
   awk -F'|' -v OFS='|' -v idc="$Q_ID" -v nc="$Q_NEXT" -v sc="$Q_STATUS" -v id="$D_PARENT" -v nx="$fo_next" -v st="$fo_status" '
     /^\|/ { v = $idc; gsub(/^ +| +$/, "", v); if (v == id) { $nc = " " nx " "; $sc = " " st " " } }
     { print }
-  ' "$QUEUE" > "$queue_tmp"
+  ' "$QUEUE_IN" > "$queue_tmp"
 fi
 
 if [ -n "$RANKFILE" ]; then
@@ -1017,6 +1139,9 @@ if [ -z "$EPIC" ]; then
 else
   [ "$rows_for_new" = 0 ] || unapplied="$unapplied QUEUE.no-row"
   [ "$(grep -c "^- \[ \] S[0-9]* — $NEW — " "$epic_tmp")" = 1 ] || unapplied="$unapplied Progress"
+  if [ -n "$LEGACY" ]; then
+    [ "$(awk -F'|' -v c="$Q_ID" -v id="$D_PARENT" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) n++ } END { print n + 0 }' "$queue_tmp")" = 1 ] || unapplied="$unapplied QUEUE.parent-row"
+  fi
 fi
 grep -qx "next_id: $NEXT_ID" "$config_tmp" || unapplied="$unapplied next_id"
 [ -z "$unapplied" ] || { echo "the capture did not apply to:$unapplied — nothing has been written" >&2; exit 1; }

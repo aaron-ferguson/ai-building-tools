@@ -595,6 +595,95 @@ child_fresh
 awk '!/^\| 0010 /' "$(BL)/QUEUE.md" > "$FIX/t" && cat "$FIX/t" > "$(BL)/QUEUE.md"; recommit "rowless parent"
 child_refuses "a parent with no QUEUE.md row" "its parent 0010 has no QUEUE.md row"
 
+# --- 0256 S2: a rowless legacy parent is converted, not left unreachable ----------------------------
+# 0128's shape on 2026-11-29: legacy parent 0020 with no row and no Progress, closed child 0021,
+# withdrawn child 0022, and open child 0023 ranked between 0001 and 0003 with two slice lines.
+legacy_fresh() {
+  fresh
+  awk '{ print } /^\| 0001 /{ print "| 0023 | Ranked child | develop | ready | 0020 |" }' "$(BL)/QUEUE.md" > "$FIX/t" && cat "$FIX/t" > "$(BL)/QUEUE.md"
+  printf -- '---\nid: "0020"\ntitle: Legacy parent\ntype: feature\nnext:\nstatus: active\nparent:\nblocked_by: []\nclaimed_by:\n---\n\n## Outcome\n\nThe old shape.\n\n## Notes & decisions\n\n- legacy\n' > "$(BL)/items/0020-legacy-parent.md"
+  item_md 0021 "Closed child" "" done | sed 's/^parent:$/parent: "0020"/' > "$(BL)/items/0021-closed-child.md"
+  item_md 0022 "Withdrawn child" "" withdrawn | sed 's/^parent:$/parent: "0020"/' > "$(BL)/items/0022-withdrawn-child.md"
+  printf -- '---\nid: "0023"\ntitle: Ranked child\ntype: feature\nnext: develop\nstatus: ready\nqa_level: unit\nclose_by: verify\nparent: "0020"\nblocked_by: []\nclaimed_by:\n---\n\n## Acceptance criteria\n\n- [ ] AC1 — one\n- [ ] AC2 — two\n\n## Progress\n\n- [ ] S1 — piece one — discharges AC1\n- [ ] S2 — piece two — discharges AC2\n\n## Notes & decisions\n' > "$(BL)/items/0023-ranked-child.md"
+  d="$("$(BL)/next" --ac-digest 0023)"
+  awk -v l="$d" 'NR > 1 && /^---$/ && !s { print l; s = 1 } { print }' "$(BL)/items/0023-ranked-child.md" > "$FIX/t" && cat "$FIX/t" > "$(BL)/items/0023-ranked-child.md"
+  git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m "legacy parent"
+}
+
+echo
+echo "0256 AC7 — --split on a ranked child of a rowless legacy parent converts the parent in the same commit"
+legacy_fresh
+closed_before="$(cksum "$(BL)/items/0021-closed-child.md" "$(BL)/items/0022-withdrawn-child.md")"
+before="$(commits)"
+run --split 0023
+assert_eq "exits 0" "$RC" 0
+assert_eq "in one commit" "$(commits)" "$((before + 1))"
+assert_eq "QUEUE.md holds 0020 where 0023's row was, and no 0023 row" "$(data_ids)" "0001 0020 0003 "
+assert_contains "the parent's row shows its first open slice's stage" "$(cat "$(BL)/QUEUE.md")" "| 0020 | Legacy parent | develop | ready |"
+assert_eq "0020's Progress lists 0021 and 0022 ticked, then 0023 and its new sibling" \
+  "$(awk '/^## Progress/{p=1;next} /^## /{p=0} p && /^- \[/' "$(BL)/items/0020-legacy-parent.md")" \
+  "- [x] S1 — 0021 — Closed child
+- [x] S2 — 0022 — Withdrawn child
+- [ ] S3 — 0023 — Ranked child
+- [ ] S4 — 0024 — piece two"
+assert_contains "the commit carries QUEUE.md" "$(git -C "$FIX/repo" show --name-only --format= HEAD)" ".tickets/QUEUE.md"
+dr="$(cd "$FIX/repo" && ./.tickets/next --drift 2>&1 || true)"
+assert_not_contains "./next --drift prints no 'does not list it' line" "$dr" "does not list it"
+assert_eq "the tree is clean" "$(git -C "$FIX/repo" status --porcelain)" ""
+awk '!/^\| 0001 /' "$(BL)/QUEUE.md" > "$FIX/t" && cat "$FIX/t" > "$(BL)/QUEUE.md"
+tk="$(cd "$FIX/repo" && ./.tickets/next develop 2>&1 || true)"
+assert_contains "with the row above it gone, ./next develop reaches 0023 through its parent's row" "$tk" "TAKE      0023"
+git -C "$FIX/repo" checkout -q -- .tickets/QUEUE.md
+
+echo
+echo "0256 AC8 — the closed children's files are byte-identical"
+assert_eq "0021 and 0022 unchanged" "$(cksum "$(BL)/items/0021-closed-child.md" "$(BL)/items/0022-withdrawn-child.md")" "$closed_before"
+
+echo
+echo "0256 AC9 (FR7) — a second open child with its own row makes the conversion refuse"
+legacy_fresh
+item_md 0024 "Other ranked child" develop ready | sed 's/^parent:$/parent: "0020"/' > "$(BL)/items/0024-other-ranked-child.md"
+printf '| 0024 | Other ranked child | develop | ready | 0020 |\n' >> "$(BL)/QUEUE.md"
+git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m "second ranked child"
+fp="$(fingerprint)"; head_before="$(git -C "$FIX/repo" rev-parse HEAD)"
+run --split 0023
+assert_nonzero "exits non-zero" "$RC" "$ERR"
+assert_contains "naming 0024" "$ERR" "open child(ren) 0024 hold QUEUE.md rows"
+assert_eq "changing nothing" "$(fingerprint)" "$fp"
+assert_eq "and committing nothing" "$(git -C "$FIX/repo" rev-parse HEAD)" "$head_before"
+
+echo
+echo "0256 AC10 — a slice draft naming a rowless parent no child of which has a row asks for a position"
+fresh
+printf -- '---\nid: "0030"\ntitle: Unranked parent\nnext:\nstatus: active\nparent:\nclaimed_by:\n---\n\n## Outcome\n\nOld.\n' > "$(BL)/items/0030-unranked-parent.md"
+item_md 0031 "Closed under it" "" done | sed 's/^parent:$/parent: "0030"/' > "$(BL)/items/0031-closed-under-it.md"
+git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m "unranked parent"
+item_md NNNN "New slice" develop ready | sed 's/^parent:$/parent: "0030"/' > "$FIX/draft"
+fp="$(fingerprint)"; before="$(commits)"
+run "$FIX/draft"
+assert_nonzero "exits non-zero" "$RC" "$ERR"
+assert_contains "asking for a position" "$ERR" "give 0030 a position"
+assert_not_contains "no Progress line is written" "$(cat "$(BL)/items/0030-unranked-parent.md")" "## Progress"
+assert_eq "changing nothing" "$(fingerprint)" "$fp"
+assert_eq "and committing nothing" "$(commits)" "$before"
+
+echo
+echo "0256 FR6 — a slice draft naming a rowless parent whose closed child holds a row converts it"
+fresh
+printf -- '---\nid: "0030"\ntitle: Unranked parent\nnext:\nstatus: active\nparent:\nclaimed_by:\n---\n\n## Outcome\n\nOld.\n' > "$(BL)/items/0030-unranked-parent.md"
+item_md 0031 "Closed under it" "" done | sed 's/^parent:$/parent: "0030"/' > "$(BL)/items/0031-closed-under-it.md"
+printf '| 0031 | Closed under it |  | done | 0030 |\n' >> "$(BL)/QUEUE.md"
+git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m "unranked parent, stale row"
+item_md NNNN "New slice" develop ready | sed 's/^parent:$/parent: "0030"/' > "$FIX/draft"
+run "$FIX/draft"
+assert_eq "captures" "$RC" 0
+assert_eq "0030 takes 0031's row" "$(data_ids)" "0001 0003 0030 "
+assert_contains "showing the new slice's stage" "$(cat "$(BL)/QUEUE.md")" "| 0030 | Unranked parent | develop | ready |"
+assert_eq "its Progress lists the closed child ticked, then the new slice" \
+  "$(awk '/^## Progress/{p=1;next} /^## /{p=0} p && /^- \[/' "$(BL)/items/0030-unranked-parent.md")" \
+  "- [x] S1 — 0031 — Closed under it
+- [ ] S2 — 0032 — New slice"
+
 echo
 echo "capture: $PASS passed, $FAIL failed"
 TALLIED=1
