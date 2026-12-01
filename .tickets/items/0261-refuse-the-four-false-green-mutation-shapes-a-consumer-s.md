@@ -2,8 +2,8 @@
 id: "0261"
 title: Refuse the four false-green mutation shapes a consumer's verify passes hit
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -15,11 +15,9 @@ blocked_by: []
 relates: []
 expects:
   - skills/verify/SKILL.md
-claimed_by: "020b"
-claimed_at: 2026-12-01T18:18:08Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/verify/SKILL.md
-  - ../ai-building-conventions/testing-conventions.md
 slice:
 ac_digest: AC1=5e4eff6a AC2=21295e59 AC3=21903754 AC4=e401caea AC5=6e28eb33
 ---
@@ -85,3 +83,4 @@ A committed guard over any of this prose. Changing how develop proves red before
 ## Notes & decisions
 
 - 2026-11-30 queue (findings sweep, tail of run-20261130T062412Z) — Filed from the FINDINGS entry pointing at `.tickets/traitors-0060-retro-proposals.md`, item 2; consumer-confirmed, so it clears retro Step 4's *Filed* test. Amend-first test: no open ticket's outcome is verify's mutation mechanics, so minted. Routed `develop`: no surface and no open decision; the proposal names the destinations. (a) and (d) go to `testing-conventions.md` because they hold with no backlog (the proposal's own suggestion); the skill cites them. `qa_level: verify` rather than `review`: this repo's `config.yml` has no `review:` block, so `review` would be refused.
+- 2026-12-01 develop [020b] — Built. `skills/verify/SKILL.md` 5cf98ac3; `../ai-building-conventions/testing-conventions.md` c659890 (conventions repo, **local only**: its push was refused by this session's git proxy, repo not in the authorized set — someone must push `ai-building-conventions` `main`). Placement: FR1/FR2 and the kill sentence sit in the *Philosophy* bullet that opens "Mutating to the plausible wrong implementation…", the one carrying *Restore in a `finally`* — the Advanced Techniques "Mutation testing" one-liner is a definition, not the rules bullet; the kill sentence follows the *Restore in a `finally`* passage directly. FR3 is one clause in *Confirm the break landed* citing `testing-conventions.md` *Philosophy* by section, no rule text. FR4 is its own paragraph immediately before *Mutate only what is committed* — the first rule of Step 3's mutation half (the paragraphs above it are digest, evidence and tick rules); unscoped to batches, both exits named. FR5 follows the sentinel sentence in the quantifier-sweep paragraph. verify SKILL.md grew 575 bytes to 46,300; skill-size margin is argued-at 45,522 + 5,000, so ~4.2 KB headroom remains. Whole suite green; conventions checks (links, identity, machine-specifics, core-drift) green. No committed guard, per Out of scope. Mutation claims: none made.
