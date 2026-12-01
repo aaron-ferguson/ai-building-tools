@@ -23,7 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0256 | Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it | develop | ready |  |
+| 0256 | Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it | develop | in-progress |  |
 | 0261 | Refuse the four false-green mutation shapes a consumer's verify passes hit | develop | ready |  |
 | 0262 | Settle a gap class in the verify round that first finds it, not one sample per round | develop | ready |  |
 | 0263 | Assign each acceptance criterion only to a slice and a stage that can discharge it | develop | ready |  |
