@@ -2,8 +2,8 @@
 id: "0262"
 title: Settle a gap class in the verify round that first finds it, not one sample per round
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,12 +17,9 @@ expects:
   - skills/verify/SKILL.md
   - skills/develop/SKILL.md
   - skills/queue/SKILL.md
-claimed_by: "020b"
-claimed_at: 2026-12-01T18:24:59Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/verify/SKILL.md
-  - skills/develop/SKILL.md
-  - skills/queue/SKILL.md
 slice:
 ac_digest: AC1=5b18c76e AC2=ab18852a AC3=30acaeff AC4=b423711b AC5=373b141a
 ---
@@ -83,3 +80,4 @@ looping is your judgement, never a count's* already route a `LIKELY-LOOP` to `qu
 ## Notes & decisions
 
 - 2026-11-30 queue (findings sweep, tail of run-20261130T062412Z) — Filed from the FINDINGS entry pointing at `.tickets/traitors-0060-retro-proposals.md`, item 1; consumer-confirmed. Amend-first test: no open ticket's outcome is verify-round economy (0128 is cost by sprint shape, not by gap class), so minted. One outcome — a gap class closed in the round it is first found — so parts 1, 3, 4, 5 are FRs of one ticket. Part 2 is out of scope against the 0244 decision. Routed `develop`: no surface, no open decision. `qa_level: verify`: no `review:` block in `config.yml`.
+- 2026-12-01 develop [020b] — Built in the commit before this hand-off. FR1: one sentence inside verify Step 3's clause-table paragraph (*Before any clause mutation…*), after the row enumeration, pointing at "the quantifier-sweep rule below" rather than restating it. FR2: its own paragraph in queue Step 2 directly after *An FR stating what a mechanism is…*, offering both readings and naming the grep for the exhaustive one. FR3: develop Step 5 (in the new map-sweep paragraph after *A mutation sweep enumerates from the AC text*) and verify Step 3 (own paragraph after *Never trust a mutation you did not run*). FR4: develop Step 5, same paragraph — every entry, before every hand-off, tally recorded, "a sample is not the sweep", and proof-by-mutation for "already has". Sizes: develop 57,378 (argued 56,655, margin to 61,655), queue 55,263 (argued 54,095), verify 46,813 (argued 45,522; ~3.7 KB left — 0263 also grows it). Whole suite green. No guard committed (Out of scope via *No new guard greps prose*). Mutation claims: none made.
