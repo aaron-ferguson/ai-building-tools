@@ -2,8 +2,8 @@
 id: "0258"
 title: Stop sprint preflight repairing a clean claude/* branch with git switch main
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -17,12 +17,9 @@ expects:
   - skills/sprint/preflight
   - tests/sprint-preflight.test.sh
   - skills/sprint/SKILL.md
-claimed_by: "3f41"
-claimed_at: 2026-12-01T16:23:30Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/sprint/preflight
-  - tests/sprint-preflight.test.sh
-  - skills/sprint/SKILL.md
 slice:
 ac_digest: AC1=49aac3ec AC2=b541b7d8 AC3=464a45f0
 ---
@@ -69,3 +66,6 @@ Changing which branch the backlog scripts accept (0257 settled that).
 ## Notes & decisions
 
 - 2026-11-30 — Filed by retro (tail of sprint run-20261130T062412Z) from develop 0257's park. This repo's own finding, filed rather than held because it is an invalidation of the user's 0257 decision, which the retro skill says to correct where it lives.
+- 2026-12-01 — develop [3f41], ce36375. The branch check now cases on `claude/*` first: for each of `refs/heads/<shared>` and `refs/remotes/origin/<shared>` that exists, `git rev-list --count HEAD..<ref> -- .tickets` (claim's `refuse_off_shared_branch` test, first hit wins); >0 prints `FINDING branch … '<ref>' has N backlog commit(s) HEAD lacks` + `ASK git merge <ref>`, else `FINDING branch …` + `OK` (FR1–FR3). Non-`claude/*` and detached HEAD keep the old two lines and still call `show_reasons` (FR4). No REPAIR switch line remains anywhere, so `git switch $SB` is also gone from `--repair`'s permitted list and the header; the unused `UNIQUE` count is removed. For a `claude/*` branch with no local shared branch, the currency check now prints OK rather than `ASK git switch <shared> creates it`, since nothing asks it to switch. SKILL.md Step 1 prose matches (FR5).
+- tests/sprint-preflight.test.sh: 0246's AC1 block asserted the switch and is falsified by this ticket; replaced by 0258 AC1 (incl. a non-backlog commit on main → still OK), AC2 (local main holds a .tickets commit → `ASK git merge main`, HEAD/sha unchanged) and AC3 (topic branch's FINDING+ASK pair compared byte-for-byte to output captured from the pre-change script). Run, not reasoned: before the script change 10 cases were red and AC3 green; after, 57/57.
+- Whole suite green at ce36375.
