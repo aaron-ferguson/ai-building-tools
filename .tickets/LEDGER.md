@@ -1073,3 +1073,42 @@ RATIO verify_usd_per_ticket unbatched session adc4f283 = 1.07
 DESIGN 0256 session 7d02404f sequential: predicted USD 2.32 (MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-12-01T17:24:49Z) observed USD 0.69 (harvest-usage.sh over 1 session id(s) @ 2026-12-01T17:24:49Z)
 DESIGN 0256 session 56615f4b sequential: predicted USD 2.32 (MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-12-01T17:24:49Z) observed USD 1.03 (harvest-usage.sh over 1 session id(s) @ 2026-12-01T17:24:49Z)
 FINDINGS parked 2 (run-20261201T152824Z.jsonl outcome events @ 2026-12-01T17:24:49Z)
+
+## sprint run-20261201T175555Z -- ended 2026-12-01T19:17:46Z
+
+| Figure | Estimate | Actual | Estimate source |
+|---|---|---|---|
+| tickets | 3 | 4 | confirmed scope @ 2026-12-01T19:17:46Z |
+| wall_clock_min | 481 | 82 | LEDGER.md 19 recorded sprint(s) over 99 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-01T18:01:34Z, actual from run-20261201T175555Z.jsonl event timestamps |
+| tokens | 24207181 | 8549026 | LEDGER.md 19 recorded sprint(s) over 99 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-01T18:01:34Z |
+| usd | 15.73 | 4.77 | LEDGER.md 19 recorded sprint(s) over 99 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-01T18:01:34Z |
+| tail_tokens | no prior | 1122039 | harvest-usage.sh over 2 session id(s) @ 2026-12-01T19:17:46Z |
+| tail_usd | no prior | 1.08 | harvest-usage.sh over 2 session id(s) @ 2026-12-01T19:17:46Z |
+
+| Window | Stage | Elapsed min | Context tokens | USD | Effort |
+|---|---|---|---|---|---|
+| 2674719a | develop | 23.7 | 3688196 | 1.69 | medium |
+| a1e8cdf3 | verify | 12.2 | 2457313 | 1.53 | medium |
+| dc86aa62 | develop | 6.7 | 1168806 | 0.74 | medium |
+| e4a5f3c4 | verify | 12.0 | 1234711 | 0.80 | medium |
+| 0491c635 | retro | 1.2 | 828513 | 0.68 | medium |
+| 6703ca35 | queue | 0.3 | 293526 | 0.40 | medium |
+| total | 6 window(s) | 56.1 | 9671065 | 5.84 | |
+| average | per window | 9.3 | 1611844 | 0.97 | |
+WINDOWS elapsed is first to last turn per transcript and excludes start-up (harvest-usage.sh --by-session over 6 session id(s) @ 2026-12-01T19:17:46Z)
+CLOSED 0262 0263 0261 (run-20261201T175555Z.jsonl outcome events @ 2026-12-01T19:17:46Z)
+TICKET 0262 verdict pass title Settle a gap class in the verify round that first finds it, not one sample per round (run-20261201T175555Z.jsonl outcome events, DONE.md @ 2026-12-01T19:17:46Z)
+TICKET 0263 verdict pass title Assign each acceptance criterion only to a slice and a stage that can discharge it (run-20261201T175555Z.jsonl outcome events, DONE.md @ 2026-12-01T19:17:46Z)
+TICKET 0261 verdict pass title outside the ledger character set, read DONE.md (run-20261201T175555Z.jsonl outcome events, DONE.md @ 2026-12-01T19:17:46Z)
+PER_TICKET whole-run USD 1.95, develop-and-verify USD 1.59 over 3 closed ticket(s), beside MEASUREMENT.md whole-run USD 5.71, develop-and-verify USD 4.23 as at 2026-08-30 (harvest-usage.sh over 6 session id(s), run-20261201T175555Z.jsonl outcome events, MEASUREMENT.md read @ 2026-12-01T19:17:46Z)
+
+GATE develop 3 ticket(s) session 2674719a: predicted USD 14.11 (config.yml stage_budget_usd, as at 2026-08-30 @ 2026-12-01T19:17:46Z) observed USD 1.69 (harvest-usage.sh over 1 session id(s) @ 2026-12-01T19:17:46Z)
+GATE develop 1 ticket(s) session dc86aa62: predicted USD 6.05 (config.yml stage_budget_usd, as at 2026-08-30 @ 2026-12-01T19:17:46Z) observed USD 0.74 (harvest-usage.sh over 1 session id(s) @ 2026-12-01T19:17:46Z)
+RATIO verify_usd_per_ticket batched session a1e8cdf3 = 0.51
+  numerator USD 1.53 (harvest-usage.sh over 1 session id(s) @ 2026-12-01T19:17:46Z)
+  denominator 3 ticket(s) (run-20261201T175555Z.jsonl outcome events @ 2026-12-01T19:17:46Z)
+RATIO verify_usd_per_ticket unbatched session e4a5f3c4 = 0.80
+  numerator USD 0.80 (harvest-usage.sh over 1 session id(s) @ 2026-12-01T19:17:46Z)
+  denominator 1 ticket(s) (run-20261201T175555Z.jsonl outcome events @ 2026-12-01T19:17:46Z)
+FINDINGS parked 3 (run-20261201T175555Z.jsonl outcome events @ 2026-12-01T19:17:46Z)
+RETRO consumed 0 produced 0 (run-20261201T175555Z.jsonl outcome events @ 2026-12-01T19:17:46Z)
