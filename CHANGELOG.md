@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.56 — 2026-12-01
+
 - A push to `main` in this repo now runs `tests/*.test.sh` on the pushed commit and refuses it on a red (`.githooks/pre-push`); a push to any other branch is untested. `tools/release` installs the hook (`core.hooksPath=.githooks`) before its first step and refuses where another `core.hooksPath` would bypass it, so the commit the release pushes, bump included, is the commit tested. A SessionStart hook installs it in every new session here.
 
 ## 0.9.55 — 2026-12-01
