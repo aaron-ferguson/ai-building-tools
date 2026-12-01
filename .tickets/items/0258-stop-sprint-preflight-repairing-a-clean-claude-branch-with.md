@@ -3,7 +3,7 @@ id: "0258"
 title: Stop sprint preflight repairing a clean claude/* branch with git switch main
 type: bug
 next: verify
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -17,8 +17,8 @@ expects:
   - skills/sprint/preflight
   - tests/sprint-preflight.test.sh
   - skills/sprint/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "21a6"
+claimed_at: 2026-12-01T16:34:21Z
 touches:
 slice:
 ac_digest: AC1=49aac3ec AC2=b541b7d8 AC3=464a45f0
