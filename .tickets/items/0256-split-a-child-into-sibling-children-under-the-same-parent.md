@@ -31,6 +31,10 @@ touches:
   - skills/queue/templates/capture
   - .tickets/capture
   - tests/capture.test.sh
+  - skills/queue/templates/item.md
+  - .tickets/item.md
+  - skills/queue/SKILL.md
+  - CHANGELOG.md
 ac_digest: AC1=8cb61941 AC2=c8ed870b AC3=1a6a0928 AC4=238e6af1 AC5=4ad47cc8 AC6=2b39692f AC7=58dbb3c6 AC8=79970de2 AC9=984ea79b AC10=cdc43071 AC11=5812e265
 ---
 
