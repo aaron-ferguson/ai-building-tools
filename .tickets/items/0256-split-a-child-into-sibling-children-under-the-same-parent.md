@@ -189,6 +189,43 @@ one develop session's work (`product-definition-conventions.md` → "Slice Verti
 
 ## QA evidence  *(written by `verify`, never by `queue` or `develop`)*
 
+**2026-12-01, verify 3aa9: leg S1–S3, PASS.** This is the leg verify, not the closing one: S4 is still `unspecified`, so no AC is ticked here (`./close` ticks them on the closing leg).
+
+Conventions: ../ai-building-conventions
+Command (`commands.unit_by_file`, so every file reports): `for t in tests/*.test.sh; do "$t" || true; done`, 51 files, none red. `tests/capture.test.sh` printed `capture: 236 passed, 0 failed`, and `tests/backlog-scripts-installed.test.sh` printed `106 passed, 0 failed`.
+`./next --ac-digest 0256 --check` printed `0256: ac_digest matches`. Tree at Step 2: clean (`git status --porcelain` empty), at HEAD `4c97556`. Copy executed: the repo's template (`skills/queue/templates/capture`), which is what `tests/capture.test.sh` runs. `.tickets/capture` and `.tickets/item.md` are byte-identical to their templates.
+
+Each mutation was applied to the committed `skills/queue/templates/capture`. Each diff was non-empty (1 line). Each run was `sh tests/capture.test.sh`, followed by a restore with `git checkout -- skills/queue/templates/capture`. Control after all of them: `capture: 236 passed, 0 failed`. Tree clean afterwards.
+
+**Clause table** (Given / predicate / object, one row per clause; the fixture is the one the AC names in `tests/capture.test.sh`):
+
+| AC | Clause | Mutation (what the AC claims, broken) | Result |
+|---|---|---|---|
+| AC1 | Given an epic whose Progress lists child 0011 holding S1, S2 | the two-level refusal is restored (`elif true`) | red: 215/21, in the AC1 to AC6 sections |
+| AC1 | 0011 keeps `parent: "0010"` and AC1 only; the new item holds AC2 with `parent: "0010"`, not `"0011"` | the same mutation; also asserted directly | red (above) |
+| AC2 | S2 — new id is directly after the child, and 0012 is renumbered to S3 | new lines are inserted after the section's last line | red: 230/6 (AC2, AC7) |
+| AC3 | *every* AC keeps its pre-split digest; `--check` passes on both pieces (two ACs, AC1 and AC2, differing) | the moved AC is renumbered to AC1 | red: 212/24, via the split's own read-back refusal |
+| AC4 | 0011's `relates:` names the new id | the child's `add_relates` is a no-op | red: 235/1 |
+| AC4 | the new item's `relates:` names 0011 | the sibling's `add_relates` is a no-op | red: 235/1 |
+| AC4 | 0011 has no `## Progress` | the child keeps its Progress section | red: 212/24 |
+| AC5 | Given 0011 claimed: exits non-zero naming the claim, porcelain empty | the child's hold check is dropped | red: 228/8 |
+| AC5 / FR5 | parent held | the parent's hold check is dropped | red: 232/4 |
+| AC6 | a single unticked slice line is refused, naming the count | `-ge 2` changed to `-ge 1` | red: 232/4 |
+| AC7 | Given closed 0021, withdrawn 0022 (*two* history children, differing in status) and ranked open 0023: 0020's row replaces 0023's, history lines are ticked first, and `--drift` is clean | the history lines are skipped | red: 230/6 (AC7, FR6) |
+| AC8 | 0021 and 0022 are byte-identical | a line is appended to each closed child | red: 234/2 |
+| AC9 | a second open ranked child 0024 makes it refuse, naming 0024, changing nothing | the FR7 check is dropped | red: 232/4 |
+| AC10 | a rowless parent with no ranked child: refuses, asks for a position, writes no Progress line | legacy detection is off on the capture path (today's behaviour) | red: 228/8 (AC10, FR6) |
+| AC11 | `parent:` comment, queue Step 1, two `## Unreleased` entries | reading (`CLAUDE.md`, *Tests*: no prose guard) | `skills/queue/templates/item.md:70-71` states the sibling rule; `skills/queue/SKILL.md:154` says `--split` works on a child; `CHANGELOG.md` `## Unreleased` holds the `--split` on a child entry and the legacy-parent conversion entry |
+
+| NFR | Check | Result |
+|---|---|---|
+| Migration / schema | AC7 and AC8 mutations (history skipped; closed child written) | both red, so the row is guarded |
+| Observability | AC3 mutation (an AC renumbered) | red, through the read-back refusal, so the row is guarded |
+| Documentation | AC11 reading | holds; a reading, guarded by nothing (by design, `CLAUDE.md` *Tests*) |
+| Always-on (`CONVENTIONS_CORE.md`) | diff `e838ae4..HEAD` touches only `expects:` paths; no auth, secrets, log field or egress; the commits carry the co-author trailer | holds; no privacy or security pass is triggered |
+
+Evidence set: `skills/queue/templates/capture`, `.tickets/capture`, `tests/capture.test.sh`, `tests/backlog-scripts-installed.test.sh`, `skills/queue/templates/item.md`, `.tickets/item.md`, `skills/queue/SKILL.md`, `CHANGELOG.md`, and the whole `tests/` suite. Dirty set at Step 2: empty, so the intersection is empty and the verdict is not advisory.
+
 ## Notes & decisions
 
 - **2026-11-29 (queue) — captured at the person's request**, with their words above as the source.
@@ -233,3 +270,4 @@ This is for S4. The ticket goes to `design` when S4 is next, and S1–S3 are bui
   (5) **The conversion's child list is planned before the new item is on disk.** A sibling, or a capture's new item, names the parent too, and listing it in the conversion as well wrote its Progress line twice. The build hit this twice (once on each path) before the fix.
 - **Mutations: each was run, never just reasoned about.** Each was applied to the committed template, and `tests/capture.test.sh` was run against it and then restored. AC1 (the two-level refusal restored): red. AC2 (new lines appended at the section's end): red. AC3 (moved AC renumbered to AC1): red, through the split's own read-back refusal. AC4 (`add_relates` a no-op): red. AC5 (hold check dropped): red. AC6 (`-ge 1`): red. AC7 (history lines skipped): red, through the read-back that requires every child to be listed. AC8 (a line appended to each closed child): red. AC9 (FR7 check dropped): red. AC10 (legacy detection disabled on the capture path): red. Control run after the restore: 236/236 green.
 - **AC11 is a reading** (`CLAUDE.md`, *Tests*): `skills/queue/templates/item.md`'s `parent:` comment, `skills/queue/SKILL.md` Step 1's `--split` row, and the two `## Unreleased` entries in `CHANGELOG.md`. `skills/queue/SKILL.md` grew about 170 bytes, within `tests/skill-size.test.sh`'s 5000-byte margin, so the size argument was not reopened.
+- **2026-12-01 (verify 3aa9) — leg S1–S3 PASS.** Every AC1–AC11 clause was re-checked, and each named mutation was re-run red (table under *QA evidence*). The leg is handed back with `--slice S3`. S4 is `unspecified`, so the next leg goes to `/ai-building-tools:design 0256` for the open question above (`./handoff` refuses a leg holding an unspecified slice).
