@@ -2,8 +2,8 @@
 id: "0261"
 title: Refuse the four false-green mutation shapes a consumer's verify passes hit
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -15,11 +15,12 @@ blocked_by: []
 relates: []
 expects:
   - skills/verify/SKILL.md
-claimed_by: "c3db"
-claimed_at: 2026-12-01T19:02:34Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=5e4eff6a AC2=21295e59 AC3=21903754 AC4=e401caea AC5=6e28eb33
+closed: 2026-12-01
 ---
 
 ## Problem
@@ -63,11 +64,11 @@ schema or dependency. The always-on rules in `CONVENTIONS_CORE.md` apply.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given `testing-conventions.md` after the change, when the mutation-testing bullet is read, then it states the admit-more direction and the setup-failure red (FR1) and per-prior-state equivalence (FR2). Red if either statement is absent or sits only in the skill.
-- [ ] AC2 — Given `skills/verify/SKILL.md` Step 3, when *Confirm the break landed* is read, then it names direction as part of confirming the break and cites `testing-conventions.md` for FR1/FR2 without restating either rule. Red if the rule text is copied into the skill, or the citation is missing.
-- [ ] AC3 — Given `skills/verify/SKILL.md`, when Step 3's start is read, then it forbids a mutation while a Step 2 reader of the same tree runs and gives both exits (stop it, or a second worktree). Red if only one exit is given or the rule is scoped to batches only.
-- [ ] AC4 — Given `skills/verify/SKILL.md` Step 3's sweep guidance, when read, then it requires splitting a sweep under the background limit and a `git diff --quiet -- <paths>` re-read after a killed run; and `testing-conventions.md`'s *Restore in a `finally`* names the kill. Red if either half is missing.
-- [ ] AC5 — Given the change, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is green. Red if a guard of the edited paragraphs reds.
+- [x] AC1 — Given `testing-conventions.md` after the change, when the mutation-testing bullet is read, then it states the admit-more direction and the setup-failure red (FR1) and per-prior-state equivalence (FR2). Red if either statement is absent or sits only in the skill.
+- [x] AC2 — Given `skills/verify/SKILL.md` Step 3, when *Confirm the break landed* is read, then it names direction as part of confirming the break and cites `testing-conventions.md` for FR1/FR2 without restating either rule. Red if the rule text is copied into the skill, or the citation is missing.
+- [x] AC3 — Given `skills/verify/SKILL.md`, when Step 3's start is read, then it forbids a mutation while a Step 2 reader of the same tree runs and gives both exits (stop it, or a second worktree). Red if only one exit is given or the rule is scoped to batches only.
+- [x] AC4 — Given `skills/verify/SKILL.md` Step 3's sweep guidance, when read, then it requires splitting a sweep under the background limit and a `git diff --quiet -- <paths>` re-read after a killed run; and `testing-conventions.md`'s *Restore in a `finally`* names the kill. Red if either half is missing.
+- [x] AC5 — Given the change, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is green. Red if a guard of the edited paragraphs reds.
 
 ## QA plan
 
@@ -87,6 +88,7 @@ A committed guard over any of this prose. Changing how develop proves red before
 
 - 2026-12-01 verify [cfa0] — **FAIL, back to develop.** All five ACs hold as written (table under *QA evidence*), but the conventions commit this ticket rests on, `../ai-building-conventions` c659890, leaves that repo's own required check red: `scripts/check-core-drift.sh` exits 1 with `` `testing-conventions.md` was committed more recently than CONVENTIONS_CORE.md — the core may be stale `` / `1 drift issue(s) found.` At the parent a325686 the same script prints `All anchors resolve and no cited source is newer than the core.` That repo's `CLAUDE.md` requires all four of its checks before an edit is final, and the build note's "core-drift … green" was not true of c659890. **The constraint:** `scripts/check-core-drift.sh` exits 0 in `../ai-building-conventions` at the commit carrying the `testing-conventions.md` change, with the four other checks still green; the script's own header says the newer source means the core's restatements must be reviewed against it (`CONVENTIONS_CORE.md` cites `testing-conventions.md` → "Philosophy" on lines 34, 38–40). No AC text needs to change. c659890 is still **unpushed** (`main...origin/main [ahead 1]`). Pushing it is the person's decision and was not attempted here. The rework commit has the same status until it is pushed.
 - 2026-12-01 develop [4be9] — **Rework for the [cfa0] FAIL (always-on NFR, no AC touched).** Reviewed `../ai-building-conventions` `CONVENTIONS_CORE.md`'s restatements of `testing-conventions.md` "Philosophy" (lines 34, 38–40) against c659890: c659890 adds mutation-sweep detail only, and none of the four restatements changes meaning, so their text stands. The core's index entry for testing did not name that the file now carries the rules for proving a guard by mutation; it does now, in bf2da1c (`../ai-building-conventions`, one line). Run, at bf2da1c: `scripts/check-core-drift.sh`, `scripts/check-convention-links.sh`, `scripts/check-commit-identity.sh`, `scripts/check-machine-specifics.sh` — all exit 0. **Surprise, run:** that checkout's local git config commits as `Claude <noreply@anthropic.com>`, which `check-commit-identity.sh` reds (author and committer not on an allowed domain); the first commit (1e4c258, never pushed) was amended to carry the same identity as c659890, then all four went green. bf2da1c is **unpushed** (`main...origin/main [ahead 2]`); the push is the person's. This repo's whole suite: 51 files green, `git status` clean.
+- 2026-12-01 verify [c3db] — **PASS, closed.** The [cfa0] constraint holds: at `../ai-building-conventions` HEAD 0140b66 (carrying bf2da1c) all four of that repo's checks exit 0, and `check-core-drift.sh` still exits 1 at c659890 in a detached worktree, so the green is the fix's, not a check that cannot red. bf2da1c is a one-line index edit to `CONVENTIONS_CORE.md`; its commit identity matches c659890's. Every AC re-checked from this pass's own reading (table below, round 2). **Durability, not a close condition under verify's rules:** `../ai-building-conventions` `main` is `ahead 3` of `origin/main` (c659890, bf2da1c, 0140b66), so the `testing-conventions.md` half of this ticket exists on this machine only until someone pushes that repo's `main`. That push is the person's; it was not attempted.
 
 ## QA evidence
 
@@ -108,3 +110,23 @@ Clause-row mutation: each phrase deleted from an in-memory copy of its section r
 | Durability | c659890 is local only (`ahead 1`), with the push pending the person | Recorded, not judged here |
 
 Verdict: **FAIL**: the AC rows pass and the conventions repo's own core-drift check is red.
+
+### Round 2 — verify [c3db], 2026-12-01
+
+Conventions: ../ai-building-conventions (resolved from `.tickets/config.yml` `conventions.path`)
+Commands run, verbatim: `for t in tests/*.test.sh; do "$t" || true; done` (`commands.unit_by_file`) — 51 tally lines, every one `0 failed`, none ABORTED; in `../ai-building-conventions`: `scripts/check-core-drift.sh`, `scripts/check-convention-links.sh`, `scripts/check-commit-identity.sh`, `scripts/check-machine-specifics.sh`.
+Executed copy: the repo copy of `skills/verify/SKILL.md` is the change under test; this session ran the installed 0.9.54 skill.
+Tree: `git status --porcelain` empty at Step 2 and after the last check in `ai-building-tools`; empty in `../ai-building-conventions`. Dirty set empty → advisory intersection empty.
+AC digest: `./next --ac-digest 0261 --check` → `0261: ac_digest matches`.
+
+| Row | How checked | Result |
+|---|---|---|
+| AC1 | Read `../ai-building-conventions/testing-conventions.md` *Philosophy* bullet "Mutating to the plausible wrong implementation…": "makes the guard *admit more* than it should, never refuse more"; "a fixture that fails to set up — a thrown `setUp`, a refused precondition — which is the fixture's red, not the guard's"; "equivalent only per prior state: probe each distinct state the input can arrive in". `admit more` and `per prior state` absent from `skills/verify/SKILL.md` | PASS |
+| AC2 | `skills/verify/SKILL.md` *Confirm the break landed*: "that it breaks **in the direction** `testing-conventions.md` *Philosophy* sets for a refusal guard and for a state rewrite" — names direction, cites by section, restates neither rule | PASS |
+| AC3 | `skills/verify/SKILL.md` Step 3: "No mutation starts while a Step 2 reader of the same tree still runs", exits "stop it first" and "mutate in a second worktree"; no batch qualifier | PASS |
+| AC4 | `skills/verify/SKILL.md` Step 3 sweep paragraph: split under the "background limit", `git diff --quiet -- <paths>` after a killed run; `testing-conventions.md`: "A kill is the case a `finally` does not cover", 516 characters after *Restore in a `finally`* | PASS |
+| AC5 | Full suite by file: 51/51 tallies `0 failed`. Can-red control: 6,000 bytes appended to `skills/verify/SKILL.md` → `tests/skill-size.test.sh` `44 passed, 1 failed` (`FAIL skills/verify/SKILL.md is 52972 bytes, 7450 past the 45522 bytes its reason was argued at, over the 5000 margin`); restored by path → `45 passed, 0 failed` | PASS |
+| NFR always-on (conventions repo checks) | At HEAD 0140b66: core-drift, convention-links, commit-identity, machine-specifics all exit 0 (`All anchors resolve and no cited source is newer than the core.`). Can-red: worktree at c659890 → `check-core-drift.sh` exit 1, `1 drift issue(s) found.` | PASS |
+| Durability | `../ai-building-conventions` `main...origin/main [ahead 3]`; push pending the person, not attempted | Recorded; not a close condition |
+
+Verdict: **PASS**.

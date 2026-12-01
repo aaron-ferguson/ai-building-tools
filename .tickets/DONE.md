@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0261 | Refuse the four false-green mutation shapes a consumer's verify passes hit | bug | verify | 2026-12-01 | [items/0261-refuse-the-four-false-green-mutation-shapes-a-consumer-s.md](items/0261-refuse-the-four-false-green-mutation-shapes-a-consumer-s.md) |
 | 0263 | Assign each acceptance criterion only to a slice and a stage that can discharge it | bug | verify | 2026-12-01 | [items/0263-assign-each-acceptance-criterion-only-to-a-slice-and-a-stage.md](items/0263-assign-each-acceptance-criterion-only-to-a-slice-and-a-stage.md) |
 | 0262 | Settle a gap class in the verify round that first finds it, not one sample per round | bug | verify | 2026-12-01 | [items/0262-settle-a-gap-class-in-the-verify-round-that-first-finds-it.md](items/0262-settle-a-gap-class-in-the-verify-round-that-first-finds-it.md) |
 | 0256 | Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it | feature | unit | 2026-12-01 | [items/0256-split-a-child-into-sibling-children-under-the-same-parent.md](items/0256-split-a-child-into-sibling-children-under-the-same-parent.md) |

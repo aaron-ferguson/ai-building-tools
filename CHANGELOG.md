@@ -16,6 +16,7 @@ the release session, because only a whole-release view can say it.
 
 - A `verify` clause table now gets one row for every guard in a code surface an AC quantifies over (*every caller*, *each site*), found mechanically in the first round. `queue` now makes a rule-plus-list constraint say which one is the contract, and name the grep when the list is exhaustive. `develop` sweeps every entry of a site-to-guard map before each hand-off and records the tally. In both `develop` and `verify`, a carve-out from a categorical constraint is accepted only with a recorded probe that tried the route (0262).
 - `queue` now names an AC on a `## Progress` slice line only when every clause of it can be true at the end of that slice. `verify` defers a clause that only a later slice can make true to the closing verify and records it in *Notes & decisions*, so the leg neither fails nor ticks on it. An AC that only a person's action can discharge (a push, a deploy, a release) now goes in `qa_manual:` naming that person, or is phrased so that a stage allowed to take the action owns it (0263).
+- Verify confirms a mutation broke its guard in the right direction — a refusal guard made to admit more, a state rewrite probed per prior state — never starts a mutation while a Step 2 reader of the same tree runs, and after a killed sweep re-reads the mutated paths against HEAD before another run counts; testing-conventions.md carries the rules (0261).
 
 ## 0.9.54 — 2026-12-01
 
