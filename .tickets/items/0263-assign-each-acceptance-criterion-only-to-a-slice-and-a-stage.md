@@ -3,7 +3,7 @@ id: "0263"
 title: Assign each acceptance criterion only to a slice and a stage that can discharge it
 type: bug
 next: develop
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -16,9 +16,11 @@ relates: []
 expects:
   - skills/queue/SKILL.md
   - skills/verify/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "020b"
+claimed_at: 2026-12-01T18:30:42Z
 touches:
+  - skills/queue/SKILL.md
+  - skills/verify/SKILL.md
 slice:
 ac_digest: AC1=03aa2b66 AC2=8675ffba AC3=0afbfb3b AC4=5dfcf3cd
 ---
