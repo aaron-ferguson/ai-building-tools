@@ -286,10 +286,12 @@ EOF
 legacy_apply() {
   la_title="$(fm_value "$1" title | tr '|' '/')"
   la_head="$(header_of "$QUEUE")"
-  la_row="$(printf '%s' "$la_head" | awk -F'|' -v id="$2" -v title="$la_title" '{
-    out = "|"; for (i = 2; i < NF; i++) { v = $i; gsub(/^ +| +$/, "", v)
-      val = (v == "ID") ? id : (v == "Title") ? title : ""; out = out " " val " |" }
-    print out }')"
+  la_row="$(printf '%s' "$la_head" | awk -F'|' -v id="$2" -v title="$la_title" '
+    {
+      out = "|"
+      for (i = 2; i < NF; i++) { v = $i; gsub(/^ +| +$/, "", v); val = (v == "ID") ? id : (v == "Title") ? title : ""; out = out " " val " |" }
+      print out
+    }')"
   awk -F'|' -v c="$QIDC" -v anchor="$LEG_ANCHOR" -v rows=" $LEG_ROWS" -v row="$la_row" '
     /^\|/ { v = $c; gsub(/^ +| +$/, "", v)
       if (v == anchor) { print row; next }
@@ -656,11 +658,12 @@ split_child() {
   base="$(ls "$DIR/items" | sed -n 's/^\([0-9][0-9][0-9][0-9]\)-.*\.md$/\1/p' | sort -n | tail -1)"
   base="$(printf '%s' "${base:-0}" | awk '{ print ($1 + 0) + 1 }')"
   plan="$TMPD/plan"
-  printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' -v base="$base" -v me="$ID" '
+  printf '%s\n' "$SPLIT_PLAN" > "$TMPD/plan-in"
+  awk -F'\t' -v base="$base" -v me="$ID" '
     !open && $2 == "-" { open = 1; print $0 "\t" me; next }
     !open { print $0 "\t" me; next }
     { printf "%s\t%04d\n", $0, base + k++ }
-  ' > "$plan"
+  ' "$TMPD/plan-in" > "$plan"
   sibs="$(awk -F'\t' -v me="$ID" '$7 != me { printf "%s ", $7 }' "$plan")"
   k="$(printf '%s\n' $sibs | grep -c . || true)"
   NEXT_ID=$((base + k))

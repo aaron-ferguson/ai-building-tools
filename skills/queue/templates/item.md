@@ -67,7 +67,8 @@ source: user | agent | external:<report-id>
 # `status: active` and an empty `next:`; its row shows its first open slice's Next and Status, and
 # its `## Progress` is the only record of slice order, one `- [ ] S<n> — <child id> — <what lands>`
 # line per slice. Two levels only: a slice holds no slices, and `capture` refuses a draft whose
-# parent has a parent.
+# parent has a parent. Splitting a child yields sibling children under the same parent that
+# reference each other in `relates:`, never a grandchild (`./capture --split <child>`, 0256).
 parent:
 # The tickets that must close FIRST — a list of ids. These are this ticket's dependencies, and
 # never its dependents. This is what DERIVES `status: blocked` above, so an entry naming a ticket
