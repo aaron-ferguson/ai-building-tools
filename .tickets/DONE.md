@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0262 | Settle a gap class in the verify round that first finds it, not one sample per round | bug | verify | 2026-12-01 | [items/0262-settle-a-gap-class-in-the-verify-round-that-first-finds-it.md](items/0262-settle-a-gap-class-in-the-verify-round-that-first-finds-it.md) |
 | 0256 | Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it | feature | unit | 2026-12-01 | [items/0256-split-a-child-into-sibling-children-under-the-same-parent.md](items/0256-split-a-child-into-sibling-children-under-the-same-parent.md) |
 | 0259 | Dispatch sprint stages detached so the harness's 2-hour background limit cannot kill them | bug | verify | 2026-12-01 | [items/0259-dispatch-sprint-stages-detached-so-the-harness-s-2-hour.md](items/0259-dispatch-sprint-stages-detached-so-the-harness-s-2-hour.md) |
 | 0258 | Stop sprint preflight repairing a clean claude/* branch with git switch main | bug | unit | 2026-12-01 | [items/0258-stop-sprint-preflight-repairing-a-clean-claude-branch-with.md](items/0258-stop-sprint-preflight-repairing-a-clean-claude-branch-with.md) |

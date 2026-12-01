@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- A `verify` clause table now gets one row for every guard in a code surface an AC quantifies over (*every caller*, *each site*), found mechanically in the first round. `queue` now makes a rule-plus-list constraint say which one is the contract, and name the grep when the list is exhaustive. `develop` sweeps every entry of a site-to-guard map before each hand-off and records the tally. In both `develop` and `verify`, a carve-out from a categorical constraint is accepted only with a recorded probe that tried the route (0262).
+
 ## 0.9.54 — 2026-12-01
 
 - **`./capture --split <id>` now works on a child** (0256). A child its parent's `## Progress` lists, with two or more unticked slice lines, keeps its id and its first unticked slice; each later slice becomes a sibling child under the same parent, never a grandchild, its line inserted directly after the child's and the unticked lines after it renumbered. Every AC keeps its number and digest, the pieces name each other in `relates:`, each carries a dated note of the split, and the child loses its `## Progress`. It refuses a held or closed child or parent and a child with fewer than two unticked slice lines; a child its parent's Progress does not list still meets the two-level refusal.
