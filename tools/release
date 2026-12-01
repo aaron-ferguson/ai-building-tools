@@ -427,6 +427,21 @@ cmd_release() {
 
   BRANCH="$(git -C "$CHECKOUT" rev-parse --abbrev-ref HEAD)"
 
+  # 0 — main's test gate. Step 6 tests the tree BEFORE step 7's bump rewrites CHANGELOG.md, so
+  #     the commit pushed was never the commit tested, and 0.9.44 shipped red that way (0221).
+  #     `.githooks/pre-push` tests the pushed commit itself; a fresh clone does not carry hook
+  #     config, so it is installed here rather than trusted to be. A checkout that ships no
+  #     hook (a fixture) has nothing to install. Config only: no file is touched.
+  if [ -x "$CHECKOUT/.githooks/pre-push" ]; then
+    HOOKS_PATH="$(git -C "$CHECKOUT" config --get core.hooksPath || true)"
+    if [ -z "$HOOKS_PATH" ]; then
+      git -C "$CHECKOUT" config core.hooksPath .githooks
+      say "  acted     installed .githooks/pre-push, which tests the commit pushed to main"
+    elif [ "$HOOKS_PATH" != ".githooks" ]; then
+      die "core.hooksPath is '$HOOKS_PATH', so .githooks/pre-push would not test what reaches main; point it at .githooks and re-run -- nothing has been committed or pushed" 3
+    fi
+  fi
+
   # 1 — fetch. Needed before anything else because the next version is derived from the remote.
   say "$ME: step 1/9 fetch"
   git -C "$CHECKOUT" fetch --quiet origin

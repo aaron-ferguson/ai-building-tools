@@ -1,0 +1,63 @@
+#!/bin/sh
+#
+# Refuse a push to `main` whose commit does not pass the suite.
+#
+# WHY. Reds kept reaching `main` and being found by the next sprint's baseline: backlog-only
+# commits (queue, retro, park) that no stage tested, and `tools/release`, which ran the suite
+# BEFORE its bump commit moved `## Unreleased` and so shipped 0.9.44 red (0221). The suite ran
+# where a session remembered to run it; nothing ran it where `main` actually moves. This does.
+#
+# ONLY `main`. A push to a work branch is sync and stays fast; the gate is where work becomes
+# what other machines install. A merge to `main` here is a fast-forward, which fires no merge
+# hook, so the push is the only place the check can sit.
+#
+# WHAT IS TESTED is the pushed commit, in a throwaway worktree beside the checkout (a sibling,
+# so `config.yml`'s `../ai-building-conventions` resolves) -- never the working tree, which can
+# hold uncommitted edits or another session's half-written file.
+#
+# Installed by `core.hooksPath=.githooks`, which the SessionStart hook in .claude/settings.json
+# and `tools/release` both set. `git push --no-verify` skips it; that is a person's call.
+
+set -eu
+
+# Git exports GIT_DIR and friends to hooks; a test that builds its own fixture repo would
+# inherit them and act on this repository instead.
+unset $(git rev-parse --local-env-vars)
+
+root="$(git rev-parse --show-toplevel)"
+zero="0000000000000000000000000000000000000000"
+targets=""
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  [ "$remote_ref" = "refs/heads/main" ] || continue
+  [ "$local_sha" = "$zero" ] && continue          # deleting main is not a commit to test
+  targets="$targets $local_sha"
+done
+
+[ -n "$targets" ] || exit 0
+
+wt="$(dirname "$root")/$(basename "$root")-prepush"
+logs="$(mktemp -d)"
+cleanup() { git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true; rm -rf "$logs"; }
+trap cleanup EXIT INT TERM
+
+for sha in $targets; do
+  short="$(git rev-parse --short "$sha")"
+  echo "pre-push: testing $short before it reaches main (tests/*.test.sh)" >&2
+  git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 || true
+  git -C "$root" worktree add -q --detach "$wt" "$sha" </dev/null
+  red=""
+  for t in "$wt"/tests/*.test.sh; do
+    name="tests/$(basename "$t")"
+    if ! ( cd "$wt" && "$t" ) </dev/null >"$logs/out" 2>&1; then
+      red="$red $name"
+      echo "--- $name is red at $short:" >&2
+      grep -E 'FAIL|ABORTED|not ok' "$logs/out" | head -20 >&2 || tail -20 "$logs/out" >&2
+    fi
+  done
+  if [ -n "$red" ]; then
+    echo "pre-push: REFUSED -- $short is red in:$red" >&2
+    echo "pre-push: fix it and push again; main only moves green." >&2
+    exit 1
+  fi
+  echo "pre-push: $short green" >&2
+done

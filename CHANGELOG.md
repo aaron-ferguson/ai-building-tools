@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- A push to `main` in this repo now runs `tests/*.test.sh` on the pushed commit and refuses it on a red (`.githooks/pre-push`); a push to any other branch is untested. `tools/release` installs the hook (`core.hooksPath=.githooks`) before its first step and refuses where another `core.hooksPath` would bypass it, so the commit the release pushes, bump included, is the commit tested. A SessionStart hook installs it in every new session here.
+
 ## 0.9.55 — 2026-12-01
 
 - A `verify` clause table now gets one row for every guard in a code surface an AC quantifies over (*every caller*, *each site*), found mechanically in the first round. `queue` now makes a rule-plus-list constraint say which one is the contract, and name the grep when the list is exhaustive. `develop` sweeps every entry of a site-to-guard map before each hand-off and records the tally. In both `develop` and `verify`, a carve-out from a categorical constraint is accepted only with a recorded probe that tried the route (0262).

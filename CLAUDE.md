@@ -96,3 +96,5 @@ commits it lacks, and then name `git merge <ref>` as the fix (`references/CONCUR
 backlog is written on one branch*). It pushes that branch after each commit-bearing outcome, as
 sync that deploys nothing, since a claim made there exists nowhere else until merged. A push to
 `main` is the gated step, taken only through `tools/release` or the person's approval of that push.
+`.githooks/pre-push` runs the suite on any commit pushed to `main` and refuses a red, so a red
+found at that push is fixed before `main` moves, never pushed past with `--no-verify`.

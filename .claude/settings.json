@@ -24,5 +24,17 @@
   },
   "enabledPlugins": {
     "ai-building-tools@ai-building-tools": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && h=$(git config --get core.hooksPath || true); if [ -z \"$h\" ]; then git config core.hooksPath .githooks; elif [ \"$h\" != .githooks ]; then echo \"core.hooksPath is $h, so .githooks/pre-push (main's test gate) is not installed\" >&2; fi"
+          }
+        ]
+      }
+    ]
   }
 }
