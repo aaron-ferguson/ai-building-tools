@@ -23,7 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0261 | Refuse the four false-green mutation shapes a consumer's verify passes hit | develop | in-progress |  |
+| 0261 | Refuse the four false-green mutation shapes a consumer's verify passes hit | verify | ready |  |
 | 0128 | Reshape orchestrate into a sprint that plans, works and closes a slice | develop | ready |  |
 | 0260 | Let sprint-ledger record actuals when the run logged no estimate | design | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | design | ready |  |
