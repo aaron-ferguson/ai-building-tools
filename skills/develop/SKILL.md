@@ -563,6 +563,15 @@ to them in the same round — expected even on a "guard work only" hand-back (01
 the gap test a paraphrase is a gap, not a pass.
 Write the table into the build notes under *Notes & decisions*, so verify checks against it.
 
+**Where the change maps sites to guards — a registry, a table of call sites — sweep every entry before
+every hand-off**, one mutation per site, and record the tally in the build notes; a sample is not the
+sweep, and leaving it to `verify` buys a round per missed entry. **A claim that a site "already has"
+an assertion is proved by mutating that site, never by reading**, and **a carve-out from a categorical
+constraint ("no route to X", "cannot reach Y") is taken only with a recorded probe that tried the
+route** — a reasoned absence is not evidence. A per-entry sweep of 66 registry entries found nine
+guards that never drove their site, and a carve-out taken twice on reasoning broke on the next
+feature (0262).
+
 **If you mutation-check your own guards here, mutate only what is committed.** `git checkout -- <path>`
 restores that file to `HEAD` rather than to the state you found it in, so reverting a mutation over a
 fix you have not committed **deletes the fix** — silently, with no error, and the run that follows

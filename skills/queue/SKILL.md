@@ -269,6 +269,11 @@ scripts that actually implement ownership — so closing it as written would hav
 describing the new protocol and the code still running the old one, the exact defect it existed to
 remove. Where an FR describes a rule, ask what executes it, and give that its own FR.
 
+**A constraint that states a rule and then a list says which is the contract**: either the list is
+examples and the rule governs every site, or the list is every site and the ticket names the grep
+that found them. Left open, the build covers the list only: two sites a rule-plus-list missed
+surfaced across five `verify` rounds (0262).
+
 **Fill the NFR table by elimination, not by default.** Read the conventions core's index first — it names
 which file governs each dimension and when it is triggered — then decide row by row whether it applies to
 *this* change. Mandatory triggers, the ones most often missed: auth, credentials, data visibility or

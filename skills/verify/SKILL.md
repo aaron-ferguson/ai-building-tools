@@ -259,6 +259,9 @@ break that, wherever it lives.
 **Before any clause mutation, enumerate every AC into a clause table** — one row each for
 the Given condition and each qualifier that scopes it,
 each predicate (the action), and each object or destination the AC names.
+**Where an AC quantifies over a code surface — *every caller*, *each site* — every guard in that
+surface is a row of the round-one table**, found mechanically, never by reading; the quantifier-sweep
+rule below then settles it. Found by sample, one gap class took five rounds (0262).
 A Given row is the whole Given clause, verbatim, and its guard asserts all of it,
 qualifier and predicate together, never the predicate half: 0180's AC5 row is
 "whose introducing commit belongs to an open ticket", not "belongs to an open ticket".
@@ -284,6 +287,10 @@ guards, not the guards. Re-run any mutation whose result you would cite: one rec
 wrong AC as the one that reddened, and three file headers recorded a measurement that was **inverted in
 both directions**, which is what hid an AC having no behavioural guard anywhere. "Never trust a tick you
 did not write" extends here without exception, and a confident tone in a header is not evidence.
+
+**A carve-out from a categorical constraint — "no route to X", "cannot reach Y" — passes only on a
+recorded probe that tried the route**; a reasoned absence is not evidence, and one taken twice broke
+on the next feature.
 
 **Confirm the break landed before a green run means anything.** A `sed` that matched nothing, a
 substitution of a string the file does not contain, or a mutation applied to the copy you have been
