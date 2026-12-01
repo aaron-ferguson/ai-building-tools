@@ -2,8 +2,8 @@
 id: "0263"
 title: Assign each acceptance criterion only to a slice and a stage that can discharge it
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -16,11 +16,9 @@ relates: []
 expects:
   - skills/queue/SKILL.md
   - skills/verify/SKILL.md
-claimed_by: "020b"
-claimed_at: 2026-12-01T18:30:42Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/SKILL.md
-  - skills/verify/SKILL.md
 slice:
 ac_digest: AC1=03aa2b66 AC2=8675ffba AC3=0afbfb3b AC4=5dfcf3cd
 ---
@@ -75,3 +73,4 @@ true is a reading, not something a script can parse.
 ## Notes & decisions
 
 - 2026-11-30 queue (findings sweep, tail of run-20261130T062412Z) — Filed from the FINDINGS entry pointing at `.tickets/traitors-0060-retro-proposals.md`, items 3 and §6's `qa_manual:` bullet; consumer-confirmed. Clustered: both are an AC assigned to an owner (a slice, a stage) that cannot discharge it. Amend-first test: no open ticket carries AC assignment (0256 is how a child is split, not where an AC sits), so minted. Routed `develop`: no surface, no open decision. `qa_level: verify`: no `review:` block in `config.yml`.
+- 2026-12-01 develop [020b] — Built in 8beb9e28. FR1: queue Step 2's *Amend first* paragraph, which is where `## Progress` slicing is described, gains a sentence directly after the "Slice Vertically and Thinly" citation — consistent with 0256's "every AC on exactly one line": the AC still sits on one line, the later one. FR2: verify's *A sliced ticket is verified once per leg* — after "tick no AC", defer to the closing verify, record in *Notes & decisions*, neither fails nor ticks. FR3: queue's `qa_manual:` paragraph, before "It does not replace `qa_level`", both exits. The consumer's own id for the push case (0058) was left out of the skill text: `tests/citations.test.sh` would resolve it against this repo's unrelated 0058. Sizes: queue 55,7xx (argued 54,095), verify 46,972 (argued 45,522 + 5,000 margin; ~3.5 KB left). Whole suite green. No guard committed. Mutation claims: none made.
