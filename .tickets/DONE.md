@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0258 | Stop sprint preflight repairing a clean claude/* branch with git switch main | bug | unit | 2026-12-01 | [items/0258-stop-sprint-preflight-repairing-a-clean-claude-branch-with.md](items/0258-stop-sprint-preflight-repairing-a-clean-claude-branch-with.md) |
 | 0257 | Stop the shared-branch rule from forcing unpushed work or gated main pushes on feature-branch sessions | bug | unit | 2026-11-30 | [items/0257-stop-the-shared-branch-rule-from-forcing-unpushed-work-or.md](items/0257-stop-the-shared-branch-rule-from-forcing-unpushed-work-or.md) |
 | 0240 | Pin and log each stage's effort on its sprint dispatch | chore | unit | 2026-11-30 | [items/0240-pin-stage-effort-on-sprint-dispatch.md](items/0240-pin-stage-effort-on-sprint-dispatch.md) |
 | 0252 | Make ./next --drive --scope step over out-of-scope develop and verify rows as it does design rows | bug | unit | 2026-11-30 | [items/0252-make-next-drive-scope-step-over-out-of-scope-develop-and.md](items/0252-make-next-drive-scope-step-over-out-of-scope-develop-and.md) |
