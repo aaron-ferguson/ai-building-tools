@@ -2,8 +2,8 @@
 id: "0256"
 title: Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it
 type: feature
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 size: l
@@ -16,7 +16,8 @@ expects:
   - skills/queue/templates/capture
   - .tickets/capture
   - tests/capture.test.sh
-  - skills/queue/templates/next
+  - skills/queue/templates/next  # transient: AC12/AC13 mutation only, restored
+  - tests/skill-size.test.sh
   - .tickets/next
   - tests/next.test.sh
   - skills/queue/templates/item.md
@@ -27,18 +28,11 @@ expects:
   - skills/sprint/SKILL.md
   - tests/sprint.test.sh
   - CHANGELOG.md
-claimed_by: "2eab"
-claimed_at: 2026-12-01T16:57:18Z
+claimed_by:
+claimed_at:
 touches:
-  - tests/next.test.sh
-  - skills/develop/SKILL.md
-  - skills/design/SKILL.md
-  - skills/queue/SKILL.md
-  - skills/sprint/SKILL.md
-  - CHANGELOG.md
-  - skills/queue/templates/next
 ac_digest: AC1=8cb61941 AC2=c8ed870b AC3=1a6a0928 AC4=238e6af1 AC5=4ad47cc8 AC6=2b39692f AC7=58dbb3c6 AC8=79970de2 AC9=984ea79b AC10=cdc43071 AC11=5812e265 AC12=c7eed5d5 AC13=43557752 AC14=a02d784f AC15=7bd6b236 AC16=99ef1d97
-slice: S3
+slice: S4
 ---
 
 ## Problem
@@ -350,3 +344,6 @@ Evidence set: `skills/queue/templates/capture`, `.tickets/capture`, `tests/captu
   now owed by S4 (AC16). `expects:` gains `skills/develop/SKILL.md` and `skills/design/SKILL.md`.
   `qa_level: unit` and `close_by: verify` hold: AC12 and AC13 are fixture tests, and the rest are
   readings. `size: l` holds for the whole outcome, and S4 is one leg.
+- **2026-12-01 (develop 2eab) — S4 built, the closing leg.** `1eafb59` adds AC12 and AC13 to `tests/next.test.sh`. `567b95e` adds FR11 and FR12 to `skills/develop/SKILL.md` (the slice section, before *End the leg*) and to `skills/design/SKILL.md` (Step 4, after the sibling-consequence rule), FR13's row to `skills/queue/SKILL.md` Step 1, FR14 to `skills/sprint/SKILL.md`'s escalation list, and FR10's third entry to `CHANGELOG.md` `## Unreleased`. FR9 and FR15 needed no script change. The re-entry arm and the `--scope` epic expansion already route the split, as design f8f8 found, so S4 is tests plus prose. 0258, which design f8f8 flagged as holding `skills/sprint/SKILL.md`, was no longer in `QUEUE.md` at claim, and no row was in progress.
+  **Mutation (run, not reasoned):** the named one for AC12 and AC13, `is_epic_id "$sc_e" || continue` changed to `continue` in the committed `skills/queue/templates/next`. Result: 873 passed, 6 failed. AC12 went red: exit 4, `ESCALATE  0011 went back to next: queue after develop — the contract is stale`. AC13 went red: exit 3, `NOTE      0012 is at next: develop outside the confirmed scope`. The file was restored with `git checkout --`, and the control run was 879/879. AC13's fixture keeps a ranked out-of-scope row 0020, so the green case also proves the scope is honoured.
+  **AC14–AC16 are readings** (`CLAUDE.md`, *Tests*: no new prose guard). **Size:** develop's FR11/FR12 paragraph put `skills/develop/SKILL.md` 5793 bytes past its argued size, over the 5000 margin (it had been 14 bytes under). `tests/skill-size.test.sh` re-argues the reason (rejected on (b): a leg is usually a child, so it is on the main path) and moves `argued_at` to 56655 with it. `touches:` was widened to cover that file. Whole suite green at `567b95e`, 51 files.
