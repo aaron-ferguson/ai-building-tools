@@ -50,8 +50,16 @@
 # line becomes a `done` child with a DONE.md row, an `unspecified` one `next: design`, any other
 # `next: develop`, `ready`. The outcome keeps its notes and QA evidence as history and becomes
 # `status: active` with an empty `next:` and `ac_digest:`; its `## Progress` lines name the children.
-# All in one commit. It refuses, changing nothing: a closed, held or already-split item, one with a
-# `parent:` (two levels), a stamp `--check` rejects, and a stamped AC on no slice line or on two.
+# All in one commit. It refuses, changing nothing: a closed, held or already-split item, one whose
+# `parent:` names an outcome whose Progress does not list it (two levels), a stamp `--check`
+# rejects, and a stamped AC on no slice line or on two.
+#
+# **`--split` on a child yields siblings, never grandchildren** (0256 FR1–FR5): a child its parent's
+# Progress lists, with two or more unticked slice lines, keeps its id and its first unticked slice,
+# and each later slice becomes a new item under the SAME parent, its line inserted directly after
+# the child's. Every piece names the others in `relates:` and carries a dated note of the split; the
+# child loses its `## Progress`. It refuses, besides the above, a held or closed parent, a parent
+# with no QUEUE.md row, and a child with fewer than two unticked slice lines.
 #
 # See references/CONCURRENCY.md — 'Lock every write to the backlog directory'.
 
@@ -107,7 +115,8 @@ capture_usage() {
   echo "             a draft with parent: is a slice of that outcome, takes none and gets no row"
   echo "  --ranking  a file whose text is appended to RANKING.md: why the row sits there"
   echo "  --restamp  re-stamp ac_digest: on an unclaimed item from its criteria now, and commit it"
-  echo "  --split    turn an open single-file sliced item into an outcome and one child per slice"
+  echo "  --split    turn an open single-file sliced item into an outcome and one child per slice;"
+  echo "             on a child, its later slices become siblings under the same parent"
   echo "prints the new id as its last line"
 }
 
@@ -222,15 +231,40 @@ split_plan() {
   ' "$1"
 }
 
+# progress_lists <file> <id>: true when <file>'s `## Progress` holds a slice line naming <id>.
+progress_lists() {
+  awk -v id="$2" '
+    /^## / { inp = ($0 == "## Progress"); next }
+    inp && /^- \[[ xX]\] S[0-9]+ — / { s = $0; sub(/^- \[[ xX]\] S[0-9]+ — /, "", s); if (substr(s, 1, 4) == id && substr(s, 5, 1) !~ /[0-9]/) f = 1 }
+    END { exit !f }
+  ' "$1"
+}
+
 # split_preflight: every refusal --split makes, read from disk; runs before the lock and again
-# under it. Prints the reason and returns 1; sets SPLIT_PLAN and SPLIT_KEYS on success.
+# under it. Prints the reason and returns 1; sets SPLIT_PLAN, SPLIT_KEYS and, for a child its
+# parent's Progress lists, SPLIT_PARENT and SPLIT_PARENT_F on success.
 split_preflight() {
   st="$(fm_value "$item" status)"
   case "$st" in done|withdrawn) SPLIT_WHY="it is $st — a closed sliced item is a record, and is never split"; return 1 ;; esac
   h="$(fm_value "$item" claimed_by)"
   [ -z "$h" ] || { SPLIT_WHY="it is claimed by [$h] — the item is held; split it when nothing holds it"; return 1; }
   p="$(fm_value "$item" parent | tr -d "\"' ")"
-  [ -z "$p" ] || { SPLIT_WHY="it is itself a slice of $p — the hierarchy is two levels, so its slices cannot become children"; return 1; }
+  SPLIT_PARENT=""; SPLIT_PARENT_F=""
+  if [ -n "$p" ]; then
+    # A child its parent's Progress lists splits into siblings under that parent (0256 FR1, FR5);
+    # anything else naming a parent keeps the two-level refusal.
+    pf="$(ls "$DIR/items/$p-"*.md 2>/dev/null | head -1 || true)"
+    if [ -z "$pf" ] || ! progress_lists "$pf" "$ID"; then
+      SPLIT_WHY="it is itself a slice of $p, whose Progress does not list it — the hierarchy is two levels, so its slices cannot become children"; return 1
+    fi
+    SPLIT_PARENT="$p"; SPLIT_PARENT_F="$pf"
+    ph="$(fm_value "$pf" claimed_by)"
+    [ -z "$ph" ] || { SPLIT_WHY="its parent $p is claimed by [$ph] — the parent's Progress is held; split it when nothing holds it"; return 1; }
+    pst="$(fm_value "$pf" status)"
+    case "$pst" in done|withdrawn) SPLIT_WHY="its parent $p is $pst — a closed outcome is a record and takes no new slices"; return 1 ;; esac
+    [ -n "$(awk -F'|' -v id="$p" '/^\|/ { for (i = 2; i < NF; i++) { v = $i; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } } }' "$QUEUE")" ] ||
+      { SPLIT_WHY="its parent $p has no QUEUE.md row, so siblings written under it would be reached by nothing — give $p a row first"; return 1; }
+  fi
   SPLIT_PLAN="$(split_plan "$item")"
   [ -n "$SPLIT_PLAN" ] || { SPLIT_WHY="its Progress section holds no '- [ ] S<n> —' slice lines — nothing to split"; return 1; }
   if printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' '$3 == "child" { f = 1 } END { exit !f }'; then
@@ -238,6 +272,13 @@ split_preflight() {
   fi
   if ! printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' '$2 == "-" { f = 1 } END { exit !f }'; then
     SPLIT_WHY="every slice line is ticked — close it rather than split it"; return 1
+  fi
+  if [ -n "$SPLIT_PARENT" ]; then
+    open_n="$(printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' '$2 == "-" { n++ } END { print n + 0 }')"
+    [ "$open_n" -ge 2 ] || { SPLIT_WHY="it has $open_n unticked slice line — splitting a child needs two or more: the first stays in it and each later one becomes a sibling"; return 1; }
+    if printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' '$2 == "-" { open = 1; next } open && $2 == "x" { f = 1 } END { exit !f }'; then
+      SPLIT_WHY="a ticked slice line follows its first unticked one — slices are worked in order, so which piece holds it is a person's call"; return 1
+    fi
   fi
   chk="$("$DIR/next" --ac-digest "$ID" --check 2>&1)" || { SPLIT_WHY="./next --ac-digest $ID --check fails: $chk"; return 1; }
   SPLIT_KEYS="$(fm_value "$item" ac_digest | tr ' ' '\n' | sed -n 's/=.*//p')"
@@ -397,6 +438,7 @@ if [ "$MODE" != restamp ]; then
   [ -z "$RANKFILE" ] || owned="$owned RANKING.md"
   [ -z "${EPIC:-}" ] || owned="$owned items/$(basename "$EPIC")"
   [ "$MODE" != split ] || owned="$owned DONE.md items/$(basename "$item")"
+  [ -z "${SPLIT_PARENT_F:-}" ] || owned="$owned items/$(basename "$SPLIT_PARENT_F")"
   # shellcheck disable=SC2086
   if ! git -C "$DIR" diff --quiet HEAD -- $owned 2>/dev/null; then
     echo "refusing to $VERB $ID: $(git -C "$DIR" diff --name-only HEAD -- $owned | tr '\n' ' ')holds uncommitted changes this commit would carry" >&2
@@ -460,6 +502,214 @@ commit_paths() {
   done
 }
 
+# add_relates <file> <id>...: merges the ids into the frontmatter's inline `relates:` list, keeping
+# what it held and adding the field before the closing --- when there is none (0256 FR3).
+add_relates() {
+  f="$1"; shift
+  t="$TMPD/relates"
+  awk -v add="$*" '
+    function out(old,   n, a, i, s, seen) {
+      gsub(/[][" \047\t]/, "", old); s = ""
+      n = split(old, a, ","); for (i = 1; i <= n; i++) if (a[i] != "" && !(a[i] in seen)) { seen[a[i]] = 1; s = s (s == "" ? "" : ", ") "\"" a[i] "\"" }
+      n = split(add, a, " "); for (i = 1; i <= n; i++) if (a[i] != "" && !(a[i] in seen)) { seen[a[i]] = 1; s = s (s == "" ? "" : ", ") "\"" a[i] "\"" }
+      return "relates: [" s "]"
+    }
+    NR == 1 && /^---$/ { fm = 1; print; next }
+    fm && /^relates:/ { print out(substr($0, 9)); done = 1; next }
+    fm && /^---$/ { if (!done) print out(""); fm = 0; print; next }
+    { print }
+  ' "$f" > "$t"
+  cat "$t" > "$f"
+}
+
+# append_note <file> <line>: the line closes the `## Notes & decisions` section, which is opened at
+# the end of the file when there is none.
+append_note() {
+  t="$TMPD/note"
+  awk -v note="$2" '
+    { line[NR] = $0 }
+    /^## / { if (inn && !he) he = NR - 1; if ($0 ~ /^## Notes & decisions/) { inn = 1; hs = NR } }
+    END {
+      if (!hs) { for (i = 1; i <= NR; i++) print line[i]; print ""; print "## Notes & decisions"; print ""; print note; exit }
+      if (!he) he = NR
+      at = he; while (at > hs && line[at] ~ /^[ \t]*$/) at--
+      for (i = 1; i <= NR; i++) { print line[i]; if (i == at) { if (at == hs) print ""; print note } }
+    }
+  ' "$1" > "$t"
+  cat "$t" > "$1"
+}
+
+# trim_blank_tail <file>: prints it without its trailing blank lines.
+trim_blank_tail() { awk '{ l[NR] = $0 } END { n = NR; while (n > 0 && l[n] ~ /^[ \t]*$/) n--; for (i = 1; i <= n; i++) print l[i] }' "$1"; }
+
+# --- split_child (0256 FR1–FR5) -------------------------------------------------------------------
+# A child its parent's Progress lists splits into SIBLINGS under that parent, never grandchildren.
+# The child keeps its id, every ticked slice before its first unticked one, and that slice; each
+# later slice line becomes a new item with `parent:` the child's parent. An AC goes with its line
+# and keeps its number, so its digest entry is the child's own. An FR moves to a sibling only when
+# that sibling's ACs alone cite it; every other FR stays in the child. The new lines go into the
+# parent's Progress directly after the child's line, and the unticked lines after them are
+# renumbered. Called under the lock with the preflight passed; exits.
+split_child() {
+  par="$SPLIT_PARENT_F"; par_rel="items/$(basename "$par")"
+  pre="$("$DIR/next" --ac-digest "$ID" | sed 's/^ac_digest: *//')"
+  base="$(ls "$DIR/items" | sed -n 's/^\([0-9][0-9][0-9][0-9]\)-.*\.md$/\1/p' | sort -n | tail -1)"
+  base="$(printf '%s' "${base:-0}" | awk '{ print ($1 + 0) + 1 }')"
+  plan="$TMPD/plan"
+  printf '%s\n' "$SPLIT_PLAN" | awk -F'\t' -v base="$base" -v me="$ID" '
+    !open && $2 == "-" { open = 1; print $0 "\t" me; next }
+    !open { print $0 "\t" me; next }
+    { printf "%s\t%04d\n", $0, base + k++ }
+  ' > "$plan"
+  sibs="$(awk -F'\t' -v me="$ID" '$7 != me { printf "%s ", $7 }' "$plan")"
+  k="$(printf '%s\n' $sibs | grep -c . || true)"
+  NEXT_ID=$((base + k))
+  acmap="$TMPD/acmap"; frmap="$TMPD/frmap"
+  awk -F'\t' '{ m = split($5, a, " "); for (i = 1; i <= m; i++) if (a[i] != "-") print a[i] "\t" $7 }' "$plan" > "$acmap"
+  awk -v acmapf="$acmap" '
+    BEGIN { while ((getline l < acmapf) > 0) { split(l, kv, "\t"); to[kv[1]] = kv[2] } }
+    /^## / { in_ac = ($0 ~ /^## Acceptance criteria/); label = ""; next }
+    !in_ac { next }
+    /^- \[[ xX]\][ \t]+AC[0-9]+([^0-9]|$)/ || /^~~AC[0-9]+([^0-9]|$)/ {
+      line = $0; sub(/^- \[[ xX]\][ \t]+/, "", line); sub(/^~~/, "", line); label = line; sub(/[^A-Z0-9].*$/, "", label)
+    }
+    label != "" && !/^([ \t]|$)/ && !/^- \[[ xX]\][ \t]+AC/ && !/^~~AC/ { label = ""; next }
+    label != "" && (label in to) { t = $0; while (match(t, /FR[0-9]+/)) { print substr(t, RSTART, RLENGTH) "\t" to[label]; t = substr(t, RSTART + RLENGTH) } }
+  ' "$item" | sort -u | awk -F'\t' -v me="$ID" '{ n[$1]++; c[$1] = $2 } END { for (f in n) if (n[f] == 1 && c[f] != me) print f "\t" c[f] }' > "$frmap"
+
+  # The child's own file: moved blocks out, its Progress section dropped (a slice holds no slices).
+  self_tmp="$TMPD/self.md"
+  awk -v acmapf="$acmap" -v frmapf="$frmap" -v tmpd="$TMPD" -v me="$ID" -v self="$self_tmp" '
+    BEGIN {
+      while ((getline l < acmapf) > 0) { split(l, kv, "\t"); if (kv[2] != me) ac[kv[1]] = kv[2] }
+      while ((getline l < frmapf) > 0) { split(l, kv, "\t"); fr[kv[1]] = kv[2] }
+    }
+    NR == 1 && /^---$/ { fm = 1; print > self; next }
+    fm && /^---$/      { fm = 0; print > self; next }
+    fm && /^slice:/    { print "slice:" > self; next }
+    fm                 { print > self; next }
+    /^## / { dest = ""; in_ac = ($0 ~ /^## Acceptance criteria/); in_fr = ($0 ~ /^## Functional requirements/); inp = ($0 == "## Progress"); if (!inp) print > self; next }
+    inp { next }
+    in_ac && (/^- \[[ xX]\][ \t]+AC[0-9]+([^0-9]|$)/ || /^~~AC[0-9]+([^0-9]|$)/) {
+      lb = $0; sub(/^- \[[ xX]\][ \t]+/, "", lb); sub(/^~~/, "", lb); sub(/[^A-Z0-9].*$/, "", lb)
+      dest = (lb in ac) ? tmpd "/" ac[lb] ".ac" : ""
+    }
+    in_fr && /^- FR[0-9]+([^0-9]|$)/ {
+      lb = $0; sub(/^- /, "", lb); sub(/[^A-Z0-9].*$/, "", lb)
+      dest = (lb in fr) ? tmpd "/" fr[lb] ".fr" : ""
+    }
+    dest != "" && (/^([ \t]|$)/ || /^- \[[ xX]\][ \t]+AC/ || /^~~AC/ || /^- FR[0-9]/) { print > dest; next }
+    { dest = ""; print > self }
+  ' "$item"
+
+  # A moved block carries the blank line that closed it, so a heading left behind may lose its own.
+  awk 'NR > 1 && /^## / && prev !~ /^[ \t]*$/ { print "" } { print; prev = $0 }' "$self_tmp" > "$self_tmp.n" && cat "$self_tmp.n" > "$self_tmp"
+
+  # Which slice went where, for every piece's notes (FR4).
+  mapping="$(awk -F'\t' -v me="$ID" '$7 == me && $2 == "-" { s = s (s ? ", " : "") "S" $1 " stayed in " me; next } $7 != me { s = s (s ? ", " : "") "S" $1 " became " $7 } END { print s }' "$plan")"
+  e_type="$(fm_value "$item" type)"; e_qa="$(fm_value "$item" qa_level)"; e_cb="$(fm_value "$item" close_by)"
+  p_base="$(basename "$par")"
+  SIB_RELS=""; summary=""
+  while IFS="$(printf '\t')" read -r s_n s_tick s_form s_stage s_acs s_title s_id; do
+    [ "$s_id" != "$ID" ] || continue
+    [ -n "$s_title" ] || s_title="S$s_n of $ID"
+    slug="$(printf '%s' "$s_title" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9][^a-z0-9]*/-/g; s/^-//; s/-$//')"
+    [ "${#slug}" -le 60 ] || slug="$(printf '%s' "$slug" | cut -c1-61 | sed 's/-[^-]*$//')"
+    [ -n "$slug" ] || slug=slice
+    rel="items/$s_id-$slug.md"; sib="$DIR/$rel"
+    [ -z "$(ls "$DIR/items/$s_id-"*.md 2>/dev/null || true)" ] || split_refuse "$s_id is already on disk"
+    CREATED="$CREATED $sib"
+    {
+      printf -- '---\nid: "%s"\ntitle: %s\ntype: %s\nnext: %s\nstatus: ready\n' "$s_id" "$s_title" "$e_type" "$s_stage"
+      printf 'qa_level: %s\nclose_by: %s\nsize:\ncreated: %s\nsource: split\nparent: "%s"\n' "${e_qa:-unit}" "${e_cb:-verify}" "$TODAY" "$SPLIT_PARENT"
+      printf 'blocked_by: []\nrelates: []\nexpects:\nclaimed_by:\nclaimed_at:\ntouches:\n'
+      printf '%s\n' "ac_digest:" "---" "" "## Outcome" ""
+      printf "A slice of %s, split from %s's S%s. The outcome, the problem and the NFRs belong to the outcome: [items/%s](%s).\n\n" "$SPLIT_PARENT" "$ID" "$s_n" "$p_base" "$p_base"
+      printf '%s\n' "## Functional requirements" ""
+      if [ -s "$TMPD/$s_id.fr" ]; then trim_blank_tail "$TMPD/$s_id.fr"; else printf 'None of its own: the FRs it builds stay in %s.\n' "$ID"; fi
+      printf '%s\n' "" "## Acceptance criteria" ""
+      if [ -s "$TMPD/$s_id.ac" ]; then trim_blank_tail "$TMPD/$s_id.ac"
+      elif [ "$s_stage" = design ]; then printf 'None yet: this slice is unspecified, and design writes them.\n'
+      else printf 'None of its own.\n'; fi
+      printf '%s\n' "" "## Notes & decisions" ""
+      printf -- "- %s — split from %s (\`./capture --split %s\`): %s. %s's notes from before the split stay in %s.\n" "$TODAY" "$ID" "$ID" "$mapping" "$ID" "$ID"
+      printf '%s\n' "" "## QA evidence"
+    } > "$sib"
+    # shellcheck disable=SC2086
+    add_relates "$sib" $(printf '%s\n' "$ID" $sibs | grep -vx "$s_id")
+    if [ -s "$TMPD/$s_id.ac" ]; then
+      line="$(digest_line "$s_id")" || split_refuse "./next --ac-digest $s_id printed no digest"
+      stamp_into "$sib" "$line"
+    fi
+    SIB_RELS="$SIB_RELS $rel"
+    summary="$summary S$s_n=$s_id"
+  done < "$plan"
+
+  # The parent's Progress: the new lines directly after the child's, later unticked lines renumbered.
+  par_tmp="$TMPD/parent.md"
+  newlines="$TMPD/newlines"
+  awk -F'\t' -v me="$ID" '$7 != me { print $7 "\t" $6 }' "$plan" > "$newlines"
+  awk -v me="$ID" -v nlf="$newlines" -v k="$k" '
+    BEGIN { while ((getline l < nlf) > 0) { n++; split(l, kv, "\t"); nid[n] = kv[1]; nt[n] = kv[2] } }
+    /^## / { inp = ($0 == "## Progress"); print; next }
+    inp && /^- \[[ xX]\] S[0-9]+ — / {
+      s = $0; sub(/^- \[[ xX]\] S/, "", s); num = s; sub(/[^0-9].*$/, "", num); rest = substr(s, length(num) + 1)
+      if (after && substr($0, 4, 1) == " ") { print "- [ ] S" (num + k) rest; next }
+      print
+      if (!after && rest ~ ("^ — " me "( — |[ \t]*$)")) {
+        after = 1
+        for (i = 1; i <= n; i++) print "- [ ] S" (num + i) " — " nid[i] " — " nt[i]
+      }
+      next
+    }
+    { print }
+  ' "$par" > "$par_tmp"
+
+  backup_i="$TMPD/item.bak"; cp "$item" "$backup_i"
+  backup_p="$TMPD/parent.bak"; cp "$par" "$backup_p"
+  child_undo() { cat "$backup_i" > "$item"; cat "$backup_p" > "$par"; split_refuse "$1"; }
+  cat "$self_tmp" > "$item"
+  # shellcheck disable=SC2086
+  add_relates "$item" $sibs
+  append_note "$item" "- $TODAY — split by \`./capture --split $ID\`: $mapping. The notes above are from before the split and stay here."
+  if line="$(digest_line "$ID")"; then stamp_into "$item" "$line"; else stamp_into "$item" "ac_digest:"; fi
+  cat "$par_tmp" > "$par"
+
+  # --- read the result back: every AC in exactly one piece, each with its pre-split digest -------
+  moved=""
+  while IFS="$(printf '\t')" read -r s_id; do
+    s_acs="$(awk -F'\t' -v id="$s_id" '$7 == id && $5 != "-" { printf "%s ", $5 }' "$plan")"
+    [ -n "$s_acs" ] || continue
+    got="$("$DIR/next" --ac-digest "$s_id" | sed 's/^ac_digest: *//' | tr ' ' '\n' | sort)"
+    want="$(printf '%s\n' $pre | awk -F= -v want=" $s_acs " 'index(want, " " $1 " ")' | sort)"
+    [ "$got" = "$want" ] || child_undo "$s_id's criteria do not read back with the child's digests (got: $(echo $got); want: $(echo $want))"
+    "$DIR/next" --ac-digest "$s_id" --check >/dev/null 2>&1 || child_undo "$s_id's stamp does not match its criteria"
+    moved="$moved $got"
+  done <<EOF
+$(printf '%s\n' "$ID" $sibs)
+EOF
+  [ "$(printf '%s\n' $moved | sed -n 's/=.*//p' | sort | tr '\n' ' ')" = "$(printf '%s\n' $SPLIT_KEYS | sed -n 's/^\(AC[0-9]*\).*/\1/p' | sort | tr '\n' ' ')" ] ||
+    child_undo "the pieces do not hold every stamped criterion exactly once"
+  ! grep -q '^## Progress$' "$item" || child_undo "the child still holds a Progress section"
+  for s_id in $sibs; do
+    [ "$(grep -c "^- \[ \] S[0-9]* — $s_id — " "$par")" = 1 ] || child_undo "$SPLIT_PARENT's Progress does not list $s_id once"
+  done
+
+  backup_c="$TMPD/config.bak"; cp "$CONFIG" "$backup_c"
+  awk -v n="$NEXT_ID" '/^next_id:/ && !done { print "next_id: " n; done = 1; next } { print }' "$backup_c" > "$CONFIG"
+  # shellcheck disable=SC2086
+  git -C "$DIR" add -- $SIB_RELS
+  STAGED="$SIB_RELS"
+  # shellcheck disable=SC2086
+  commit_paths "Split $ID into siblings under $SPLIT_PARENT:$summary" config.yml "$item_rel" "$par_rel" $SIB_RELS || {
+    cat "$backup_c" > "$CONFIG"; child_undo "the commit did not land"
+  }
+  CREATED=""; STAGED=""
+  echo "split $ID into siblings under $SPLIT_PARENT:$summary; next_id: $NEXT_ID"
+  echo "$ID"
+  exit 0
+}
+
 # --- restamp -------------------------------------------------------------------------------------
 if [ "$MODE" = restamp ]; then
   holder="$(fm_value "$item" claimed_by)"
@@ -484,6 +734,7 @@ if [ "$MODE" = split ]; then
   split_preflight || split_refuse "$SPLIT_WHY"
   TODAY="$(date -u +%Y-%m-%d)"
   item_rel="items/$(basename "$item")"
+  if [ -n "$SPLIT_PARENT" ]; then split_child; fi
   DONE_F="$DIR/DONE.md"
   QHEAD="$(header_of "$QUEUE")"
   [ -n "$QHEAD" ] || split_refuse "QUEUE.md has no table header"

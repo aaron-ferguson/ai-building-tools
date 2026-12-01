@@ -504,6 +504,97 @@ split_fresh
 sed -i.bak 's/^parent:$/parent: "0001"/' "$(BL)/items/0003-three.md" && rm -f "$(BL)/items/0003-three.md.bak"; recommit child
 split_refuses "an item that is itself a slice" "two levels"
 
+# --- 0256 S1: --split on a child yields siblings under the same parent ---------------------------
+# Epic 0010 (ranked) lists children 0011 and 0012; 0011 holds two slice lines, S1 (AC1, citing FR1)
+# and S2 (AC2, citing FR2), a stamp, and a relates: it already had.
+child_fresh() {
+  epic_fresh
+  printf -- '---\nid: "0011"\ntitle: Slice one\ntype: feature\nnext: develop\nstatus: ready\nqa_level: unit\nclose_by: verify\nparent: "0010"\nblocked_by: []\nrelates: ["0099"]\nclaimed_by:\n---\n\n## Functional requirements\n\n- FR1 — the first, kept\n- FR2 — the second, moved\n\n## Acceptance criteria\n\n- [ ] AC1 — first holds, per FR1\n- [ ] AC2 — second holds, per FR2\n\n  Red: second fails.\n\n## Progress\n\n- [ ] S1 — the first piece — discharges AC1\n- [ ] S2 — the second piece — discharges AC2\n\n## Notes & decisions\n\n- an old note\n' > "$(BL)/items/0011-slice-one.md"
+  d="$("$(BL)/next" --ac-digest 0011)"
+  awk -v l="$d" 'NR > 1 && /^---$/ && !s { print l; s = 1 } { print }' "$(BL)/items/0011-slice-one.md" > "$FIX/t" && cat "$FIX/t" > "$(BL)/items/0011-slice-one.md"
+  git -C "$FIX/repo" add -A && git -C "$FIX/repo" commit -q -m "sliced child"
+}
+child_refuses() { # child_refuses <label> <needle> — --split 0011 on the committed fixture
+  fp="$(fingerprint)"; head_before="$(git -C "$FIX/repo" rev-parse HEAD)"
+  run --split 0011
+  assert_nonzero "$1: exits non-zero" "$RC" "$ERR"
+  assert_contains "$1: names the cause" "$ERR" "$2"
+  assert_eq "$1: the tree is unchanged" "$(fingerprint)" "$fp"
+  assert_eq "$1: git status --porcelain is empty" "$(git -C "$FIX/repo" status --porcelain)" ""
+  assert_eq "$1: the history is unchanged" "$(git -C "$FIX/repo" rev-parse HEAD)" "$head_before"
+}
+
+echo
+echo "0256 AC1 — --split on a child keeps it and mints a sibling under the same parent"
+child_fresh
+pre="$(entries 0011)"
+before="$(commits)"
+run --split 0011
+assert_eq "exits 0" "$RC" 0
+assert_eq "makes exactly one commit" "$(commits)" "$((before + 1))"
+c="$(cat "$(child 0011)")"; s="$(cat "$(child 0013)")"
+assert_contains "0011 still exists with parent: \"0010\"" "$c" 'parent: "0010"'
+assert_contains "0011 holds AC1" "$c" "- [ ] AC1 — first holds"
+assert_not_contains "0011 no longer holds AC2" "$c" "AC2 —"
+assert_contains "the new item 0013 holds AC2" "$s" "- [ ] AC2 — second holds, per FR2"
+assert_contains "with its indented Red: line" "$s" "  Red: second fails."
+assert_contains "the new item's parent is 0010" "$s" 'parent: "0010"'
+assert_not_contains "and not 0011" "$s" 'parent: "0011"'
+assert_contains "FR2 (cited only by the sibling's AC) moved to it" "$s" "- FR2 — the second, moved"
+assert_contains "FR1 stays in the child" "$c" "- FR1 — the first, kept"
+assert_not_contains "and FR2 left it" "$c" "- FR2 —"
+assert_eq "the commit carries the child, the sibling, the parent and config.yml" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sed 's|^.tickets/||; s|^\(items/[0-9]*\)-.*|\1|' | sort | tr '\n' ' ')" \
+  "config.yml items/0010 items/0011 items/0013 "
+assert_eq "next_id follows the minted sibling" "$(grep '^next_id:' "$(BL)/config.yml")" "next_id: 14"
+assert_eq "QUEUE.md gains no row" "$(data_ids)" "0001 0003 0010 "
+assert_eq "and the tree is clean" "$(git -C "$FIX/repo" status --porcelain)" ""
+
+echo
+echo "0256 AC2 — the sibling's line goes directly after the child's, and later unticked lines renumber"
+assert_eq "0010's Progress reads S1 — 0011, S2 — 0013, S3 — 0012" \
+  "$(awk '/^## Progress/{p=1;next} /^## /{p=0} p && /^- \[/' "$(BL)/items/0010-outcome.md")" \
+  "- [ ] S1 — 0011 — first
+- [ ] S2 — 0013 — the second piece
+- [ ] S3 — 0012 — second"
+
+echo
+echo "0256 AC3 — every AC keeps its number and its pre-split digest"
+assert_eq "0011 prints the AC1 it printed before" "$(entries 0011) " "$(pick "$pre" AC1)"
+assert_eq "0013 prints the AC2 0011 printed before" "$(entries 0013) " "$(pick "$pre" AC2)"
+for i in 0011 0013; do
+  assert_contains "$i's --check passes" "$("$(BL)/next" --ac-digest "$i" --check 2>&1 || true)" "matches"
+done
+
+echo
+echo "0256 AC4 (FR3, FR4) — the pieces name each other, the child drops Progress, both note the split"
+assert_contains "0011's relates: keeps 0099 and names 0013" "$c" 'relates: ["0099", "0013"]'
+assert_contains "0013's relates: names 0011" "$s" 'relates: ["0011"]'
+assert_not_contains "0011 has no ## Progress section" "$c" "## Progress"
+assert_contains "0011 keeps its old notes" "$c" "- an old note"
+assert_contains "0011's notes name the split" "$c" "S1 stayed in 0011, S2 became 0013. The notes above are from before the split"
+assert_contains "0013's notes name the split" "$s" "split from 0011 (\`./capture --split 0011\`): S1 stayed in 0011, S2 became 0013"
+dr="$(cd "$FIX/repo" && ./.tickets/next --drift 2>&1 || true)"
+assert_not_contains "--drift reports nothing about the family" "$dr" "001"
+
+echo
+echo "0256 AC5 — a claimed child is refused, changing nothing"
+child_fresh
+sed -i.bak 's/^claimed_by:$/claimed_by: ab12/' "$(BL)/items/0011-slice-one.md" && rm -f "$(BL)/items/0011-slice-one.md.bak"; recommit held
+child_refuses "the child claimed" "claimed by [ab12]"
+child_fresh
+sed -i.bak 's/^claimed_by:$/claimed_by: cd34/' "$(BL)/items/0010-outcome.md" && rm -f "$(BL)/items/0010-outcome.md.bak"; recommit "parent held"
+child_refuses "the parent claimed" "its parent 0010 is claimed by [cd34]"
+
+echo
+echo "0256 AC6 — a child with a single unticked slice line is refused, naming the count"
+child_fresh
+sed -i.bak 's/^- \[ \] S1 — the first piece/- [x] S1 — the first piece/' "$(BL)/items/0011-slice-one.md" && rm -f "$(BL)/items/0011-slice-one.md.bak"; recommit "S1 ticked"
+child_refuses "one unticked slice" "it has 1 unticked slice line"
+child_fresh
+awk '!/^\| 0010 /' "$(BL)/QUEUE.md" > "$FIX/t" && cat "$FIX/t" > "$(BL)/QUEUE.md"; recommit "rowless parent"
+child_refuses "a parent with no QUEUE.md row" "its parent 0010 has no QUEUE.md row"
+
 echo
 echo "capture: $PASS passed, $FAIL failed"
 TALLIED=1
