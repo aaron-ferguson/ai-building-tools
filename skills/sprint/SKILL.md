@@ -514,7 +514,8 @@ for tid in sorted(state):
 ## Step 3 — How a stage is dispatched
 
 ```sh
-claude -p \
+CAPTURE=".tickets/runs/$RUN_ID.$RUN_STAGE_UUID.out"
+setsid nohup claude -p \
   --model "$RUN_MODEL" \
   --effort "$STAGE_EFFORT" \
   --session-id "$RUN_STAGE_UUID" \
@@ -525,10 +526,26 @@ claude -p \
   --max-budget-usd <cap> \
   --output-format stream-json --verbose \
   '/ai-building-tools:develop 0039 0086' \
-  < /dev/null
+  < /dev/null > "$CAPTURE" 2> "${CAPTURE%.out}.err" &
+STAGE_PID=$!
 ```
 
 Where the Step 1 probe fell back, drop the stream flags and the gate runs blind.
+
+**The stage is launched detached and waited on by a separate waiter, never run as the harness
+background task itself**: a background task is stopped silently at the harness's 2-hour limit, and in
+Traitors-and-Allies run-20261128T041347Z that killed three develop and verify stages mid-mutation-run.
+`setsid nohup … &` puts the stage in its own session, so `$!` is the stage itself; record it as `pid`
+in this stage's `dispatch` event. Then wait with a re-armable waiter on that PID, as the background
+task, with the heartbeat below in the same call:
+
+```sh
+until ! kill -0 "$STAGE_PID" 2>/dev/null; do sleep 30; done
+```
+
+**A waiter that exits at the limit while `kill -0 <pid>` still succeeds is re-armed on the same
+PID** — the stage is still working; it is never re-dispatched and never `stage_killed`. **A dead PID
+whose capture holds no outcome is a killed stage**: Step 7's host-kill path, logged `stage_killed`.
 
 Every flag earns its place, and two of them are load-bearing in a way that is not obvious:
 
@@ -602,7 +619,8 @@ Every flag earns its place, and two of them are load-bearing in a way that is no
 **Keep `.active/` fresh for the whole wait, not only before it.** Step 1's staleness check reads the
 timestamp in `.active/held-by` against `lock_stale_seconds` (900 s), and `config.yml` itself puts that
 age *under* a stage's runtime — a `queue` stage took 860 s — so one write before the call hands a
-live run to a second supervisor. Run the dispatch inside the same Bash call as this heartbeat:
+live run to a second supervisor. Run the waiter inside the same Bash call as this heartbeat, and
+re-arm both together:
 
 ```sh
 beat() {
@@ -612,7 +630,7 @@ beat() {
   done
 }
 beat & BEAT=$!
-# ... the stage dispatch above, in this same Bash call ...
+# ... the waiter on the stage dispatch above ($STAGE_PID), in this same Bash call ...
 pkill -P "$BEAT"; kill "$BEAT"
 ```
 
@@ -969,8 +987,8 @@ session limit is the cap kill below.
 
 **A host kill recovers the same way when it left a clean tree and a held claim.** In
 run-20260913T222409Z the host killed a background verify for low memory, and `--resume` on that
-session finished it with a valid PASS. The notice arrives only through the background-task wrapper,
-so check the tree and the claim before choosing: clean and held is this case, logged as
+session finished it with a valid PASS. The notice is the waiter finding the PID dead with no outcome
+in its capture (Step 3), so check the tree and the claim before choosing: clean and held is this case, logged as
 `stage_killed` then `resumed`; dirty is the cap kill below. It recurs while memory stays tight, so
 dispatch one stage at a time until it does not.
 
