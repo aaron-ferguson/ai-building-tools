@@ -3,7 +3,7 @@ id: "0261"
 title: Refuse the four false-green mutation shapes a consumer's verify passes hit
 type: bug
 next: develop
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -15,9 +15,11 @@ blocked_by: []
 relates: []
 expects:
   - skills/verify/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "020b"
+claimed_at: 2026-12-01T18:18:08Z
 touches:
+  - skills/verify/SKILL.md
+  - ../ai-building-conventions/testing-conventions.md
 slice:
 ac_digest: AC1=5e4eff6a AC2=21295e59 AC3=21903754 AC4=e401caea AC5=6e28eb33
 ---
