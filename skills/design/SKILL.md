@@ -195,6 +195,16 @@ beside a develop leg on a sibling. Only a legacy single-file sliced item, not ye
 another item is this case too: treat that write as a sibling-consequence entry, write nothing outside the
 held item, and say so in *Notes & decisions*. A decision with no sibling consequence hands off as above.
 
+**A child found to be more than one leg asks to be split; an outcome never does** (0256). Holding a
+child (an item whose `parent:` names an epic whose `## Progress` lists it): write the child's
+`## Progress` slice lines, two or more unticked, with every AC on exactly one line; add one dated
+*Notes & decisions* line beginning `split requested:` and saying why; release with
+`./handoff <id> <token> queue`. Write no other item; `queue` runs `./capture --split`. Holding an
+outcome (no `parent:`): do not request a split. It may re-split or re-order its own unticked slices in
+the file; turning its slices into children, or any other change to what an outcome contains, is the
+person's — unattended, a `## Waiting on` brief and `./handoff <id> <token> <stage> waiting`, never a
+`split requested:` line.
+
 **Item-scoped, and held by another** (`./claim` refused, or `claimed_by:` names a token you did not mint)
 — hand `queue` the answer and the *Notes & decisions* entry, writing nothing yourself. The token is not
 yours, and two sessions in one item file has no merge protocol behind it.

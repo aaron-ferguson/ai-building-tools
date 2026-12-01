@@ -1025,7 +1025,9 @@ still this escalation, and its remedy is the person's, never a raise-and-retry.
   unattended run stalls on every question until the person checks in and the goal is the confirmed
   outcome, not the least spend (Step 2). A `waiting` row with nothing else in scope takeable, a
   `next: queue` row no in-scope bounce or design hand-off sent there, a repair that would narrow the outcome, a stale FR
-  and a ticket that needs splitting are escalations: name what must be decided and stop. An in-scope design row is answered by the `design`
+  and a split of an outcome, of an out-of-scope ticket, or one `--split` refused are escalations: name what must be decided and stop.
+  An in-scope child's `split requested:` hand-off is not: `--drive` dispatches it as the `queue` re-entry, `queue` runs
+  `./capture --split`, and the pieces join the run through the confirmed epic's scope expansion (0256). An in-scope design row is answered by the `design`
   session it dispatches, never by the supervisor; on taste, architecture or security that session
   prepares a brief and leaves the row `waiting`, never deciding (`design` Step 3). Queuing work
   outside the confirmed scope is an escalation; designing or re-specifying an in-scope ticket is routed.

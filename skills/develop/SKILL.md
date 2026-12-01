@@ -605,6 +605,16 @@ meter spend: no session reads its running cost (`references/TRACKER.md`). A next
 or "until S<n>" anywhere in its FRs, constraints or Notes is that slice's contract. A leg built to its
 ACs' literal names dropped three RPCs its item assigned it in six places, and was re-dispatched.
 
+**A child found to be more than one leg asks to be split; an outcome never does** (0256). Holding a
+child (an item whose `parent:` names an epic whose `## Progress` lists it): write the child's
+`## Progress` slice lines, two or more unticked, with every AC on exactly one line; add one dated
+*Notes & decisions* line beginning `split requested:` and saying why; release with
+`./handoff <id> <token> queue`. Write no other item; `queue` runs `./capture --split`. Holding an
+outcome (no `parent:`): do not request a split. Re-split or re-order its own unticked slices in the
+file as above; turning its slices into children, or any other change to what an outcome contains, is
+the person's — unattended, a `## Waiting on` brief and `./handoff <id> <token> <stage> waiting`, never
+a `split requested:` line.
+
 **End the leg with `./handoff <id> <token> <stage> --slice S<n>`**, S<n> its last slice: to `develop`
 when no slice in it discharges an AC (ticks them; outcome `progressed`, `slice: {done, next}`), else
 to `verify` (ticks nothing; `built`), including the closing leg. It refuses a dirty `touches:` path,
