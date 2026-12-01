@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0256 | Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it | feature | unit | 2026-12-01 | [items/0256-split-a-child-into-sibling-children-under-the-same-parent.md](items/0256-split-a-child-into-sibling-children-under-the-same-parent.md) |
 | 0259 | Dispatch sprint stages detached so the harness's 2-hour background limit cannot kill them | bug | verify | 2026-12-01 | [items/0259-dispatch-sprint-stages-detached-so-the-harness-s-2-hour.md](items/0259-dispatch-sprint-stages-detached-so-the-harness-s-2-hour.md) |
 | 0258 | Stop sprint preflight repairing a clean claude/* branch with git switch main | bug | unit | 2026-12-01 | [items/0258-stop-sprint-preflight-repairing-a-clean-claude-branch-with.md](items/0258-stop-sprint-preflight-repairing-a-clean-claude-branch-with.md) |
 | 0257 | Stop the shared-branch rule from forcing unpushed work or gated main pushes on feature-branch sessions | bug | unit | 2026-11-30 | [items/0257-stop-the-shared-branch-rule-from-forcing-unpushed-work-or.md](items/0257-stop-the-shared-branch-rule-from-forcing-unpushed-work-or.md) |
