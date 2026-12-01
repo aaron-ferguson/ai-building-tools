@@ -2,8 +2,8 @@
 id: "0256"
 title: Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it
 type: feature
-next: design
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 size: l
@@ -22,13 +22,15 @@ expects:
   - skills/queue/templates/item.md
   - .tickets/item.md
   - skills/queue/SKILL.md
+  - skills/develop/SKILL.md
+  - skills/design/SKILL.md
   - skills/sprint/SKILL.md
   - tests/sprint.test.sh
   - CHANGELOG.md
-claimed_by: "f8f8"
-claimed_at: 2026-12-01T16:38:16Z
+claimed_by:
+claimed_at:
 touches:
-ac_digest: AC1=8cb61941 AC2=c8ed870b AC3=1a6a0928 AC4=238e6af1 AC5=4ad47cc8 AC6=2b39692f AC7=58dbb3c6 AC8=79970de2 AC9=984ea79b AC10=cdc43071 AC11=5812e265
+ac_digest: AC1=8cb61941 AC2=c8ed870b AC3=1a6a0928 AC4=238e6af1 AC5=4ad47cc8 AC6=2b39692f AC7=58dbb3c6 AC8=79970de2 AC9=984ea79b AC10=cdc43071 AC11=5812e265 AC12=c7eed5d5 AC13=43557752 AC14=a02d784f AC15=7bd6b236 AC16=99ef1d97
 slice: S3
 ---
 
@@ -108,9 +110,37 @@ parent's whole work finishes in one sprint.
   `parent:` comment says that splitting a child yields sibling children under the same parent that
   reference each other, never a grandchild. `skills/queue/SKILL.md` Step 1's split row says
   `--split` works on a child too. `.tickets/item.md` is re-copied.
-- FR9 — *(unspecified, S4)* A sprint may route between itself and `queue` mid-run to split a ticket
-  and order the pieces, so the parent's whole work is finished in the same sprint. See the open
-  question below.
+- FR9 — A sprint routes between itself and `queue` mid-run to split a **child** ticket and carries on
+  through the pieces, so the parent's whole work is finished in the same sprint. The trigger is an
+  existing hand-off and the route is the existing re-entry (FR11–FR15; decided 2026-12-01, *Notes &
+  decisions*). No new `--drive` state and no new output line.
+- FR11 — **The request.** `skills/develop/SKILL.md` and `skills/design/SKILL.md` each state: a session
+  holding a child (an item whose `parent:` names an epic whose `## Progress` lists it) that finds the
+  child is more than one leg writes the child's `## Progress` slice lines, two or more unticked, with
+  every AC on exactly one line; adds one dated *Notes & decisions* line beginning `split requested:`
+  and saying why; and releases with `./handoff <id> <token> queue`. It writes no other item.
+- FR12 — **A parent is never split unattended.** The same two files state: a session holding an
+  outcome (no `parent:`) does not request a split. It may re-split or re-order its own unticked slices
+  in the file, as develop already may. Turning an outcome's slices into children, or any other change
+  to what an outcome contains, is the person's: unattended, it is a `## Waiting on` brief and
+  `./handoff <id> <token> <stage> waiting`, never a `split requested:` line.
+- FR13 — **The split.** `skills/queue/SKILL.md` Step 1 gains a row for a ticket at `next: queue` whose
+  Notes carry an unresolved `split requested:` line. On a child, queue runs `./capture --split <id>`
+  with the row unheld, attended or not, since every AC is kept with its pre-split digest or the script
+  refuses (AC3). It then claims the child, marks the line `resolved <date> queue <token>: split into
+  <ids>`, and releases it with `./handoff <id> <token> develop`. If `--split` refuses, queue writes no
+  piece by hand. It sets `status: waiting` with a `## Waiting on` brief naming the refusal, and in a
+  sprint dispatch reports that in `escalation`. On an item with no `parent:`, the line is a parent split
+  and gets the same waiting treatment (FR12), never `--split`.
+- FR14 — **The sprint.** `skills/sprint/SKILL.md`'s escalation list (today "a ticket that needs
+  splitting", about line 1028) keeps as escalations a split of an outcome, a split of an out-of-scope
+  ticket, and a split `--split` refused. An in-scope child's `split requested:` hand-off is dispatched as
+  a `queue` pass through the re-entry route (`./next --help`, *Every RE-ENTRY is routed*), and the
+  pieces join the run through the confirmed epic's scope expansion.
+- FR15 — **The route is tested, not assumed.** `tests/next.test.sh` holds fixtures proving that a
+  child named only through its epic in `--scope` is dispatched to `queue` after a develop hand-off to
+  `next: queue`, and that a sibling minted under that epic after the scope was named is dispatched on
+  a later `--drive`.
 - FR10 — `CHANGELOG.md` `## Unreleased` gains one entry per behaviour: `--split` on a child, the
   legacy-parent conversion, and (with S4) the sprint route.
 
@@ -121,99 +151,6 @@ parent's whole work finishes in one sprint.
 | Migration / schema | A legacy parent's existing children stay reachable and drift-clean after the conversion, and no closed child's record is rewritten | AC7: skip the history lines and `--drift` prints the `does not list it` line; AC8: a closed child's file differs | `migration-conventions.md` |
 | Observability | A split never loses a criterion: every stamped AC lands in exactly one piece with its pre-split digest | AC3: drop one AC from the move and the read-back refuses | `observability-conventions.md` |
 | Documentation | The rule lives in the template comment and queue's Step 1, and the CHANGELOG names each behaviour | AC10 and AC11 are readings | `documentation-conventions.md` |
-
-## Waiting on
-
-### Outcome
-A sprint finishes a parent's whole work in one run. When a ticket turns out to need splitting
-mid-run, the run splits it (S1–S3's `./capture --split`) and carries on through the pieces instead of
-stopping (the person's rule, *Problem*).
-
-### Where it stands
-S1–S3 are built and passed verify (3aa9). S4 (FR9) is `unspecified`. Prepared by design a92b on
-2026-12-01 in unattended sprint run-20261201T152824Z. The trigger was not decided: it changes what an
-unattended supervisor may cause to be written, which is an architecture and authority choice
-(`coding-conventions.md` → *What Not to Delegate to AI*; `design` Step 3). Nothing else in this ticket
-waits on it.
-
-Facts re-read on 2026-12-01, all repo-relative:
-- **Today a split is an escalation.** `skills/sprint/SKILL.md:1008-1009` lists "a ticket that needs
-  splitting" with the escalations: name what must be decided, and stop.
-- **The route already exists for a contract repair.** `skills/sprint/SKILL.md:370-377` and `./next
-  --help` (*Every RE-ENTRY is routed*): an in-scope row that verify, develop or design hands to `next:
-  queue` gets `DISPATCH  queue <id>`, and `--completed queue:<id>` resumes the run.
-- **New siblings are in scope with no new code.** `skills/queue/templates/next:1641-1648`: an epic
-  named in `--scope` adds its open `## Progress` children to the scope. `FAMILY` is recomputed on
-  every call, and the sprint passes the whole scope on every call (`--help`). Siblings minted under
-  an in-scope epic are therefore taken on the next `--drive`.
-- **Develop already notices the need.** `skills/develop/SKILL.md:603` lets develop re-split or
-  re-order unticked slices with a dated note. `skills/develop/SKILL.md:310-313` says "ask before
-  splitting them out; only `queue` writes the row".
-- **A split narrows nothing.** `./capture --split` keeps every stamped AC and its pre-split digest,
-  and refuses if the read-back fails (AC3, verified red by 3aa9). Queue's unattended bar covers only a
-  narrowing (`skills/queue/SKILL.md:174-182`).
-
-### What needs you
-Choose the S4 trigger: should a stage's hand-off to `next: queue` let an unattended sprint split a
-ticket and carry on, with no person confirming? A sprint today escalates every split
-(`skills/sprint/SKILL.md:1008`). Lifting that widens what a supervisor causes to be written without a
-person, so it is an architecture and authority call, not a fact.
-
-### Options
-#### Option A — The stage asks, `--drive` routes it like a contract repair, and no confirmation
-Develop (or design) finds that the slice it holds is more than one leg. It writes that slice's
-`## Progress` lines (which develop may already do, `skills/develop/SKILL.md:603`) and adds a dated
-*Notes & decisions* line `split requested: <why>`. It then releases with `./handoff <id> <token>
-queue`. `--drive` already prints `DISPATCH  queue <id>` for an in-scope row. The queue pass runs
-`./capture --split <id>` and hands the child back to `develop`. The siblings come in through the
-epic's scope expansion. The sprint's escalation list drops "a ticket that needs splitting" for an
-in-scope ticket. An out-of-scope one stays an escalation.
-Pros: it reuses the re-entry route with no new `--drive` state. The stage that saw the size problem
-is the one that says so. Every AC is kept, so nothing the person confirmed is lost.
-Cons: the supervisor no longer stops for a split. A split the person would have shaped differently
-(piece order, piece boundaries) lands unseen until the run ends, and undoing it means editing by hand.
-Would have to be true: the person accepts "a split narrows nothing" as enough to write unattended,
-in the same way queue's repair rule already does.
-
-#### Option B — As A, but each unattended split waits for a person
-The same signal and route. The queue pass writes the split plan (which slice becomes which piece)
-into `## Waiting on` and hands off `waiting` instead of running `--split`. `--drive` steps over the
-row while other in-scope work is takeable (`./next --help`, the waiting step-over).
-Pros: no structure is written without a person. The plan is ready to approve in one line.
-Cons: the run stalls on that ticket until the person checks in. That is what the person's rule asks
-to avoid ("everything should happen within the same sprint").
-Would have to be true: the person wants splits reviewed more than they want the run to finish
-unattended.
-
-#### Option C — The supervisor splits at scope confirmation, from the ticket's size
-At `--propose`, a ticket whose open slices exceed one leg is split before the first dispatch, and
-the person approves it with the scope.
-Pros: confirmed up front, with nothing mid-run.
-Cons: it is blind to the case that needs it. 0240 outgrew its leg only once it was being built, and
-`size` is a prediction made before any criteria existed (`design` Step 4). It also has the
-supervisor judging a contract, which it is barred from doing (`skills/sprint/SKILL.md:1003`).
-Would have to be true: the splits that matter are visible from the backlog before any work starts.
-
-### Recommendation
-**Option A, with the split confined to the confirmed scope.** It is the only option that meets the
-person's rule of a parent's work done in one sprint. It needs no new `--drive` route: the trigger is
-an existing hand-off, and the siblings join the scope through an existing expansion. Its one risk is
-that a split lands unseen. That is the same risk an unattended contract repair already carries, and
-it is bounded the same way: every AC is kept, and `--split` refuses rather than lose one. On A, S4's
-criteria would name (1) the develop and design hand-off with its `split requested:` note, (2) queue
-Step 1's row that runs `--split` on that note and hands the child to `develop`, (3) the sprint's
-escalation list without in-scope splits, and (4) a `tests/next.test.sh` fixture showing that siblings
-minted under an in-scope epic are dispatched on the next `--drive` call.
-
-### What to do
-Reply with "S4: A", "S4: B" or "S4: C", or with a variation. Then run `/ai-building-tools:design 0256`,
-which records the choice and writes S4's FRs and ACs. First set `status: ready`, which `./next
---waiting` will show is still pending until then.
-
-### If no answer
-S4 waits, and nothing else does. S1–S3 are built and verified, so the ticket cannot close until S4
-is settled. A sprint keeps escalating any ticket that needs splitting, as `skills/sprint/SKILL.md:1008`
-says today, and the person runs `./capture --split` by hand.
 
 ## Acceptance criteria
 
@@ -253,6 +190,25 @@ says today, and the person runs `./capture --split` by hand.
   read, then the `parent:` comment states the sibling rule, Step 1 says `--split` works on a child,
   and `## Unreleased` names both script behaviours. A reading (`CLAUDE.md`, *Tests*). Red: any of
   the three absent.
+- [ ] AC12 — Given a fixture epic 0010 whose `## Progress` lists child 0011 at `next: queue`, `status:
+  ready`, unheld, with `--scope 0010` naming only the epic, when `./next --drive --scope 0010
+  --completed develop:0011` runs, then it prints `DISPATCH  queue 0011`. Red: remove the epic
+  expansion in `skills/queue/templates/next`'s `--scope` loop, and it does not. (`tests/next.test.sh`)
+- [ ] AC13 — Given AC12's epic after a split, with 0010's Progress listing 0011 ticked and a sibling
+  0012 at `next: develop`, `status: ready`, unheld, and `--scope` still naming only 0010, when `./next
+  --drive --scope 0010` runs, then it prints `DISPATCH  develop 0012`. Red: the same expansion removed.
+  (`tests/next.test.sh`)
+- [ ] AC14 — Given `skills/develop/SKILL.md` and `skills/design/SKILL.md`, when read, then each states
+  FR11's request on a child (Progress lines with every AC on one, a `split requested:` line, `./handoff
+  … queue`) and FR12's rule that an outcome is never split unattended. A reading (`CLAUDE.md`,
+  *Tests*). Red: either file lacks either rule.
+- [ ] AC15 — Given `skills/queue/SKILL.md`, when read, then Step 1 has FR13's row: `--split` on a
+  child with a `split requested:` line, the line marked resolved, the child handed to `develop`, a
+  refusal or a no-`parent:` item sent to `waiting` with a brief. A reading. Red: the row is absent, or
+  it splits an outcome.
+- [ ] AC16 — Given `skills/sprint/SKILL.md` and `CHANGELOG.md`, when read, then the escalation list
+  keeps outcome, out-of-scope and refused splits and no longer escalates an in-scope child's split,
+  and `## Unreleased` names the sprint route (FR10). A reading. Red: the list unchanged, or no entry.
 
 ## Progress
 
@@ -262,7 +218,7 @@ one develop session's work (`product-definition-conventions.md` → "Slice Verti
 - [x] S1 — `./capture --split` on a child yields siblings under the same parent, related and ordered (FR1–FR5) — discharges AC1, AC2, AC3, AC4, AC5, AC6
 - [x] S2 — a rowless legacy parent is converted into a ranked epic, not left unreachable (FR6, FR7) — discharges AC7, AC8, AC9, AC10
 - [x] S3 — the rule in the item template and queue Step 1, and the CHANGELOG (FR8, FR10) — discharges AC11
-- [ ] S4 — a sprint routes to `queue` mid-run to split a ticket and order the pieces (FR9) — unspecified
+- [ ] S4 — a sprint routes to `queue` mid-run to split a child ticket and carry on through the pieces (FR9, FR11–FR15, FR10's third entry) — discharges AC12, AC13, AC14, AC15, AC16
 
 ## QA plan
 
@@ -270,7 +226,8 @@ one develop session's work (`product-definition-conventions.md` → "Slice Verti
   already builds outcome fixtures for `--split` (0243 S4), and the child case extends them.
 - **Specific checks:** AC1–AC10 in `tests/capture.test.sh`, each named mutation applied once; the whole
   `tests/*.test.sh` suite, since `tests/backlog-scripts-installed.test.sh` compares the template and
-  installed copies; AC11 read from the files.
+  installed copies; AC11 read from the files. S4: AC12 and AC13 in `tests/next.test.sh`, each with its
+  named mutation applied once; AC14–AC16 read from the files.
 
 ## Out of scope
 
@@ -279,6 +236,11 @@ one develop session's work (`product-definition-conventions.md` → "Slice Verti
 - Choosing where a split's pieces go beyond "directly after the child, in slice order". Any other
   order is a person's or `queue`'s re-rank of unticked lines.
 - `--drive --scope`'s step-over for out-of-scope rows, which is 0252.
+- A split-specific `NOTE` line in `--drive`. The existing re-entry NOTE calls the queue pass a
+  contract repair; the queue session reads the `split requested:` line from the item, so the wording
+  routes correctly and only the log reads loosely. Change it only if a run shows it misleads.
+- A script-level refusal of an unattended outcome split. No backlog script can tell a sprint dispatch
+  from an attended session, so FR12 is prose (`CLAUDE.md`, *Tests*).
 
 ## QA evidence  *(written by `verify`, never by `queue` or `develop`)*
 
@@ -339,21 +301,6 @@ Evidence set: `skills/queue/templates/capture`, `.tickets/capture`, `tests/captu
 - **AC7's fixture is 0128's shape on 2026-11-29** (closed and withdrawn legacy children, one open
   ranked child), so the conversion is tested against the case that needed it.
 
-### Open design question for S4
-
-This is for S4. The ticket goes to `design` when S4 is next, and S1–S3 are buildable now.
-
-- **Question:** what signals mid-run that a ticket needs splitting, and how does `--drive` route
-  it? The candidates: a develop or design hand-off to `next: queue` with a split request in the
-  outcome, which `--drive` dispatches as a `queue` pass like a contract repair; a supervisor
-  judgement from the size of the ticket at confirmation; or `verify`. After the split, are the new
-  siblings in scope automatically? An epic in `--scope` already expands to its children (`next`,
-  the `--scope` loop). Must a person confirm a split made unattended, given that a split narrows
-  nothing (every AC is kept) and queue's unattended rule bars only a narrowing?
-- **Why it blocks specification:** the criteria for S4 name a hand-off shape, a `--drive` output line
-  and a sprint Step, and none can be written until the trigger is chosen.
-- **Settle it with:** `/ai-building-tools:design`. Read `skills/sprint/SKILL.md` (Step 2's routing,
-  the re-entry paragraph), `./next --help`'s re-entry block, and queue's Step 1 re-specify rules.
 - **2026-12-01 (develop 26aa) — S1–S3 built in one leg**: S1 `4011e78`, S2 `086d394`, S3 `f72d348` (S3 also reshapes two awk programs in `capture` to the quote form `tests/backlog-scripts-installed.test.sh` reads; no behaviour change). Whole suite green at `f72d348`, 51 files. S4 is still `unspecified`, so once verify has checked AC1–AC11 the ticket goes to `/ai-building-tools:design 0256` for the open question above.
 - **Judgements this build made, recorded so they can be overturned:**
   (1) **An FR goes to a sibling only when that sibling's ACs alone cite it.** FR1 does not say where an FR goes when the kept slice and a later slice both cite it ("every FR no later slice's ACs cite" excludes it from the child, and "FRs only those ACs cite" excludes it from the sibling). It stays in the child, so no FR is dropped.
@@ -366,3 +313,33 @@ This is for S4. The ticket goes to `design` when S4 is next, and S1–S3 are bui
 - **2026-12-01 (verify 3aa9) — leg S1–S3 PASS.** Every AC1–AC11 clause was re-checked, and each named mutation was re-run red (table under *QA evidence*). The leg is handed back with `--slice S3`. S4 is `unspecified`, so the next leg goes to `/ai-building-tools:design 0256` for the open question above (`./handoff` refuses a leg holding an unspecified slice).
 - **2026-12-01 (develop 6e2e) — S4 not built; handed to `design`.** The next unticked slice, S4 (FR9), is marked `unspecified` and its trigger, `--drive` routing and confirmation rule are the *Open design question for S4* above. Building it here would invent the contract verify then checks against (develop Step 2: a missing decision is `design`'s), and `./handoff` refuses an `unspecified` slice. No code changed this leg. Next: `/ai-building-tools:design 0256`, in its own session.
 - **2026-12-01 (design a92b): brief prepared, nothing decided.** The S4 trigger turns on what an unattended sprint may write without a person, which is an architecture and authority call. Under the unattended rule (`design` Step 3), the options and a recommendation are in `## Waiting on`, and no FR, AC or `ac_digest` was written. The *Open design question for S4* stays until a person answers.
+- **2026-12-01 (design f8f8) — S4 decided: Option A, children only.** The person answered the brief
+  design a92b prepared (the brief is in this file at `945599b`; this pass removed it from the row).
+  Their words, verbatim: *"S4: A. As long as the details are preserved between tickets, then the
+  splitting of tickets is not relevant at the business level. I don't care how tickets are split as
+  long as the outcome is achieved and the outcome is the domain of the parent ticket we should make
+  sure we're not splitting parent tickets without user input, but child tickets are up to the sprint
+  coordinator and queue to manage."* So: develop or design requests a split on a **child** with a
+  `split requested:` line and a hand-off to `queue`, `--drive` dispatches it as the existing re-entry,
+  queue runs `--split` unattended, and the siblings join the run through the epic's scope expansion.
+  A **parent** (outcome) split stays the person's (FR12, FR13, FR14). The person's condition,
+  details preserved, is what `--split` already enforces: every AC lands in one piece with its
+  pre-split digest, or the split refuses (AC3, verified red by 3aa9).
+  **Rejected:** B, where every unattended split waits for a person, because it stalls the run the
+  person wants finished and they said splitting a child is not a business decision. C, splitting at
+  scope confirmation from `size`, because it cannot see the case that needs it (0240 outgrew its leg
+  mid-build), and it has the supervisor judging a contract.
+  **Accepted cost:** a child's split, including piece order and boundaries, lands unseen until the
+  run ends. Undoing it is a by-hand edit.
+  **Facts re-read 2026-12-01:** the re-entry arm in `skills/queue/templates/next` (about line 2388)
+  dispatches `queue` for an in-scope row handed to `next: queue` after `develop` or `design`. The
+  `--scope` loop (about line 1643) adds an in-scope epic's open children to the scope, and `FAMILY`
+  is recomputed on each call, so a minted sibling is reached. No backlog script carries an unattended
+  marker (`grep` over `capture`, `handoff`, `claim`), which is why FR12 is prose. The sprint's split
+  escalation is now at `skills/sprint/SKILL.md:1028`. That file is in `expects:` of 0258, which verify
+  holds, so develop should check the collision before opening it.
+  **Criteria accounting:** AC1–AC11 are confirmed unchanged (S1–S3, verified). FR9 is rewritten from
+  unspecified. FR11–FR15 and AC12–AC16 are added and discharged by S4. FR10's third CHANGELOG entry is
+  now owed by S4 (AC16). `expects:` gains `skills/develop/SKILL.md` and `skills/design/SKILL.md`.
+  `qa_level: unit` and `close_by: verify` hold: AC12 and AC13 are fixture tests, and the rest are
+  readings. `size: l` holds for the whole outcome, and S4 is one leg.

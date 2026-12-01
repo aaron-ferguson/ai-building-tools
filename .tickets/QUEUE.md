@@ -23,7 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0256 | Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it | design | in-progress |  |
+| 0256 | Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it | develop | ready |  |
 | 0259 | Dispatch sprint stages detached so the harness's 2-hour background limit cannot kill them | verify | ready |  |
 | 0261 | Refuse the four false-green mutation shapes a consumer's verify passes hit | develop | ready |  |
 | 0262 | Settle a gap class in the verify round that first finds it, not one sample per round | develop | ready |  |
