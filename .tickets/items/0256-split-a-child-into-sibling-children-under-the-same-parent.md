@@ -3,7 +3,7 @@ id: "0256"
 title: Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it
 type: feature
 next: design
-status: waiting
+status: ready
 qa_level: unit
 close_by: verify
 size: l
