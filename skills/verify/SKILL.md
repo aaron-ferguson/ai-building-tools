@@ -400,7 +400,9 @@ earlier pass mutated the right behaviour and saw it go red.
 
 **A sliced ticket is verified once per leg, never once per slice.** A ticket carrying `## Progress`
 arrives with `slice:` naming the last slice of the leg `develop` handed you (`templates/item.md`).
-Check **that leg's ACs literally, plus the whole suite**, and tick no AC. A pass hands back with
+Check **that leg's ACs literally, plus the whole suite**, and tick no AC. **A clause only a later
+slice can make true is deferred to the closing verify** and recorded in *Notes & decisions*: the leg
+neither fails on it nor ticks it. A pass hands back with
 `./handoff <id> <token> develop --slice S<n>`, S<n> equal to `slice:`, which ticks the leg's slices;
 report `pass` with `next: develop`. A fail hands back without `--slice`, unchanged, ticking nothing.
 **The leg holding the last slice is the closing verify, and it checks every AC**, since an earlier

@@ -242,6 +242,8 @@ states its outcome first and is one outcome ticket even across many sessions: gi
 in `## Progress` (`templates/item.md`), each about one develop session's work, folding adjacent small
 slices that touch the same files into one, and split off a ticket only where a part has an outcome
 of its own (`product-definition-conventions.md` → "Slice Vertically and Thinly").
+**A slice line names an AC only when every clause of it can be true at the end of that slice**; an AC
+with a clause only a later slice makes true is named on that later slice (0263).
 **Write no FR directing another stage to write an item it will not hold.** Work that must land in
 another item is an Amend you perform yourself, or, found by `design`, a *Sibling consequences* entry.
 
@@ -329,7 +331,10 @@ matches nothing, and it reads as the text being absent rather than split across 
 one line, or anchor on a line you have just read.
 
 **Write `qa_manual:` where some ACs can be observed by no runner** — a physical device, a person's eye
-— naming which ACs, on what surface and who: `AC1-AC3 — iPhone Safari, the author`. It does not replace
+— naming which ACs, on what surface and who: `AC1-AC3 — iPhone Safari, the author`. **An AC discharged
+only by an action reserved to a person — a push, a deploy, a release — goes there too, naming that
+person, or is phrased so a stage that may take the action owns it**; a consumer's AC needing CI on a
+pushed branch was dischargeable by neither develop nor verify (0263). It does not replace
 `qa_level`, which keeps naming the runner for the scripted half; a split ticket carries both, and a
 split is the common case. **Do not reach for a `device` level instead**: a level names a command, and
 one resolving to none leaves the *scripted* ACs unrun — the same defect mirrored. Measured on a ticket
