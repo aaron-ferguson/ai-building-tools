@@ -309,6 +309,10 @@ questions during a stakeholder demo, and as a starting spec for the real build.
 
 For level 2, note the drawer's contents **once near the top** rather than per screen, since they are shell-level: **Data State** — say what "empty" and "overloaded" actually look like for this feature's main list, because that is what comes up when a stakeholder opens the drawer mid-demo. **Scenario** — Save exports the interaction log plus the exact `db`/`state` snapshot and Load restores it exactly, so a specific scenario can be replayed rather than lost on reload. **View**, if present — say what the options correspond to in production ("these become three role-restricted screens, combined here for demo convenience only").
 
+## Step 5b: Publish the artifact (levels 1 and 2)
+
+Also publish an artifact, by default: `references/PROTOTYPE-ARTIFACT.md`. Level 3 gets none.
+
 ## Step 6: Post to Jira (only if there's a ticket)
 
 Not every prototype needs a ticket update — a level 1 sketch used just to think something through out loud usually doesn't. Ask before posting rather than posting automatically:
@@ -383,8 +387,7 @@ each is resolved, the marked-local fallback and the privacy bar on crossing into
 
 ## Step 9: Report
 
-**This skill had no report step until 0074 added one**, which is why the artifact it built was
-sometimes described at length in a message and never by its path. What belongs on the screen and what
+What belongs on the screen and what
 belongs on disk is `references/REPORTING.md` at the plugin root.
 
 The instance that bites this stage: **the artifact is the deliverable and the path to it is the
