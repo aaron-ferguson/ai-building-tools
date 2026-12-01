@@ -232,6 +232,9 @@ the implementer's** — they have already convinced themselves, and distrusting 
 separate. For each AC resting on an automated check, break the behaviour it exists to catch, confirm it
 goes red, then restore it.
 
+**No mutation starts while a Step 2 reader of the same tree still runs** — a dev server, a watcher,
+an e2e `webServer` serves the mutant mid-run. Stop it first, or mutate in a second worktree.
+
 **Mutate only what is committed.** `git checkout -- <path>` restores that file to `HEAD` — not to the
 state you found it in — so running it over a fix you have not yet committed **deletes the fix**,
 silently and with no error. The mutation run that follows then reports unrelated reds, which read as a
@@ -286,7 +289,8 @@ did not write" extends here without exception, and a confident tone in a header 
 substitution of a string the file does not contain, or a mutation applied to the copy you have been
 reading rather than the one the harness runs all return a clean pass — indistinguishable from a guard
 that holds, and the rule below then publishes it as a gap that is not there. Check that the diff is
-non-empty, that it reached **the copy the harness runs** (`testing-conventions.md` carries this where a
+non-empty, that it breaks **in the direction** `testing-conventions.md` *Philosophy* sets for a
+refusal guard and for a state rewrite, that it reached **the copy the harness runs** (`testing-conventions.md` carries this where a
 project keeps two), and that the tool's **observable output** moved, not merely that the substitution
 applied. Where the guard under test mutates its own copy, an external mutation collides with its
 internal cases and the run exits **with no tally**; that missing tally is the tell, and it reads as a
@@ -312,7 +316,9 @@ uncaught shape by hand and each hand-back costing a whole `develop` session for 
 Enumerate the space mechanically instead. A sweep of that size outruns the tool's default timeout,
 so it has to print a sentinel line last and be waited on with an `until grep -q` over its output
 file, which means **planning the sentinel before you start it** rather than discovering the need
-once it is already running in the background.
+once it is already running in the background. **Split a sweep so each part finishes inside the
+tool's background limit**, and after any killed or timed-out run re-read the mutated paths with
+`git diff --quiet -- <paths>` before another run counts (`testing-conventions.md`, *Restore in a `finally`*).
 **Put that output file inside one of the session's working directories, never `/tmp`**: in a driven
 session `Monitor` refuses to `grep` a path outside them, so the wait cannot be armed on the file. If
 it still cannot be armed, poll in a bounded foreground loop inside **one `python3` call** that checks
