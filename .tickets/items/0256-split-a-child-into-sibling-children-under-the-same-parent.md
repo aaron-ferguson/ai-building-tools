@@ -2,8 +2,8 @@
 id: "0256"
 title: Split a child into sibling children under the same parent, never a grandchild, and let a sprint route to queue to do it
 type: feature
-next: verify
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 size: l
@@ -25,8 +25,8 @@ expects:
   - skills/sprint/SKILL.md
   - tests/sprint.test.sh
   - CHANGELOG.md
-claimed_by: "3aa9"
-claimed_at: 2026-12-01T16:06:05Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=8cb61941 AC2=c8ed870b AC3=1a6a0928 AC4=238e6af1 AC5=4ad47cc8 AC6=2b39692f AC7=58dbb3c6 AC8=79970de2 AC9=984ea79b AC10=cdc43071 AC11=5812e265
 slice: S3
@@ -166,9 +166,9 @@ parent's whole work finishes in one sprint.
 **One outcome is one ticket, even across many sessions**; its slices are worked in order, each about
 one develop session's work (`product-definition-conventions.md` → "Slice Vertically and Thinly").
 
-- [ ] S1 — `./capture --split` on a child yields siblings under the same parent, related and ordered (FR1–FR5) — discharges AC1, AC2, AC3, AC4, AC5, AC6
-- [ ] S2 — a rowless legacy parent is converted into a ranked epic, not left unreachable (FR6, FR7) — discharges AC7, AC8, AC9, AC10
-- [ ] S3 — the rule in the item template and queue Step 1, and the CHANGELOG (FR8, FR10) — discharges AC11
+- [x] S1 — `./capture --split` on a child yields siblings under the same parent, related and ordered (FR1–FR5) — discharges AC1, AC2, AC3, AC4, AC5, AC6
+- [x] S2 — a rowless legacy parent is converted into a ranked epic, not left unreachable (FR6, FR7) — discharges AC7, AC8, AC9, AC10
+- [x] S3 — the rule in the item template and queue Step 1, and the CHANGELOG (FR8, FR10) — discharges AC11
 - [ ] S4 — a sprint routes to `queue` mid-run to split a ticket and order the pieces (FR9) — unspecified
 
 ## QA plan
