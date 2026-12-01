@@ -3,7 +3,7 @@ id: "0262"
 title: Settle a gap class in the verify round that first finds it, not one sample per round
 type: bug
 next: verify
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,8 +17,8 @@ expects:
   - skills/verify/SKILL.md
   - skills/develop/SKILL.md
   - skills/queue/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "a2f3"
+claimed_at: 2026-12-01T18:42:28Z
 touches:
 slice:
 ac_digest: AC1=5b18c76e AC2=ab18852a AC3=30acaeff AC4=b423711b AC5=373b141a
