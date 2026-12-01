@@ -3,7 +3,7 @@ id: "0259"
 title: Dispatch sprint stages detached so the harness's 2-hour background limit cannot kill them
 type: bug
 next: verify
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -15,8 +15,8 @@ blocked_by: []
 relates: []
 expects:
   - skills/sprint/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "85bc"
+claimed_at: 2026-12-01T16:46:08Z
 touches:
 slice:
 ac_digest: AC1=bf6f9aec AC2=29d46b78 AC3=b5f3f84d
