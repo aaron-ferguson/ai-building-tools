@@ -19,6 +19,7 @@ claimed_by: "ab74"
 claimed_at: 2026-12-02T01:52:27Z
 touches:
   - skills/sprint/SKILL.md
+  - tests/sprint.test.sh
 slice:
 ac_digest: AC1=2a60c44e AC2=914ee54a AC3=53caeeb7
 ---
