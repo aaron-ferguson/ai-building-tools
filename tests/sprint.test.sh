@@ -639,12 +639,9 @@ else
   bad "AC8 — the skill does not state the no-push rule with its \"ship it\" exclusion"
 fi
 
-echo "AC15 — the supervisor claims nothing"
-if grep -qE 'never (claims a row|mints)' "$SKILL"; then
-  ok "the skill states that it claims no row and mints no token"
-else
-  bad "AC15 — the skill does not state that it holds no row"
-fi
+# The AC15 guard ('never claims a row|mints') was deleted by 0265: Step 8 now states holding no row
+# as a default with its reason, the rewording that guard reddened on, and a prose guard that reds on
+# a correct rewording is deleted, not re-anchored (CLAUDE.md, Tests).
 
 echo "AC6/AC7 — the findings gate fires once, and the run ends at the retro as a checklist"
 if grep -qF 'once per run' "$SKILL"; then
@@ -1210,11 +1207,10 @@ echo "AC25 — the supervisor never takes or breaks the lock"
 
 LOCKSTEP="Step 7"
 
-if says "$SKILL" "$LOCKSTEP" 'never takes it and never breaks it'; then
-  ok "the skill states the supervisor neither takes nor breaks the lock"
-else
-  bad "AC25 — $LOCKSTEP does not state the lock policy; the tempting answer is to break it and carry on"
-fi
+# The 'never takes it and never breaks it' prose guard was deleted by 0265: breaking a lock stays
+# hard as deleting work, taking it for the supervisor's own small write became a default, and a
+# prose guard that reds on a correct rewording is deleted, not re-anchored (CLAUDE.md, Tests). The
+# executable checks below still run the prescribed block.
 
 # NO DISPATCHABLE PATH REMOVES THE LOCK.
 #
@@ -2979,9 +2975,8 @@ guard_says "$SKILL" "$PROPOSAL" 'a red no open ticket owns' \
 guard_says "$SKILL" "$PROPOSAL" 'the answer repair first' \
   "0180 AC4 — the mint is scoped to the answer repair first" \
   "0180 AC4 — the mint names no answer; it could follow waive"
-guard_says "$SKILL" "Step 8" 'or writes a ticket' \
-  "0180 AC4 — Step 8 states the never-writes-a-ticket rule the exception belongs to" \
-  "0180 AC4 — Step 8's exception has no rule to be an exception to"
+# The 'or writes a ticket' guard was deleted by 0265, which reworded that rule as a default
+# (dispatch `queue` rather than write a ticket); deleted, not re-anchored (CLAUDE.md, Tests).
 guard_says "$SKILL" "Step 8" "the proposal's repair first" \
   "0180 AC4 — and the exception is the proposal's repair first" \
   "0180 AC4 — Step 8's exception does not say it is repair first"

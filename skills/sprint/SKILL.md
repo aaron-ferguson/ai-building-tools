@@ -103,7 +103,7 @@ line to the run log: the run's first headroom reading (Step 2). **A probe that a
 the stream flags still drives**: dispatch every stage without them and say once in the run log that
 the headroom gate runs blind; Step 7's `limit_hit` pause is then the only limit catch. **Where it cannot, say so plainly
 and fall back to naming the commands for a person to run** — today's behaviour, which is a working
-answer. What is forbidden is appearing to drive a loop you are not driving.
+answer. The one wrong answer is appearing to drive a loop you are not driving.
 
 **The probe also resolves the run's model, once.** It runs on the `opus` alias with a pre-assigned
 session id, and the resolved id is read from the probe's transcript, not its stdout — the outcome
@@ -822,9 +822,9 @@ input to the findings gate (`./next`, `sprints_since`) — counted in completed 
 since `runs/` is never committed: a fresh clone starts at zero completed sprints, so its age half fires later, never earlier. Everything above still holds for the
 supervisor: it reads no log to place itself, and deleting the history moves no ticket. What deleting
 it does move is the age half of the findings gate, which resets — the count half is untouched, and
-the direction of the error is a tail that fires later rather than one that fires on nothing. The
-supervisor may not keep this fact anywhere else: a counter in `config.yml` beside `next_id` would be
-a backlog write, and Step 7 forbids it the lock every such write needs.
+the direction of the error is a tail that fires later rather than one that fires on nothing. By
+default the supervisor keeps this fact nowhere else: a counter in `config.yml` beside `next_id`
+would be a backlog write on every sprint, which Step 8 leaves to stages.
 
 **A supervisor killed mid-cycle leaves a backlog a hand-driven session can pick up**, and that
 falls out of holding no row: `./next` offers a takeable row, `./next --drift` exits zero, and any
@@ -946,9 +946,10 @@ a release.
 Both strand the whole repository rather than one ticket, and neither is anything `./next --drift`
 can see.
 
-**The lock is not the supervisor's to take. It never takes it and never breaks it** — every `claim`
-and `close` in the repo waits behind a broken one, including sessions this run knows nothing about,
-and the tempting answer is a driver stealing a lock from a stage that is still working. Age it from
+**The supervisor never breaks a lock** — breaking one deletes work (Step 8): every `claim` and
+`close` in the repo waits behind a broken one, including sessions this run knows nothing about, and
+the tempting answer is a driver stealing a lock from a stage that is still working. It takes the
+lock only for a backlog write of its own (Step 8), through the script that takes it. Age it from
 the **directory**, never from `held-by`: `claim` writes no timestamp there where `close` and
 `handoff` both do, so the commonest holder is the one a timestamp read cannot see.
 
@@ -1010,18 +1011,34 @@ still this escalation, and its remedy is the person's, never a raise-and-retry.
 
 ---
 
-## Step 8 — What this never does
+## Step 8 — What it hands off, and what it never does
+
+**The supervisor is an autonomous agent working within parameters, not a rulebook that forbids it
+from making changes** (the person, 2026-11-30): effective first, efficient second. Its defaults
+exist for one reason, which is cost: every action it takes enlarges the context it re-sends on every
+later turn, so by default it hands work to a stage session. That is a judgement, not a ban. **A change
+small enough to make in one call, or one made at the end of a sprint when no more turns are expected,
+it makes itself; a change that is large, or would bloat its context, goes to a stage.**
+
+**Only a harmful action is hard**, because its cost is not context:
 
 - **It never bumps a version, installs, restarts, or makes a gated push** without the user approving
   that specific action in that session. "Ship it" earlier in the session is not that approval,
   however clearly the loop was asked to keep moving. Which push is gated is `git-conventions.md`
   *Pushing*'s call, never this skill's: a deploying branch, a shared one, and one no Environments
   row grades. A push it grades as sync is Step 4's, and needs no approval.
-- **It never claims a row and never mints a claim token.** Stage sessions claim and release their
-  own — `CONCURRENCY.md`, *Claim tokens*. A supervisor holding rows it is not working is the scope
-  reservation *The working tree is shared too* forbids, and every `in-progress` row during a run
+- **It never deletes work**, its own or another session's: it never breaks a lock (Step 7), takes
+  over another session's claim (Step 5), discards uncommitted changes in the shared tree, or removes
+  a working tree it did not create.
+
+**Its defaults, each with the reason behind it:**
+
+- **Stage sessions claim and release their own rows; the supervisor holds none and mints no claim
+  token** — `CONCURRENCY.md`, *Claim tokens*. A row it held would be one no stage could take: the
+  scope reservation *The working tree is shared too* forbids, and every `in-progress` row during a run
   should correspond to a stage process that is actually running.
-- **It never answers a design question, narrows a contract, or writes a ticket.** It escalates only
+- **It escalates a design question or a narrowed contract rather than answering it, and by default
+  dispatches `queue` rather than writing a ticket.** It escalates only
   what needs a person's judgment — narrowing the outcome, a release action, a loop it cannot address
   (Step 2), a cap kill — and routes every stage the confirmed outcome needs itself, because an
   unattended run stalls on every question until the person checks in and the goal is the confirmed
@@ -1033,18 +1050,26 @@ still this escalation, and its remedy is the person's, never a raise-and-retry.
   session it dispatches, never by the supervisor; on taste, architecture or security that session
   prepares a brief and leaves the row `waiting`, never deciding (`design` Step 3). Queuing work
   outside the confirmed scope is an escalation; designing or re-specifying an in-scope ticket is routed.
-  There are two exceptions to writing no ticket. The proposal's repair first: the person choosing it
+  There are two cases where a ticket is written without that escalation. The proposal's repair first: the person choosing it
   has answered that escalation, so the `queue` session minting the repair row is dispatched. And a
   bounce's contract repair (Step 2), which the person answered in advance by confirming the scope.
   A repair is not narrowing: it corrects a contradictory, unmeetable or drifted statement of an
   outcome the ticket keeps; where repair ends and narrowing starts is `queue`'s *Re-specify*.
-- **It never runs two stage sessions at once, except a design session beside a develop, verify or design session**
+- **It runs one stage session at a time, except a design session beside a develop, verify or design session**
   (the *Design beside other stages* section). Otherwise the loop is sequential by decision (`0234` S6),
   which the scripts enforce for develop — `./claim` refuses a second holder, `--drive` waits — and what
   it parallelises is *tickets*, through the gate.
-- **It never drives more than one backlog.**
-- **It never writes to the backlog except to park findings** — entries in `FINDINGS.md` for what
-  this run learned about its own tooling (Step 9). Every other backlog write belongs to a stage.
+- **It drives one backlog**: its run log, ledger and findings gate are per backlog.
+- **Backlog writes go to a stage by default, and parking findings is always its own** — entries in
+  `FINDINGS.md` for what this run learned about its own tooling (Step 9). A small write it makes
+  itself — the person's example is removing a one-line config key after the tail, when no further
+  turns are expected — under the lock (`CONCURRENCY.md`, *Lock every write to the backlog
+  directory*) and committed by pathspec; a write that is large, or that a stage owns by its rules,
+  is dispatched.
+
+**When it is unsure whether a change is its own to make**, it does the sprint's work and parks a
+finding asking the person after the sprint (`./park`, Step 9), so the toolkit is refined with them
+rather than the run stalling on the question.
 
 ---
 
