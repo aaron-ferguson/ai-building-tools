@@ -2,8 +2,8 @@
 id: "0254"
 title: Price Sonnet 5.5 and Haiku 5.5 turns in the harvest, Haiku at its long-prompt rate above 100K
 type: chore
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 size: s
@@ -16,12 +16,9 @@ expects:
   - tools/harvest-usage.sh
   - tests/sprint-ledger.test.sh
   - CHANGELOG.md
-claimed_by: "fe08"
-claimed_at: 2026-12-02T03:47:48Z
+claimed_by:
+claimed_at:
 touches:
-  - tools/harvest-usage.sh
-  - tests/sprint-ledger.test.sh
-  - CHANGELOG.md
 ac_digest: AC1=3ef7c4c6 AC2=8ff1e927 AC3=60b0ad48 AC4=8979cc20 AC5=b9e25f17 AC6=ccdf04b8 AC7=4d63b2be AC8=42dfe7b5
 ---
 
@@ -119,6 +116,50 @@ about 5x on exactly the sessions a trial would run. The same sources give Sonnet
 - **2026-11-29 (queue) — split out of 0240, at the person's direction.** The person's rule, verbatim (2026-11-29): *"For 240, we will do all of the work for a parent ticket at once. If one of the children needs to be split, then it's just two different children under the same parent that reference each other. The sprint skill should be able to be between sprint and queue. It should be fairly easy to order them in a way that we preserve context, have the right pointers in place, and get everything done. Everything should happen within the same sprint anyway, so we should split the ticket and then just be intentional about where we put the pieces."* This was 0240's S2, FR8–FR12 and AC9–AC16, which 0240 had absorbed from 0241; its text is carried verbatim, with this ticket's FR and AC numbers renumbered from 0240's (the `was NNNN` tags still give the original ticket's numbers). It is a sibling of 0240 under 0128, not a grandchild, and `relates:` names the other siblings. 0240's *Notes & decisions* records the mapping and why 0128's Progress orders the siblings as it does.
 - **`blocked_by:` cleared.** 0241 was blocked on 0192, which is `done`.
 - **Routing: `develop`**, as 0241 was: no decision is open.
+
+### Build notes — 2026-12-02 (develop, token fe08, commit ed9575cd)
+
+- **FR3's figures were all published; the `waiting` branch was not taken.** Fetched the Pricing row
+  of the claude-api skill's `shared/live-sources.md` (`platform.claude.com/docs/en/about-claude/pricing.md`)
+  on 2026-12-02. Model pricing table, columns base input / 5m write / 1h write / cache hit / output:
+  Sonnet 5.5 `2 / 2.50 / 4 / 0.10 / 10`; Haiku 5.5 up to 100,000 `0.10 / 0.125 / 0.20 / 0.01 / 0.50`;
+  over 100,000 `0.50 / 0.625 / 1 / 0.05 / 2.50`. So writes are 1.25x and 2x input on both, matching
+  the existing global multipliers. Its "Long context pricing" section says the prompt length "counts
+  all of its input tokens, including cache reads and cache writes", each request priced on its own,
+  which is what FR2 says. The comment above `RATES` cites the page and the read date.
+- **Shape.** One table still: a `RATES` value is either flat `(in, out, read)` or a tuple of tiers
+  `(ceiling, in, out, read)`, ceiling inclusive and `None` on the last. `tiers_of()` normalises;
+  `cost_of()` picks the first tier whose ceiling holds the prompt; `rate_label()` writes the header,
+  one clause per tier (`... up to 100000 prompt tokens`, `... above 100000 prompt tokens`). That
+  keeps 0192 AC8's key-in-header guard meaningful for the new keys without touching it. The prompt
+  counts cache writes as `max(cache_creation_input_tokens, 5m + 1h split)`, so a transcript carrying
+  only one of the two forms still counts its writes.
+- **Out of scope confirmed:** `tools/cost-by-category.sh` keeps its own `RATES` copy (its header
+  explains the deliberate duplication) and inherits nothing, so it still does not price either model.
+  The CHANGELOG entry says so.
+- **0186 AC3's golden `RATES` line was falsified by design and re-captured**: its own comment says
+  that line is derived from the table (0192 re-captured it the same way). Every other golden line unchanged.
+- **AC4 is read from `cost_of()` itself**, lifted out of the script's heredoc by its syntax tree
+  (imports, UPPER-CASE constants, functions), because no printed column carries 7 places. AC1–AC3,
+  AC5, AC6 are read from the TOTAL row of a one-turn harvest (USD/TURN, 4 places), so they exercise
+  the whole pipeline. AC5's short-tier wrong answer is 0.0013 against 0.0065.
+- **Mutation sweep, RUN** (each applied to committed `tools/harvest-usage.sh`, restored with
+  `git checkout`, transient), reds by AC:
+  | mutation (the AC's named red) | reds |
+  |---|---|
+  | AC1: remove the sonnet-5-5 entry | 0254 AC1, AC7; 0186 AC3 |
+  | AC1: sonnet-5-5 cache read 0.20 | 0254 AC1, AC7; 0186 AC3 |
+  | AC2: every Haiku 5.5 turn at the long rate | 0254 AC2, AC4, AC6, AC7; 0186 AC3 |
+  | AC3: every Haiku 5.5 turn at the short rate | 0254 AC3, AC4, AC5, AC7; 0186 AC3 |
+  | AC4: `<=` to `<` at the boundary | 0254 AC4 only |
+  | AC5: tier from `input_tokens` alone | 0254 AC5 only |
+  | AC6: exact-id lookup only | 0254 AC6; 0192 AC6 |
+  | AC7: header drops the second tier | 0254 AC7; 0186 AC3 |
+- AC8 is a reading: the comment above `RATES` and the `## Unreleased` entry.
+- **Whole suite at `ed9575cd`, RUN:** 52 files, 4163 passed, 0 failed, `git status` clean but for
+  this item. A comment-placement follow-up (`git log -1 -- tools/harvest-usage.sh`, no code moved
+  but the `rate_label` def) re-ran `measurement`, `sprint-ledger` and `sprint`, the three files
+  that drive the harvest: 143 / 372 / 386 passed, 0 failed.
 
 ### Carried from 0241 (via 0240)
 
