@@ -162,11 +162,11 @@ if [ -x "$TOOL" ]; then
 else
   EST1=""
 fi
-WALLLINE="$(printf '%s\n' "$EST1" | grep '^ESTIMATE  *wall_clock_min' || true)"
+WALLLINE="$(printf '%s\n' "$EST1" | grep '^ESTIMATE  *active_min' || true)"
 if [ -n "$WALLLINE" ]; then
-  ok "the estimate names a wall_clock_min figure"
+  ok "the estimate names an active_min figure"
 else
-  bad "AC2 -- no wall_clock_min line in the estimate; got: $(printf '%s' "$EST1" | tr '\n' ' ' | cut -c1-200)"
+  bad "AC2 -- no active_min line in the estimate; got: $(printf '%s' "$EST1" | tr '\n' ' ' | cut -c1-200)"
 fi
 case "$WALLLINE" in
   *"no prior"*) ok "and marks it as having no prior when no sprint has been recorded" ;;
@@ -209,11 +209,12 @@ if [ -x "$TOOL" ]; then
 else
   EST3=""
 fi
-W3="$(printf '%s\n' "$EST3" | grep '^ESTIMATE  *wall_clock_min' || true)"
+# 0253 FR3: these legacy blocks' wall_clock_min reads back as elapsed_min.
+W3="$(printf '%s\n' "$EST3" | grep '^ESTIMATE  *elapsed_min' || true)"
 case "$W3" in
   *"no prior"*) bad "AC3 -- wall-clock still has no prior after two recorded sprints: $W3" ;;
-  *LEDGER*|*ledger*) ok "wall_clock_min is now derived from the ledger rather than labelled unsourced" ;;
-  *) bad "AC3 -- wall_clock_min names no ledger source after two sprints: $W3" ;;
+  *LEDGER*|*ledger*) ok "elapsed_min is now derived from the ledger rather than labelled unsourced" ;;
+  *) bad "AC3 -- elapsed_min names no ledger source after two sprints: $W3" ;;
 esac
 # 200 and 400 minutes over two ticket-pairs is 150 minutes per ticket; two tickets is 300.
 case "$W3" in
@@ -235,7 +236,7 @@ cp "$EMPTY" "$OUTLEDGER"
 EST_SOURCE="MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-09-06T09:01:00Z"
 if [ -x "$TOOL" ]; then
   REC="$("$TOOL" record --ledger "$OUTLEDGER" --run "$RUNLOG" --transcripts "$FIX/store" \
-         --measurement "$MEAS" --config "$CONF" --estimate-tickets 3 --estimate-wall no-prior \
+         --measurement "$MEAS" --config "$CONF" --estimate-tickets 3 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
          --estimate-tokens 1200000 --estimate-usd 20.00 \
          --estimate-source "$EST_SOURCE" 2>&1 || true)"
 else
@@ -267,7 +268,9 @@ paired() {
   fi
 }
 paired tickets
-paired wall_clock_min
+paired active_min
+paired elapsed_min
+paired interruptions
 paired tokens
 paired usd
 
@@ -281,11 +284,11 @@ paired usd
 # THE SUBJECT LIST IS DERIVED FROM THE TOOL, never enumerated here: a fifth estimate figure added
 # to `parse()`'s defaults joins this list the day it is added, which is the moment the rule most
 # needs a guard (`testing-conventions.md`, a guard that enumerates its own subjects cannot notice
-# a new one). `--estimate-wall` is subtracted deliberately and that exception is pinned by its own
-# case below: its default `no prior` is the explicit declaration AC2 asks for, not a forged figure.
+# a new one). The three time flags (0253) are subtracted deliberately and that exception is pinned
+# by its own case below: their default `no prior` is the explicit declaration AC2 asks for.
 REQUIRED_EST="$(sed -n '/^def parse(/,/^    i = 0$/p' "$TOOL" \
   | grep -o '"estimate_[a-z_]*"' | tr -d '"' | sort -u \
-  | grep -v '^estimate_wall$' | sed 's/^estimate_/--estimate-/')"
+  | grep -vE '^estimate_(active|elapsed|interruptions)$' | sed 's/^estimate_/--estimate-/')"
 
 echo "AC1/FR8 -- record refuses an omitted estimate flag instead of defaulting it"
 if [ -n "$REQUIRED_EST" ]; then
@@ -299,7 +302,7 @@ fi
 est_value() {
   case "$1" in
     --estimate-tickets) printf '3' ;;
-    --estimate-wall)    printf 'no-prior' ;;
+    --estimate-active|--estimate-elapsed|--estimate-interruptions) printf 'no-prior' ;;
     --estimate-tokens)  printf '1200000' ;;
     --estimate-usd)     printf '20.00' ;;
     --estimate-source)  printf '%s' "$EST_SOURCE" ;;
@@ -315,7 +318,7 @@ record_without() {
   cp "$EMPTY" "$rw_out"
   set -- record --ledger "$rw_out" --run "$RUNLOG" --transcripts "$FIX/store" \
       --measurement "$MEAS" --config "$CONF"
-  for rw_f in $REQUIRED_EST --estimate-wall; do
+  for rw_f in $REQUIRED_EST --estimate-active --estimate-elapsed --estimate-interruptions; do
     [ "$rw_f" = "$rw_drop" ] && continue
     set -- "$@" "$rw_f" "$(est_value "$rw_f")"
   done
@@ -348,22 +351,25 @@ for f in $REQUIRED_EST; do
   fi
 done
 
-# THE EXCEPTION, pinned so it cannot be widened by drift. --estimate-wall omitted is accepted, and
-# the figure is LABELLED `no prior` rather than given a number: there is no prior to read, which is
-# a different fact from an estimate the caller failed to supply.
-echo "AC2/FR8 -- --estimate-wall is the one estimate flag whose omission is a declaration"
-OUT="$(record_without --estimate-wall 2>&1 || true)"
-RC=0; record_without --estimate-wall >/dev/null 2>&1 || RC=$?
-if [ "$RC" -eq 0 ]; then
-  ok "record without --estimate-wall is accepted"
-else
-  bad "AC2/FR8 -- record refused an omitted --estimate-wall; its default is an explicit declaration, not a forged figure. Got: $(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-160)"
-fi
-if grep -qE "^\|[[:space:]]*wall_clock_min[[:space:]]*\|[[:space:]]*no prior[[:space:]]*\|" "$FIX/refuse-ledger.md"; then
-  ok "and the wall-clock estimate reads 'no prior'"
-else
-  bad "AC2/FR8 -- an omitted --estimate-wall did not record 'no prior'; got: $(grep -E '^\|[[:space:]]*wall_clock_min' "$FIX/refuse-ledger.md" || echo 'no wall_clock_min row')"
-fi
+# THE EXCEPTION, pinned so it cannot be widened by drift. A time flag omitted is accepted, and the
+# figure is LABELLED `no prior` rather than given a number: there is no prior to read, which is a
+# different fact from an estimate the caller failed to supply.
+echo "AC2/FR8 -- the time estimates are the flags whose omission is a declaration"
+for tf in active_min:--estimate-active elapsed_min:--estimate-elapsed interruptions:--estimate-interruptions; do
+  tfig="${tf%%:*}"; tflag="${tf#*:}"
+  OUT="$(record_without "$tflag" 2>&1 || true)"
+  RC=0; record_without "$tflag" >/dev/null 2>&1 || RC=$?
+  if [ "$RC" -eq 0 ]; then
+    ok "record without $tflag is accepted"
+  else
+    bad "AC2/FR8 -- record refused an omitted $tflag; its default is an explicit declaration, not a forged figure. Got: $(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-160)"
+  fi
+  if grep -qE "^\|[[:space:]]*$tfig[[:space:]]*\|[[:space:]]*no prior[[:space:]]*\|" "$FIX/refuse-ledger.md"; then
+    ok "and the $tfig estimate reads 'no prior'"
+  else
+    bad "AC2/FR8 -- an omitted $tflag did not record 'no prior'; got: $(grep -E "^\|[[:space:]]*$tfig" "$FIX/refuse-ledger.md" || echo "no $tfig row")"
+  fi
+done
 
 # --- AC1/FR8 -- `record` REFUSES a failed harvest rather than recording its silence as zero ------
 # harvest() once ran harvest-usage.sh with `check=False`, read only stdout, and returned (0.0, 0)
@@ -381,7 +387,7 @@ echo "AC1/FR8 -- record refuses a failed harvest instead of recording a fabricat
 record_over() {
   ro_ledger="$1"; ro_store="$2"
   "$TOOL" record --ledger "$ro_ledger" --run "$RUNLOG" --transcripts "$ro_store" \
-    --measurement "$MEAS" --config "$CONF" --estimate-tickets 3 --estimate-wall no-prior \
+    --measurement "$MEAS" --config "$CONF" --estimate-tickets 3 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
     --estimate-tokens 1200000 --estimate-usd 20.00 --estimate-source "$EST_SOURCE" 2>&1
 }
 
@@ -445,7 +451,7 @@ cp "$EMPTY" "$NT_LEDGER"
 NT_RC=0
 NT_OUT="$("$FIX/bin/sprint-ledger.sh" record --ledger "$NT_LEDGER" --run "$RUNLOG" \
   --transcripts "$FIX/store" --measurement "$MEAS" --config "$CONF" \
-  --estimate-tickets 3 --estimate-wall no-prior --estimate-tokens 1200000 \
+  --estimate-tickets 3 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior --estimate-tokens 1200000 \
   --estimate-usd 20.00 --estimate-source "$EST_SOURCE" 2>&1)" || NT_RC=$?
 if [ "$NT_RC" -ne 0 ]; then
   ok "record refuses a harvest whose stdout carries no TOTAL line"
@@ -483,10 +489,10 @@ fi
 
 echo "FR2 -- wall-clock is derived from the run log's own UTC timestamps"
 # 09:00:00Z to 14:00:00Z is 300 minutes, and nothing else in the repo emits it.
-if grep -qE "^\|[[:space:]]*wall_clock_min[[:space:]]*\|[^|]*\|[[:space:]]*300[[:space:]]*\|" "$BLOCK"; then
-  ok "the actual wall-clock is 300 minutes, bracketed by the log's first and last event"
+if grep -qE "^\|[[:space:]]*elapsed_min[[:space:]]*\|[^|]*\|[[:space:]]*300[[:space:]]*\|" "$BLOCK"; then
+  ok "the actual elapsed time is 300 minutes, bracketed by the log's first and last event"
 else
-  bad "FR2 -- wall-clock actual is not 300: $(grep wall_clock_min "$BLOCK" | tr '\n' ' ' | cut -c1-160)"
+  bad "FR2 -- elapsed actual is not 300: $(grep elapsed_min "$BLOCK" | tr '\n' ' ' | cut -c1-160)"
 fi
 
 echo "FR3/AC1 -- the dollar actual is the run's own sessions, not the whole store"
@@ -724,7 +730,7 @@ fi
 DLEDGER="$FIX/design-ledger.md"
 cp "$EMPTY" "$DLEDGER"
 DREC="$("$TOOL" record --ledger "$DLEDGER" --run "$DRUN" --transcripts "$FIX/dstore" \
-  --measurement "$MEAS" --config "$CONF" --estimate-tickets 5 --estimate-wall no-prior \
+  --measurement "$MEAS" --config "$CONF" --estimate-tickets 5 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
   --estimate-tokens 1200000 --estimate-usd 20.00 --estimate-source "$EST_SOURCE" 2>&1 || true)"
 DBLOCK="$FIX/dblock"
 awk '/^## sprint /{s=1} s' "$DLEDGER" > "$DBLOCK" 2>/dev/null || : > "$DBLOCK"
@@ -807,7 +813,7 @@ JSON
 ULEDGER="$FIX/unanswered-ledger.md"
 cp "$EMPTY" "$ULEDGER"
 "$TOOL" record --ledger "$ULEDGER" --run "$URUN" --transcripts "$FIX/dstore" \
-  --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-wall no-prior \
+  --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
   --estimate-tokens 1200000 --estimate-usd 20.00 --estimate-source "$EST_SOURCE" >/dev/null 2>&1 || true
 ULINE="$(grep '^DESIGN 0302 ' "$ULEDGER" || true)"
 case "$ULINE" in
@@ -955,7 +961,7 @@ mk_unpriced "$SID_VER" verify  240000 > "$FIX/store-unpriced/$SID_VER.jsonl"
 UP_LEDGER="$FIX/unpriced-ledger.md"
 cp "$EMPTY" "$UP_LEDGER"
 UP_OUT="$("$TOOL" record --ledger "$UP_LEDGER" --run "$RUNLOG" --transcripts "$FIX/store-unpriced" \
-       --measurement "$MEAS" --config "$CONF" --estimate-tickets 3 --estimate-wall no-prior \
+       --measurement "$MEAS" --config "$CONF" --estimate-tickets 3 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
        --estimate-tokens 1200000 --estimate-usd 20.00 \
        --estimate-source "$EST_SOURCE" 2>&1 || true)"
 UP_USD="$(grep -E '^\|[[:space:]]*usd[[:space:]]*\|' "$UP_LEDGER" || true)"
@@ -993,7 +999,7 @@ mk_unpriced "$SID_VER" verify  240000 > "$FIX/store-partial/$SID_VER.jsonl"
 PA_LEDGER="$FIX/partial-ledger.md"
 cp "$EMPTY" "$PA_LEDGER"
 PA_OUT="$("$TOOL" record --ledger "$PA_LEDGER" --run "$RUNLOG" --transcripts "$FIX/store-partial" \
-       --measurement "$MEAS" --config "$CONF" --estimate-tickets 3 --estimate-wall no-prior \
+       --measurement "$MEAS" --config "$CONF" --estimate-tickets 3 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
        --estimate-tokens 1200000 --estimate-usd 20.00 \
        --estimate-source "$EST_SOURCE" 2>&1 || true)"
 PA_USD="$(grep -E '^\|[[:space:]]*usd[[:space:]]*\|' "$PA_LEDGER" || true)"
@@ -1080,7 +1086,7 @@ mk_priced "$SID_QUE" queue    20000  40000 > "$FIX/store-tail/$SID_QUE.jsonl"
 TAIL_LEDGER="$FIX/tail-ledger.md"
 cp "$EMPTY" "$TAIL_LEDGER"
 TAIL_REC="$("$TOOL" record --ledger "$TAIL_LEDGER" --run "$TAILLOG" --transcripts "$FIX/store-tail" \
-       --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-wall no-prior \
+       --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
        --estimate-tokens 1200000 --estimate-usd 20.00 \
        --estimate-source "$EST_SOURCE" 2>&1 || true)"
 cell_of() { # <figure> — the Actual column of that row
@@ -1226,7 +1232,7 @@ mk_priced "$SID_DEV" develop 200000 400000 > "$FIX/store-mismatch/$SID_DEV.jsonl
 MIS_LEDGER="$FIX/mismatch-ledger.md"
 cp "$EMPTY" "$MIS_LEDGER"
 MIS_OUT="$("$TOOL" record --ledger "$MIS_LEDGER" --run "$MISLOG" --transcripts "$FIX/store-mismatch" \
-       --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-wall no-prior \
+       --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
        --estimate-tokens 1200000 --estimate-usd 20.00 \
        --estimate-source "$EST_SOURCE" 2>&1 || true)"
 GATES="$(grep -c '^GATE develop' "$MIS_LEDGER" || true)"
@@ -1387,7 +1393,7 @@ w41_session develop 2026-09-20T09:02:00.000Z 2026-09-20T09:32:00.000Z 200000 > "
 w41_session verify  2026-09-20T09:42:00.000Z 2026-09-20T09:54:00.000Z 120000 > "$W41/store/$SW2.jsonl"
 cp "$EMPTY" "$W41/ledger.md"
 "$TOOL" record --ledger "$W41/ledger.md" --run "$W41/run.jsonl" --transcripts "$W41/store" \
-  --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-wall no-prior \
+  --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
   --estimate-tokens 1 --estimate-usd 1.00 --estimate-source "$EST_SOURCE" >/dev/null 2>&1 || true
 W41B="$(awk '/^## sprint /{s=1} s' "$W41/ledger.md")"
 for want in '| aaaaaaa1 | develop | 30.0 | 0 | 10.00 |' '| bbbbbbb2 | verify | 12.0 | 0 | 6.00 |' \
@@ -1430,7 +1436,7 @@ w41_record() { # <DONE.md content, or empty for none> [run log, default the AC16
   rm -f "$W41/DONE.md"; [ -n "$1" ] && printf '%s\n' "$1" > "$W41/DONE.md"
   cp "$EMPTY" "$W41/ledger.md"
   "$TOOL" record --ledger "$W41/ledger.md" --run "${2:-$W41/run.jsonl}" --transcripts "$W41/store" \
-    --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-wall no-prior \
+    --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
     --estimate-tokens 1 --estimate-usd 1.00 --estimate-source "$EST_SOURCE" >/dev/null 2>&1 || true
   awk '/^## sprint /{s=1} s' "$W41/ledger.md"
 }
@@ -1653,7 +1659,7 @@ mk_unpriced "$SID_DES192"   design   40000 > "$FIX/store-0192-up/$SID_DES192.jso
 L192="$FIX/ledger-0192.md"
 cp "$EMPTY" "$L192"
 O192="$("$TOOL" record --ledger "$L192" --run "$RUN192" --transcripts "$FIX/store-0192-up" \
-       --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-wall no-prior \
+       --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
        --estimate-tokens 1200000 --estimate-usd 20.00 --estimate-source "$EST_SOURCE" 2>&1 || true)"
 for kind in '^GATE develop' '^RATIO ' '^  numerator' '^DESIGN 0102'; do
   line="$(grep "$kind" "$L192" || true)"
@@ -1673,7 +1679,7 @@ mk_session "$SID_VER" verify 240000 > "$FIX/store-0192-part/$SID_VER.jsonl"
 mk_session "$SID_DES192" design 40000 > "$FIX/store-0192-part/$SID_DES192.jsonl"
 cp "$EMPTY" "$L192"
 "$TOOL" record --ledger "$L192" --run "$RUN192" --transcripts "$FIX/store-0192-part" \
-  --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-wall no-prior \
+  --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
   --estimate-tokens 1200000 --estimate-usd 20.00 --estimate-source "$EST_SOURCE" >/dev/null 2>&1 || true
 G192P="$(grep '^GATE develop' "$L192" || true)"
 case "$G192P" in
@@ -1730,15 +1736,16 @@ for pair in "eeeeeeee:2" "ffffffff:3"; do
   esac
 done
 
-# --- 0192 AC4 — the wall_clock_min row says where its actual came from ---------------------------
+# --- 0192 AC4 — the elapsed_min row says where its actual came from ------------------------------
 # record assigned log_src since a3f5a7a (0135) and never wrote it, so the one actual derived from
 # the run log rather than a harvest named no source for itself.
-echo "0192 AC4 — the wall_clock_min row names the run log's event timestamps as its source"
-W192="$(grep -E '^\|[[:space:]]*wall_clock_min[[:space:]]*\|' "$L192" || true)"
+# 0253 split wall_clock_min into active_min and elapsed_min; both are read from the run log.
+echo "0192 AC4 — the elapsed_min row names the run log's event timestamps as its source"
+W192="$(grep -E '^\|[[:space:]]*elapsed_min[[:space:]]*\|' "$L192" || true)"
 W192_SRC="$(printf '%s\n' "$W192" | awk -F'|' '{print $5}')"
 case "$W192_SRC" in
   *"r-0192.jsonl event timestamps"*) ok "its source cell cites r-0192.jsonl event timestamps" ;;
-  *) bad "0192 AC4 — the wall_clock_min source cell does not cite the run log's timestamps: ${W192:-no row}" ;;
+  *) bad "0192 AC4 — the elapsed_min source cell does not cite the run log's timestamps: ${W192:-no row}" ;;
 esac
 
 # --- 0192 AC5 — the session-limit resume says what its cap is when the harvest cannot price it ---
@@ -1851,7 +1858,7 @@ LED175="$FIX/ledger-0175.md"
 cp "$EMPTY" "$LED175"
 rec175() { # <run log> <estimate usd>
   "$TOOL" record --ledger "$LED175" --run "$1" --transcripts "$FIX/store" \
-    --measurement "$MEAS" --config "$CONF" --estimate-tickets 1 --estimate-wall no-prior \
+    --measurement "$MEAS" --config "$CONF" --estimate-tickets 1 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
     --estimate-tokens 1000 --estimate-usd "$2" --estimate-source "$EST_SOURCE" >/dev/null 2>&1 || true
 }
 block175() { awk -v want="## sprint $1 " 'index($0, "## sprint ") == 1 { on = (index($0, want) == 1) } on' "$LED175"; }
@@ -1875,7 +1882,7 @@ else
 fi
 B_AFTER="$(block175 r-b175)"
 if printf '%s\n' "$B_AFTER" | grep -qE '^\| usd \| 7\.00 \|' && \
-   printf '%s\n' "$B_AFTER" | grep -qE '^\| wall_clock_min \| [^|]* \| 180 \|'; then
+   printf '%s\n' "$B_AFTER" | grep -qE '^\| elapsed_min \| [^|]* \| 180 \|'; then
   ok "and it carries the second call's estimate (7.00) and actual wall-clock (180 min)"
 else
   bad "0175 AC7 — the r-b175 block does not carry the second call's figures: $(printf '%s' "$B_AFTER" | tr '\n' '|')"
@@ -2344,7 +2351,7 @@ cat > "$E5/run.jsonl" <<JSON
 JSON
 cp "$EMPTY" "$E5/ledger.md"
 "$TOOL" record --ledger "$E5/ledger.md" --run "$E5/run.jsonl" --transcripts "$E5/store" \
-  --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-wall no-prior \
+  --measurement "$MEAS" --config "$CONF" --estimate-tickets 2 --estimate-active no-prior --estimate-elapsed no-prior --estimate-interruptions no-prior \
   --estimate-tokens 1 --estimate-usd 1.00 --estimate-source "$EST_SOURCE" >/dev/null 2>&1 || true
 E5B="$(awk '/^## sprint /{s=1} s' "$E5/ledger.md")"
 for want in '| Window | Stage | Elapsed min | Context tokens | USD | Effort |' \
@@ -2354,6 +2361,139 @@ for want in '| Window | Stage | Elapsed min | Context tokens | USD | Effort |' \
     *) bad "0240 AC5 -- the block does not hold: $want" ;;
   esac
 done
+
+# --- 0253 -- active and elapsed time, and interruptions -------------------------------------------
+# A session-limit wait is not work. `limit_hit` to the next `resumed` is subtracted from active time
+# and never from elapsed, and each `limit_hit` is one interruption. The fixtures put the wait in the
+# middle (AC1) and at the end, unmatched (AC2), because those are the two shapes the subtraction has.
+I53="$FIX/i53"; mkdir -p "$I53/store"
+SID53="dddddddd-0000-0000-0000-000000000000"
+mk_session "$SID53" develop 40000 > "$I53/store/$SID53.jsonl"
+rec53() {  # rec53 <run log> <ledger>: record with every estimate flag, the new ones included
+  "$TOOL" record --ledger "$2" --run "$1" --transcripts "$I53/store" \
+    --measurement "$MEAS" --config "$CONF" --estimate-tickets 1 --estimate-active no-prior \
+    --estimate-elapsed no-prior --estimate-interruptions no-prior \
+    --estimate-tokens 1 --estimate-usd 1.00 --estimate-source "$EST_SOURCE" 2>&1
+}
+actual53() {  # actual53 <ledger> <figure>: the Actual cell of that figure's row
+  awk -F'|' -v f="$2" '{ g=$2; gsub(/ /, "", g); if (g == f) { a=$4; gsub(/ /, "", a); print a } }' "$1"
+}
+
+echo "0253 AC1 -- a limit_hit to resumed wait is elapsed time and never active time"
+cat > "$I53/ac1.jsonl" <<JSON
+{"ts":"2026-11-29T00:00:00Z","run":"r-53a","event":"dispatch","stage":"develop","session_id":"$SID53","tickets":["0101"]}
+{"ts":"2026-11-29T00:30:00Z","run":"r-53a","event":"limit_hit","stage":"develop","session_id":"$SID53"}
+{"ts":"2026-11-29T01:30:00Z","run":"r-53a","event":"resumed","stage":"develop","session_id":"$SID53"}
+{"ts":"2026-11-29T01:40:00Z","run":"r-53a","event":"sprint_ended"}
+JSON
+cp "$EMPTY" "$I53/ac1.md"
+R53="$(rec53 "$I53/ac1.jsonl" "$I53/ac1.md" || true)"
+for pair in active_min=40 elapsed_min=100 interruptions=1; do
+  f="${pair%%=*}"; want="${pair#*=}"; got="$(actual53 "$I53/ac1.md" "$f")"
+  if [ "$got" = "$want" ]; then
+    ok "$f actual is $want"
+  else
+    bad "0253 AC1 -- $f actual is '$got', expected $want; record said: $(printf '%s' "$R53" | tr '\n' ' ' | cut -c1-200)"
+  fi
+done
+if grep -qE '^\|[[:space:]]*wall_clock_min[[:space:]]*\|' "$I53/ac1.md"; then
+  bad "0253 FR2 -- a new block still writes a wall_clock_min row"
+else
+  ok "and a new block writes no wall_clock_min row"
+fi
+# FR2's order, read from the block rather than restated: the six figure rows, in this order.
+ORDER53="$(awk -F'|' 'NR>1 && /^\| [a-z_]+ \|/ { g=$2; gsub(/ /, "", g); printf "%s ", g }' "$I53/ac1.md")"
+case "$ORDER53" in
+  "tickets active_min elapsed_min interruptions tokens usd "*) ok "the block's figures are tickets, active, elapsed, interruptions, tokens, usd" ;;
+  *) bad "0253 FR2 -- the block's figure rows read: $ORDER53" ;;
+esac
+
+# AC2 as written puts the limit_hit LAST, at 00:30, where FR1's "runs to the last event" subtracts
+# nothing and active is 30 -- the same figure its red (the limit_hit ignored) gives, so that fixture
+# cannot tell the rule from its absence. Sent to queue with proposed text (0253 Notes, 2026-12-02);
+# this fixture is that proposal: the limit_hit at 00:20, a later event at 00:30, no resumed.
+echo "0253 AC2 -- an unmatched limit_hit runs to the last event"
+cat > "$I53/ac2.jsonl" <<JSON
+{"ts":"2026-11-29T00:00:00Z","run":"r-53b","event":"dispatch","stage":"develop","session_id":"$SID53","tickets":["0101"]}
+{"ts":"2026-11-29T00:20:00Z","run":"r-53b","event":"limit_hit","stage":"develop","session_id":"$SID53"}
+{"ts":"2026-11-29T00:30:00Z","run":"r-53b","event":"sprint_ended","reason":"stopped"}
+JSON
+cp "$EMPTY" "$I53/ac2.md"
+R53="$(rec53 "$I53/ac2.jsonl" "$I53/ac2.md" || true)"
+for pair in active_min=20 interruptions=1; do
+  f="${pair%%=*}"; want="${pair#*=}"; got="$(actual53 "$I53/ac2.md" "$f")"
+  if [ "$got" = "$want" ]; then
+    ok "$f actual is $want"
+  else
+    bad "0253 AC2 -- $f actual is '$got', expected $want; record said: $(printf '%s' "$R53" | tr '\n' ' ' | cut -c1-200)"
+  fi
+done
+
+echo "0253 AC3 -- a legacy wall_clock_min is read as elapsed and never as active"
+cat > "$I53/ac3.md" <<'MD'
+# Sprint ledger
+
+## sprint r-legacy -- ended 2026-09-01T14:00:00Z
+
+| Figure | Estimate | Actual | Estimate source |
+|---|---|---|---|
+| tickets | 2 | 2 | confirmed scope @ 2026-09-01T09:00:00Z |
+| wall_clock_min | no prior | 60 | none @ 2026-09-01T09:00:00Z |
+| tokens | 1 | 1 | fixture @ 2026-09-01T09:00:00Z |
+| usd | 1.00 | 1.00 | fixture @ 2026-09-01T09:00:00Z |
+
+## sprint r-new -- ended 2026-09-03T14:00:00Z
+
+| Figure | Estimate | Actual | Estimate source |
+|---|---|---|---|
+| tickets | 1 | 1 | confirmed scope @ 2026-09-03T09:00:00Z |
+| active_min | no prior | 20 | none @ 2026-09-03T09:00:00Z |
+| elapsed_min | no prior | 50 | none @ 2026-09-03T09:00:00Z |
+| tokens | 1 | 1 | fixture @ 2026-09-03T09:00:00Z |
+| usd | 1.00 | 1.00 | fixture @ 2026-09-03T09:00:00Z |
+MD
+E53="$("$TOOL" estimate --ledger "$I53/ac3.md" --measurement "$MEAS" --config "$CONF" --tickets 2 2>&1 || true)"
+est53() { printf '%s\n' "$E53" | awk -v f="$1" '$1 == "ESTIMATE" && $2 == f { print $3 }'; }
+for pair in elapsed_min=73 active_min=40; do
+  f="${pair%%=*}"; want="${pair#*=}"; got="$(est53 "$f")"
+  if [ "$got" = "$want" ]; then
+    ok "estimate $f is $want"
+  else
+    bad "0253 AC3 -- estimate $f is '$got', expected $want; got: $(printf '%s' "$E53" | tr '\n' ' ' | cut -c1-240)"
+  fi
+done
+
+echo "0253 AC4 -- a ledger holding no interruptions figure estimates none, labelled"
+got="$(printf '%s\n' "$E53" | grep '^ESTIMATE  *interruptions ' || true)"
+case "$got" in
+  *"no prior"*) ok "the interruptions line is labelled no prior" ;;
+  *) bad "0253 AC4 -- the interruptions line is not labelled no prior: '$got'" ;;
+esac
+# And it becomes derived the moment a block holds one: AC1's ledger holds interruptions 1 over 1.
+E53B="$("$TOOL" estimate --ledger "$I53/ac1.md" --measurement "$MEAS" --config "$CONF" --tickets 2 2>&1 || true)"
+got="$(printf '%s\n' "$E53B" | awk '$1 == "ESTIMATE" && $2 == "interruptions" { print $3 }')"
+if [ "$got" = "2.00" ]; then
+  ok "while a ledger recording 1 interruption over 1 ticket estimates 2.00 for two"
+else
+  bad "0253 FR4 -- interruptions from history is '$got', expected 2.00"
+fi
+
+echo "0253 FR5 -- the priors path says its usd excludes a resume's re-pay"
+got="$(printf '%s\n' "$EST1" | grep '^ESTIMATE  *usd' || true)"
+case "$got" in
+  *"excludes resume re-pay"*) ok "the priors usd line names the omission" ;;
+  *) bad "0253 FR5 -- the priors usd line does not say it excludes resume re-pay: $got" ;;
+esac
+
+echo "0253 FR6 -- --estimate-wall is gone"
+OUT="$("$TOOL" record --ledger "$I53/ac1.md" --run "$I53/ac1.jsonl" --transcripts "$I53/store" \
+  --measurement "$MEAS" --config "$CONF" --estimate-tickets 1 --estimate-wall no-prior \
+  --estimate-tokens 1 --estimate-usd 1.00 --estimate-source "$EST_SOURCE" 2>&1)" && RC=0 || RC=$?
+case "$RC:$OUT" in
+  0:*) bad "0253 FR6 -- record still accepts --estimate-wall" ;;
+  *"--estimate-wall"*) ok "record refuses --estimate-wall and names it" ;;
+  *) bad "0253 FR6 -- the refusal does not name --estimate-wall: $(printf '%s' "$OUT" | cut -c1-160)" ;;
+esac
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 TALLIED=1

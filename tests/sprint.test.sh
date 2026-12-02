@@ -3439,6 +3439,21 @@ for word in '`repaid`' '`repay_next`'; do
   else bad "0175 AC8/FR1 — Step 7 does not name $word"; fi
 done
 
+# --- 0253 AC5 -- `record`'s invocation names the split time flags ------------------------------
+# A flag in a shell invocation the supervisor copies, not prose: `record` refuses an unknown flag,
+# so an invocation still passing --estimate-wall would refuse at the end of every sprint.
+echo "0253 AC5 — the record invocation passes --estimate-active and no --estimate-wall"
+if grep -qF -- '--estimate-active' "$SKILL"; then
+  ok "skills/sprint/SKILL.md passes --estimate-active"
+else
+  bad "0253 AC5 — skills/sprint/SKILL.md does not pass --estimate-active"
+fi
+if grep -qF -- '--estimate-wall' "$SKILL"; then
+  bad "0253 AC5 — skills/sprint/SKILL.md still passes --estimate-wall, which record now refuses"
+else
+  ok "and no longer passes --estimate-wall"
+fi
+
 # 0165 FR1 — every FAIL line again, immediately above the tally.
 #
 # A pass that filters this file to its tally sees "1 failed" with the FAIL line hundreds of lines

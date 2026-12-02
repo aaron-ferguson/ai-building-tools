@@ -7,13 +7,14 @@
 # actual. An estimate that is never scored cannot improve, and a supervisor asked to score one by
 # hand writes down the half it remembers. The two modes here are the two halves:
 #
-#   estimate   what this sprint is expected to cost, in tickets, wall-clock, tokens and dollars,
-#              derived from LEDGER.md's recorded actuals where any exist and from MEASUREMENT.md's
-#              per-skill table where none do. A figure with no prior on either side is LABELLED as
-#              having none rather than printed like a derived one -- as at 2026-09-10 wall-clock is
-#              exactly that figure, because MEASUREMENT.md records no elapsed time at all.
+#   estimate   what this sprint is expected to cost, in tickets, active and elapsed minutes,
+#              interruptions, tokens and dollars, derived from LEDGER.md's recorded actuals where
+#              any exist and from MEASUREMENT.md's per-skill table where none do. A figure with no
+#              prior on either side is LABELLED as having none rather than printed like a derived
+#              one -- the three time figures are exactly that, because MEASUREMENT.md records no
+#              elapsed time and no interruption at all (0253).
 #
-#   record     the same four figures as actuals, appended to LEDGER.md beside the estimate, plus
+#   record     the same six figures as actuals, appended to LEDGER.md beside the estimate, plus
 #              the three model checks the ledger exists to make falsifiable: a develop gate's
 #              observed cost against config.yml's linear prediction for that ticket count, verify
 #              cost per ticket for batched and unbatched sessions, findings parked, and one DESIGN
@@ -32,8 +33,10 @@
 # It never reads or prints message text. tests/sprint-ledger.test.sh asserts both halves against a
 # fixture transcript carrying a sentinel string.
 #
-# WALL-CLOCK COMES FROM THE RUN LOG'S OWN TIMESTAMPS AND NOTHING IS ADDED TO PRODUCE IT. Every
-# event already carries a UTC stamp, and the first and last of them bracket the run. The key is
+# TIME COMES FROM THE RUN LOG'S OWN TIMESTAMPS AND NOTHING IS ADDED TO PRODUCE IT. Every event
+# already carries a UTC stamp, and the first and last of them bracket the run: that is elapsed time.
+# Active time is elapsed less each `limit_hit` to `resumed` wait, which sprint Step 7 already logs
+# (0253) -- a session-limit wait is not work, and counting it as work inflated every later estimate. The key is
 # read as `ts`, `at` or `timestamp` because the skill's Step 5 requires a stamp and does not name
 # the field; pinning a fourth name here would be new instrumentation, which FR2 forbids.
 #
@@ -62,7 +65,9 @@
 #   tools/sprint-ledger.sh record   --ledger <LEDGER.md> --run <run-log.jsonl>
 #                                   --transcripts <dir> --measurement <MEASUREMENT.md>
 #                                   --config <config.yml>
-#                                   --estimate-tickets N --estimate-wall <N|no-prior>
+#                                   --estimate-tickets N --estimate-active <N|no-prior>
+#                                   --estimate-elapsed <N|no-prior>
+#                                   --estimate-interruptions <N|no-prior>
 #                                   --estimate-tokens N --estimate-usd N
 #                                   --estimate-source <string>
 #                                   [--done <DONE.md>]   default: DONE.md beside --ledger
@@ -93,7 +98,14 @@ from datetime import datetime, timezone
 HERE = sys.argv[1]
 HARVEST = os.path.join(HERE, "harvest-usage.sh")
 
-FIGURES = ["tickets", "wall_clock_min", "tokens", "usd"]
+FIGURES = ["tickets", "active_min", "elapsed_min", "interruptions", "tokens", "usd"]
+# 0253: the three time figures. A session-limit wait is elapsed time and never active time, so the
+# one `wall_clock_min` a block once held is split, and each `limit_hit` counts as an interruption.
+TIME_FIGURES = ("active_min", "elapsed_min", "interruptions")
+# 0253 FR3: a block recorded before the split holds `wall_clock_min`, which was first-to-last event
+# and so included every wait. It is read back as `elapsed_min` and never as `active_min`, so the
+# committed blocks stay readable without being rewritten.
+LEGACY_FIGURES = {"wall_clock_min": "elapsed_min"}
 # 0166: retro and queue are priced from MEASUREMENT.md by `estimate` on top of the ledger's
 # per-ticket mean, so a `record` that summed them INTO that mean made every later estimate pay for
 # them twice. They are recorded as figures of their own instead. Not in FIGURES: these are actuals
@@ -101,7 +113,7 @@ FIGURES = ["tickets", "wall_clock_min", "tokens", "usd"]
 # an --estimate-tail-usd nobody supplies.
 TAIL_STAGES = ("retro", "queue")
 TAIL_FIGURES = ["tail_tokens", "tail_usd"]
-LEDGER_FIGURES = FIGURES + TAIL_FIGURES
+LEDGER_FIGURES = FIGURES + TAIL_FIGURES + list(LEGACY_FIGURES)
 NO_PRIOR = "no prior"
 # Every character a generated ledger line may hold -- tests/sprint-ledger.test.sh's privacy guard.
 LEDGER_CHARSET = r"^[A-Za-z0-9 .,%|:@/_#()=-]*$"
@@ -210,9 +222,11 @@ def read_ledger(path):
         if figure not in LEDGER_FIGURES:
             continue
         try:
-            current[figure] = float(actual)
+            value = float(actual)
         except ValueError:
-            pass
+            continue
+        figure = LEGACY_FIGURES.get(figure, figure)
+        current.setdefault(figure, value)
     return [s for s in sprints if s]
 
 
@@ -230,7 +244,7 @@ def estimate(opts):
     hist = {}
     total_tickets = sum(s.get("tickets", 0) for s in sprints if "tickets" in s)
     if sprints and total_tickets > 0:
-        for figure in ("wall_clock_min", "tokens", "usd"):
+        for figure in TIME_FIGURES + ("tokens", "usd"):
             have = [s for s in sprints if figure in s and "tickets" in s]
             denom = sum(s["tickets"] for s in have)
             if have and denom > 0:
@@ -256,21 +270,22 @@ def estimate(opts):
     def emit(figure, value, source):
         if value is None:
             lines.append("ESTIMATE  %-15s %-12s source: %s @ %s" % (figure, NO_PRIOR, source, stamp))
-        elif figure in ("tickets", "tokens", "wall_clock_min"):
+        elif figure in ("tickets", "tokens", "active_min", "elapsed_min"):
             lines.append("ESTIMATE  %-15s %-12d source: %s @ %s" % (figure, round(value), source, stamp))
         else:
             lines.append("ESTIMATE  %-15s %-12.2f source: %s @ %s" % (figure, value, source, stamp))
 
     emit("tickets", tickets, "confirmed scope")
 
-    if "wall_clock_min" in hist:
-        emit("wall_clock_min", hist["wall_clock_min"] * tickets, ledger_src)
-    else:
-        # The one figure the repo cannot source from anywhere. It is labelled rather than guessed,
-        # because a proposal showing three derived figures where one is invented is worse than one
-        # showing two and an admission.
-        emit("wall_clock_min", None,
-             "none -- MEASUREMENT.md records no elapsed time and LEDGER.md holds no recorded actual")
+    # 0253 FR4: the time figures come from the ledger or nowhere. MEASUREMENT.md records no elapsed
+    # time and no interruption, so a figure no block holds is labelled rather than guessed: a
+    # proposal showing derived figures where one is invented is worse than one with an admission.
+    for figure in TIME_FIGURES:
+        if figure in hist:
+            emit(figure, hist[figure] * tickets, ledger_src)
+        else:
+            emit(figure, None, "none -- MEASUREMENT.md records no %s and LEDGER.md holds no recorded "
+                 "actual" % figure)
 
     plan = [("develop", gates, tickets - gates),
             ("verify", verify_sessions, tickets - verify_sessions)]
@@ -285,7 +300,11 @@ def estimate(opts):
     for figure in ("tokens", "usd"):
         tail_total = prior_total(figure, stages, tail)
         if figure not in hist:
-            emit(figure, prior_total(figure, stages, plan) + tail_total, meas_src)
+            # 0253 FR5: ledger history is harvested by session id, so it carries both legs of a
+            # resumed session and a resume's context re-pay with them. The priors carry neither, and
+            # no prior records the re-pay, so the omission is named rather than priced.
+            src = meas_src + ", excludes resume re-pay" if figure == "usd" else meas_src
+            emit(figure, prior_total(figure, stages, plan) + tail_total, src)
         elif not tail:
             emit(figure, hist[figure] * tickets, ledger_src)
         elif tickets <= 0:
@@ -349,14 +368,37 @@ def parse_ts(s):
     return datetime.strptime(s.replace("Z", "+0000"), "%Y-%m-%dT%H:%M:%S%z")
 
 
-def wall_clock_minutes(events):
-    ss = sorted(stamps_of(events))
-    if len(ss) < 2:
-        return None
-    try:
-        return (parse_ts(ss[-1]) - parse_ts(ss[0])).total_seconds() / 60.0
-    except ValueError:
-        return None
+def time_figures(events):
+    """0253 FR1: (elapsed, active, interruptions, waited) in minutes, or Nones where the log holds
+    under two parsable stamps. Elapsed is last event less first. Active is elapsed less every
+    interval from a `limit_hit` to the next `resumed`; an unmatched `limit_hit` runs to the last
+    event. Each `limit_hit` is one interruption, matched or not."""
+    stamped = []
+    for e in events:
+        for k in TS_KEYS:
+            if isinstance(e.get(k), str):
+                try:
+                    stamped.append((parse_ts(e[k]), e.get("event")))
+                except ValueError:
+                    return None, None, None, None
+                break
+    if len(stamped) < 2:
+        return None, None, None, None
+    stamped.sort(key=lambda p: p[0])
+    first, last = stamped[0][0], stamped[-1][0]
+    interruptions, waited, hit = 0, 0.0, None
+    for at, name in stamped:
+        if name == "limit_hit":
+            interruptions += 1
+            if hit is None:
+                hit = at
+        elif name == "resumed" and hit is not None:
+            waited += (at - hit).total_seconds()
+            hit = None
+    if hit is not None:
+        waited += (last - hit).total_seconds()
+    elapsed = (last - first).total_seconds() / 60.0
+    return elapsed, elapsed - waited / 60.0, interruptions, waited / 60.0
 
 
 def ticket_ids(entry):
@@ -638,19 +680,23 @@ def record(opts):
     tail_ids = [sid for stage, sid, _t in sessions if stage in TAIL_STAGES]
     usd, ctx, unpriced_note = labelled(harvest(opts["transcripts"], core_ids))
     tail_usd, tail_ctx, tail_note = labelled(harvest(opts["transcripts"], tail_ids))
-    wall = wall_clock_minutes(events)
+    elapsed, active, interruptions, waited = time_figures(events)
     run_id = next((e.get("run") or e.get("run_id") for e in events
                    if e.get("run") or e.get("run_id")), "unnamed")
 
     actual = {
         "tickets": len(all_tickets),
-        "wall_clock_min": None if wall is None else round(wall),
+        "active_min": None if active is None else round(active),
+        "elapsed_min": None if elapsed is None else round(elapsed),
+        "interruptions": interruptions,
         "tokens": ctx,
         "usd": usd,
     }
     est = {
         "tickets": opts["estimate_tickets"],
-        "wall_clock_min": opts["estimate_wall"],
+        "active_min": opts["estimate_active"],
+        "elapsed_min": opts["estimate_elapsed"],
+        "interruptions": opts["estimate_interruptions"],
         "tokens": opts["estimate_tokens"],
         "usd": opts["estimate_usd"],
     }
@@ -660,7 +706,9 @@ def record(opts):
             return "not measured"
         if isinstance(value, str):
             return value
-        return "%.2f" % value if figure == "usd" else "%d" % round(value)
+        if figure == "usd" or (figure == "interruptions" and value != round(value)):
+            return "%.2f" % value
+        return "%d" % round(value)
 
     out = []
     out.append("")
@@ -675,8 +723,11 @@ def record(opts):
         if unpriced_note and figure in ("usd", "tokens"):
             src = "%s — %s" % (src, unpriced_note)
         # The one actual read from the run log rather than a harvest says so (0192 FR4).
-        if figure == "wall_clock_min":
+        if figure in TIME_FIGURES:
             src = "%s, actual from %s" % (src, log_src)
+        # The subtraction is printed, so a reader can see how much of elapsed was a wait.
+        if figure == "active_min" and waited:
+            src = "%s, less %d min from limit_hit to resumed" % (src, round(waited))
         out.append("| %s | %s | %s | %s |"
                    % (figure, cell(figure, est[figure]), cell(figure, actual[figure]), src))
     # 0166 FR1. Written even when no tail ran, because a recorded 0.00 is a measured zero and an
@@ -852,7 +903,8 @@ def write_block(path, run_id, block):
 def parse(argv):
     opts = {"ledger": None, "measurement": "MEASUREMENT.md", "config": None, "run": None,
             "transcripts": None, "tickets": 0, "develop_gates": 1, "verify_sessions": 1,
-            "retro": False, "queue": False, "estimate_tickets": None, "estimate_wall": NO_PRIOR,
+            "retro": False, "queue": False, "estimate_tickets": None, "estimate_active": NO_PRIOR,
+            "estimate_elapsed": NO_PRIOR, "estimate_interruptions": NO_PRIOR,
             "estimate_tokens": None, "estimate_usd": None, "estimate_source": None, "done": None}
     ints = {"--tickets": "tickets", "--develop-gates": "develop_gates",
             "--verify-sessions": "verify_sessions", "--estimate-tickets": "estimate_tickets",
@@ -860,6 +912,10 @@ def parse(argv):
     strs = {"--ledger": "ledger", "--measurement": "measurement", "--config": "config",
             "--run": "run", "--transcripts": "transcripts", "--estimate-source": "estimate_source",
             "--done": "done"}
+    # 0253 FR6: the time estimates, each accepting `no-prior` -- the one value the estimate can
+    # honestly print for them before the ledger holds one.
+    no_prior_ok = {"--estimate-active": "estimate_active", "--estimate-elapsed": "estimate_elapsed",
+                   "--estimate-interruptions": "estimate_interruptions"}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -867,7 +923,7 @@ def parse(argv):
             opts["retro"] = True
         elif a == "--queue":
             opts["queue"] = True
-        elif a in ints or a in strs or a in ("--estimate-usd", "--estimate-wall"):
+        elif a in ints or a in strs or a == "--estimate-usd" or a in no_prior_ok:
             i += 1
             if i >= len(argv):
                 die("%s needs a value" % a)
@@ -878,8 +934,8 @@ def parse(argv):
             elif a == "--estimate-usd":
                 opts["estimate_usd"] = float(argv[i])
             else:
-                opts["estimate_wall"] = (NO_PRIOR if argv[i] in ("no-prior", NO_PRIOR)
-                                         else float(argv[i]))
+                opts[no_prior_ok[a]] = (NO_PRIOR if argv[i] in ("no-prior", NO_PRIOR)
+                                        else float(argv[i]))
         else:
             die("unknown argument: %s" % a)
         i += 1
@@ -1466,8 +1522,8 @@ elif mode == "record":
     # estimate cannot hold "an estimate and an actual" for that figure, so there is nothing to
     # label. Validated before `record()` runs, so nothing is appended to a committed ledger first.
     #
-    # `--estimate-wall` is absent from this list deliberately. Its default is NO_PRIOR, which is a
-    # declaration that no prior exists -- the honest label AC2 requires -- rather than a figure.
+    # The three time flags (0253) are absent from this list deliberately. Their default is NO_PRIOR,
+    # a declaration that no prior exists -- the honest label AC2 requires -- rather than a figure.
     for flag, key in (("--estimate-tickets", "estimate_tickets"),
                       ("--estimate-tokens", "estimate_tokens"),
                       ("--estimate-usd", "estimate_usd"),

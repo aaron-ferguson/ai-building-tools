@@ -243,8 +243,8 @@ The proposal states, all of it from that one call:
   any, and from `MEASUREMENT.md`'s per-skill table and `config.yml`'s gate model where it holds
   none — so the estimate improves as the ledger fills instead of staying the first guess forever.
   Quote no figure from here, which would be a cache of another file. **A figure with no prior is
-  labelled as having no prior rather than presented as derived** — as at 2026-09-10 `MEASUREMENT.md`
-  records no wall-clock at all, so the time figure has none until this ledger has a sprint in it,
+  labelled as having no prior rather than presented as derived** — `MEASUREMENT.md` records no
+  time at all, so active time, elapsed time and interruptions have none until a ledger block does,
   and a proposal showing three derived figures where one is invented is worse than one showing two
   and an admission. **The estimate is a forecast the run is scored against (Step 6's `record`),
   never a ceiling.**
@@ -305,7 +305,7 @@ ticket is owned**: the proposal names that ticket, the run mints no row, and the
 waive or decline.
 
 **That estimate is written to the ledger before the first dispatch, and it is what makes it an
-estimate at all.** Keep the four figures and the source line the call printed; they are the
+estimate at all.** Keep the six figures and the source line the call printed; they are the
 `--estimate-*` arguments Step 6 pairs with the actuals. Recorded afterwards it is a memory of a
 guess, and the one thing nobody can reconstruct from the backlog is what this run *expected*.
 
@@ -799,8 +799,9 @@ Nothing under it is ever screened for publication, because nothing under it is p
 **`.tickets/LEDGER.md` is the opposite, and the two are not interchangeable.** The log is
 per-run, uncommitted and deletable; the ledger is one committed row per sprint pairing what the run
 was estimated to cost with what it did, and deleting it sends every future estimate back to being a
-guess. `tools/sprint-ledger.sh` derives the ledger's actuals **from this log** — wall-clock from the
-first and last event timestamps, and the session-id set the harvest is pinned to from the dispatch
+guess. `tools/sprint-ledger.sh` derives the ledger's actuals **from this log** — elapsed time from the
+first and last event timestamps, active time as elapsed less each `limit_hit` to `resumed` wait (an
+unmatched `limit_hit` runs to the last event), interruptions as the count of `limit_hit`, and the session-id set the harvest is pinned to from the dispatch
 events — which is why the log's timestamps and `session_id` fields are load-bearing beyond this run
 even though the file itself is not.
 
@@ -899,14 +900,15 @@ Pass `$retro_cap` and `$queue_cap` as `--max-budget-usd` when dispatching each t
 tools/sprint-ledger.sh record --ledger .tickets/LEDGER.md \
   --run .tickets/runs/<run-id>.jsonl --transcripts <transcript-dir> \
   --measurement MEASUREMENT.md --config .tickets/config.yml \
-  --estimate-tickets <n> --estimate-wall <n|no-prior> \
+  --estimate-tickets <n> --estimate-active <n|no-prior> --estimate-elapsed <n|no-prior> \
+  --estimate-interruptions <n|no-prior> \
   --estimate-tokens <n> --estimate-usd <n> --estimate-source '<the source line>'
 ```
 
 The `--estimate-*` values are the ones the proposal printed and nothing else; re-deriving them here
 scores the estimate against itself. **`record` replaces its own block** — the one headed with this
 run id — and appends only when there is none, so the latest call wins: call it at any halt you see
-coming, a `limit_hit` wait included, and always at the terminal end. It writes one block pairing all four figures, the develop
+coming, a `limit_hit` wait included, and always at the terminal end. It writes one block pairing all six figures, the develop
 gate's observed cost against `config.yml`'s linear prediction for that ticket count, verify cost per
 ticket for each session batched or unbatched, and what the run parked. **Commit it** — uncommitted
 it is one `git stash` from gone, and a sprint that is not recorded is a sprint the next estimate
