@@ -156,6 +156,23 @@ cost rule, and a cost rule is a judgement, not a ban.
 - AC2 and AC3 passed and are not the reason for the hand-back. They are re-checked on re-entry,
   because a tick is never carried over.
 
+### Re-develop, 2026-12-02 (develop, run-20261202T003646Z, `4e478a8`)
+
+- **The three sentences verify named are now defaults with reason and exception**, written the way
+  Step 8's are: the report turn (now ~line 53) is conditional on a state change *by default*, since a
+  no-change report still costs a floor, with the exception a report the person asked for or one at
+  the end of a sprint; Step 3's *Stay answerable* (~line 438) waits on the stage's return *by
+  default*, with one check its own call when it would learn what the return cannot (a stage far past
+  its usual time); the re-probe ruling (~line 620) is a default, with one re-probe its own call when
+  what the probes rested on changed (a new CLI version), parking what it finds.
+- **Wider grep re-run as verify asked** (`do not|don't|may not|must not|never|forbid|refuse`): the
+  only prohibition-form hits left outside FR2 are verify's already-classified 82 (fact), 346, 432,
+  710, 944, 1127 (correctness, concurrency or escalation; line numbers shifted +2 by this build).
+  Run, not reasoned.
+- **AC3.** Two prose guards in `tests/sprint.test.sh` asserted the prohibitions themselves and were
+  **deleted, not re-anchored**, each with a comment naming 0265: AC12 (`do not poll|never poll`) and
+  0176 AC3 (`Do not re-probe these`). Whole suite green at `4e478a8`, every file exit 0, tree clean.
+
 ## QA evidence
 
 Conventions: ../ai-building-conventions (resolved from `.tickets/config.yml` `conventions.path`)
