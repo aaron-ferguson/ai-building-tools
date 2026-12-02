@@ -2,8 +2,8 @@
 id: "0254"
 title: Price Sonnet 5.5 and Haiku 5.5 turns in the harvest, Haiku at its long-prompt rate above 100K
 type: chore
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 size: s
@@ -16,10 +16,11 @@ expects:
   - tools/harvest-usage.sh
   - tests/sprint-ledger.test.sh
   - CHANGELOG.md
-claimed_by: "3d2d"
-claimed_at: 2026-12-02T04:00:15Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=3ef7c4c6 AC2=8ff1e927 AC3=60b0ad48 AC4=8979cc20 AC5=b9e25f17 AC6=ccdf04b8 AC7=4d63b2be AC8=42dfe7b5
+closed: 2026-12-02
 ---
 
 ## Problem
@@ -68,29 +69,29 @@ about 5x on exactly the sessions a trial would run. The same sources give Sonnet
 
 ## Acceptance criteria
 
-- [ ] AC1 — *(was 0241 AC1)* Given a fixture session of one `claude-sonnet-5-5` turn with 1,000,000 each of input,
+- [x] AC1 — *(was 0241 AC1)* Given a fixture session of one `claude-sonnet-5-5` turn with 1,000,000 each of input,
   output and cache-read tokens and no cache writes, when the harvest prices it, then its total is USD
   12.10. Red: remove the `RATES` entry, or set cache read to 0.20. (`tests/sprint-ledger.test.sh`)
-- [ ] AC2 — *(was 0241 AC2)* Given a `claude-haiku-5-5` turn of 50,000 input and 10,000 output tokens with no cache, when
+- [x] AC2 — *(was 0241 AC2)* Given a `claude-haiku-5-5` turn of 50,000 input and 10,000 output tokens with no cache, when
   it is priced, then the total is USD 0.0100. Red: price every Haiku 5.5 turn at the long rate.
   (`tests/sprint-ledger.test.sh`)
-- [ ] AC3 — *(was 0241 AC3)* Given a `claude-haiku-5-5` turn of 150,000 input and 10,000 output tokens with no cache, when
+- [x] AC3 — *(was 0241 AC3)* Given a `claude-haiku-5-5` turn of 150,000 input and 10,000 output tokens with no cache, when
   it is priced, then the total is USD 0.1000. Red: price every Haiku 5.5 turn at the short rate.
   (`tests/sprint-ledger.test.sh`)
-- [ ] AC4 — *(was 0241 AC4)* Given two `claude-haiku-5-5` turns with no cache and 0 output, one with a prompt of exactly
+- [x] AC4 — *(was 0241 AC4)* Given two `claude-haiku-5-5` turns with no cache and 0 output, one with a prompt of exactly
   100,000 input tokens and one with 100,001, when each is priced, then the first is USD 0.0100 and the
   second is USD 0.0500005. Red: change the boundary comparison from "or fewer" to "fewer".
   (`tests/sprint-ledger.test.sh`)
-- [ ] AC5 — *(was 0241 AC5)* Given a `claude-haiku-5-5` turn of 1,000 input tokens and 120,000 cache-read tokens, when it
+- [x] AC5 — *(was 0241 AC5)* Given a `claude-haiku-5-5` turn of 1,000 input tokens and 120,000 cache-read tokens, when it
   is priced, then it is priced at the long tier. Red: compute the tier from `input_tokens` alone.
   (`tests/sprint-ledger.test.sh`)
-- [ ] AC6 — *(was 0241 AC6)* Given AC2's fixture under the id `claude-haiku-5-5-20261001`, when it is priced, then the
+- [x] AC6 — *(was 0241 AC6)* Given AC2's fixture under the id `claude-haiku-5-5-20261001`, when it is priced, then the
   total equals AC2's. Red: look the tiered model up by its exact id only.
   (`tests/sprint-ledger.test.sh`)
-- [ ] AC7 — *(was 0241 AC7)* Given an all-priced fixture store, when the harvest prints its `RATES per million:` line,
+- [x] AC7 — *(was 0241 AC7)* Given an all-priced fixture store, when the harvest prints its `RATES per million:` line,
   then the line names `claude-sonnet-5-5` and both `claude-haiku-5-5` tiers. Red: drop the tier from
   the header derivation. (`tests/sprint-ledger.test.sh`)
-- [ ] AC8 — *(was 0241 AC8)* Given `tools/harvest-usage.sh` and `CHANGELOG.md`, when the comment above `RATES` and
+- [x] AC8 — *(was 0241 AC8)* Given `tools/harvest-usage.sh` and `CHANGELOG.md`, when the comment above `RATES` and
   `## Unreleased` are read, then every new figure has a source and a read date, and one entry names
   both models. A reading. Red: any figure without a source.
 
@@ -110,6 +111,49 @@ about 5x on exactly the sessions a trial would run. The same sources give Sonnet
 
 
 ## QA evidence  *(written by `verify`, never by `queue` or `develop`)*
+
+**2026-12-02 — verify, token 3d2d, at `8439a377` (code at `24386dfd`). PASS.**
+
+Conventions: ../ai-building-conventions
+
+- Level `unit` (frontmatter; the QA plan agrees). Command, as configured in `.tickets/config.yml`
+  `commands.unit_by_file` (batch-safe form of `commands.unit`), run verbatim:
+  `for t in tests/*.test.sh; do "$t" || true; done` — 52 files, every tally `0 failed`, no
+  `ABORTED`; `tests/sprint-ledger.test.sh`: `372 passed, 0 failed`. No lint/typecheck configured.
+- `git status --porcelain` at Step 2 and after the last check: empty. Dirty set empty, so the
+  intersection with the evidence set is empty: not advisory.
+- `./next --ac-digest 0254 --check`: `0254: ac_digest matches`.
+- Copy executed: the repo copy of `tools/harvest-usage.sh`, which `tests/sprint-ledger.test.sh` runs.
+- Evidence set: `tools/harvest-usage.sh`, `tests/sprint-ledger.test.sh`, `CHANGELOG.md`.
+
+**Clause table and mutations.** Every mutation applied to committed `tools/harvest-usage.sh`
+(non-empty diff confirmed each time), `tests/sprint-ledger.test.sh` run, restored with
+`git checkout -- tools/harvest-usage.sh`; control after the sweep `372 passed, 0 failed`,
+`git diff --quiet` 0. Tallies pasted from the runs.
+
+| AC | Clause (Given / predicate / object) | Guard | Mutation run → result |
+|---|---|---|---|
+| AC1 | one `claude-sonnet-5-5` turn, 1M each input/output/cache read, no cache writes / priced / total USD 12.10 | `0254 AC1` (TOTAL row, fixture writes `cache_creation_input_tokens:0`) | remove the entry → `369 passed, 3 failed`, AC1 `counted unpriced`; cache read 0.20 → `369 passed, 3 failed`, AC1 got `12.20` |
+| AC2 | `claude-haiku-5-5`, 50,000 in / 10,000 out, no cache / priced / USD 0.0100 | `0254 AC2` | every turn at long rate → `369 passed, 3 failed`, AC2 got `0.0500` |
+| AC3 | 150,000 in / 10,000 out, no cache / priced / USD 0.1000 | `0254 AC3` | every turn at short rate → `369 passed, 3 failed`, AC3 got `0.0200` |
+| AC4 | exactly 100,000 vs 100,001 input, no cache, 0 output / each priced / 0.0100 and 0.0500005 | `0254 AC4` (`cost_of()` lifted by AST, 7 places) | `<=` → `<` → `371 passed, 1 failed`, 100,000 got `0.0500000` |
+| AC5 | 1,000 in + 120,000 cache read / priced / long tier | `0254 AC5` (0.0065 long vs 0.0013 short) | tier from `input_tokens` alone → `371 passed, 1 failed`, got `0.0013` |
+| AC6 | AC2's fixture under `claude-haiku-5-5-20261001` / priced / equals AC2's | `0254 AC6` | exact-id lookup only → `369 passed, 3 failed`, AC6 `counted unpriced` (0192 AC6/AC7 also red) |
+| AC7 | all-priced store / header printed / names `claude-sonnet-5-5` and both Haiku 5.5 tiers | `0254 AC7` (three substrings), `0186 AC3` golden | header keeps first tier only → `370 passed, 2 failed`, AC7 lacks the `above 100000` clause; sonnet entry removed → AC7 lacks the sonnet clause |
+| AC8 | comment above `RATES`, `## Unreleased` / read / every new figure sourced and dated; one entry names both models | reading | Read: comment cites Anthropic's pricing page via `shared/live-sources.md`, read 2026-12-02, for Sonnet 5.5 and both Haiku 5.5 tiers incl. cache-hit rates; `CHANGELOG.md` `## Unreleased` carries one entry naming `claude-sonnet-5-5` and `claude-haiku-5-5` |
+
+| NFR | Check | Result |
+|---|---|---|
+| Observability | AC1 entry-removal mutation turns the fixture `UNPRICED` and reds | holds, guarded |
+| Documentation | AC8 reading | holds; a reading, unguarded by design |
+
+- **Published gap, not a fail:** FR2 counts cache *creation* tokens in the prompt; mutating
+  `cost_of()` to drop them from the tier computation stays green (`372 passed, 0 failed`). No AC
+  names cache writes (AC5 names cache read only), so no AC is unverified; the FR2 clause is
+  unguarded.
+- Always-on pass (`CONVENTIONS_CORE.md`): rates live in the one `RATES` table and the header is
+  derived from it; no new egress, log field or credential. The CHANGELOG note was written by
+  `develop` and is the note; closed without `--note`.
 
 ## Notes & decisions
 

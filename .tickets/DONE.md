@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0254 | Price Sonnet 5.5 and Haiku 5.5 turns in the harvest, Haiku at its long-prompt rate above 100K | chore | unit | 2026-12-02 | [items/0254-price-sonnet-5-5-and-haiku-5-5-turns-in-the-harvest-haiku-at.md](items/0254-price-sonnet-5-5-and-haiku-5-5-turns-in-the-harvest-haiku-at.md) |
 | 0253 | Record active and elapsed time and interruptions in the sprint ledger, and estimate them | chore | unit | 2026-12-02 | [items/0253-record-active-and-elapsed-time-and-interruptions-in-the.md](items/0253-record-active-and-elapsed-time-and-interruptions-in-the.md) |
 | 0265 | Reword sprint's supervisor absolutes as soft defaults, keeping hard wording only for harmful actions | feature | verify | 2026-12-02 | [items/0265-reword-sprint-s-supervisor-absolutes-as-soft-defaults.md](items/0265-reword-sprint-s-supervisor-absolutes-as-soft-defaults.md) |
 | 0261 | Refuse the four false-green mutation shapes a consumer's verify passes hit | bug | verify | 2026-12-01 | [items/0261-refuse-the-four-false-green-mutation-shapes-a-consumer-s.md](items/0261-refuse-the-four-false-green-mutation-shapes-a-consumer-s.md) |
