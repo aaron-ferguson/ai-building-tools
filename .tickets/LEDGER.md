@@ -1158,3 +1158,33 @@ RATIO verify_usd_per_ticket unbatched session 7246ccc8 = 0.91
   denominator 1 ticket(s) (run-20261202T003646Z.jsonl outcome events @ 2026-12-02T02:28:37Z)
 DESIGN 0255 session 8fa4725a concurrent: predicted USD 2.32 (MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-12-02T02:28:37Z) observed USD 1.01 (harvest-usage.sh over 1 session id(s) @ 2026-12-02T02:28:37Z)
 FINDINGS parked 3 (run-20261202T003646Z.jsonl outcome events @ 2026-12-02T02:28:37Z)
+
+## sprint run-20261202T033918Z -- ended 2026-12-02T04:14:57Z
+
+| Figure | Estimate | Actual | Estimate source |
+|---|---|---|---|
+| tickets | 1 | 1 | confirmed scope @ 2026-12-02T04:15:06Z |
+| active_min | 37 | 35 | LEDGER.md 21 recorded sprint(s) over 106 ticket(s), 1 excluded (no ticket count), 6 predate the tail split, actual from run-20261202T033918Z.jsonl event timestamps |
+| elapsed_min | 151 | 35 | LEDGER.md 21 recorded sprint(s) over 106 ticket(s), 1 excluded (no ticket count), 6 predate the tail split, actual from run-20261202T033918Z.jsonl event timestamps |
+| interruptions | 0 | 0 | LEDGER.md 21 recorded sprint(s) over 106 ticket(s), 1 excluded (no ticket count), 6 predate the tail split, actual from run-20261202T033918Z.jsonl event timestamps |
+| tokens | 7659717 | 6991958 | LEDGER.md 21 recorded sprint(s) over 106 ticket(s), 1 excluded (no ticket count), 6 predate the tail split |
+| usd | 4.69 | 3.90 | LEDGER.md 21 recorded sprint(s) over 106 ticket(s), 1 excluded (no ticket count), 6 predate the tail split |
+| tail_tokens | no prior | 0 | harvest-usage.sh over 0 session id(s) @ 2026-12-02T04:15:06Z |
+| tail_usd | no prior | 0.00 | harvest-usage.sh over 0 session id(s) @ 2026-12-02T04:15:06Z |
+
+| Window | Stage | Elapsed min | Context tokens | USD | Effort |
+|---|---|---|---|---|---|
+| e64f6356 | develop | 12.3 | 5878695 | 2.98 | medium |
+| 062f611c | verify | 14.1 | 1113263 | 0.92 | medium |
+| total | 2 window(s) | 26.4 | 6991958 | 3.90 | |
+| average | per window | 13.2 | 3495979 | 1.95 | |
+WINDOWS elapsed is first to last turn per transcript and excludes start-up (harvest-usage.sh --by-session over 2 session id(s) @ 2026-12-02T04:15:06Z)
+CLOSED 0254 (run-20261202T033918Z.jsonl outcome events @ 2026-12-02T04:15:06Z)
+TICKET 0254 verdict pass title Price Sonnet 5.5 and Haiku 5.5 turns in the harvest, Haiku at its long-prompt rate above 100K (run-20261202T033918Z.jsonl outcome events, DONE.md @ 2026-12-02T04:15:06Z)
+PER_TICKET whole-run USD 3.90, develop-and-verify USD 3.90 over 1 closed ticket(s), beside MEASUREMENT.md whole-run USD 5.71, develop-and-verify USD 4.23 as at 2026-08-30 (harvest-usage.sh over 2 session id(s), run-20261202T033918Z.jsonl outcome events, MEASUREMENT.md read @ 2026-12-02T04:15:06Z)
+
+GATE develop 1 ticket(s) session e64f6356: predicted USD 6.05 (config.yml stage_budget_usd, as at 2026-08-30 @ 2026-12-02T04:15:06Z) observed USD 2.98 (harvest-usage.sh over 1 session id(s) @ 2026-12-02T04:15:06Z)
+RATIO verify_usd_per_ticket unbatched session 062f611c = 0.92
+  numerator USD 0.92 (harvest-usage.sh over 1 session id(s) @ 2026-12-02T04:15:06Z)
+  denominator 1 ticket(s) (run-20261202T033918Z.jsonl outcome events @ 2026-12-02T04:15:06Z)
+FINDINGS parked 1 (run-20261202T033918Z.jsonl outcome events @ 2026-12-02T04:15:06Z)
