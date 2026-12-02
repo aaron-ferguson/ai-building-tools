@@ -53,3 +53,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
+- 2026-12-02 — design 0255 [998f]: the ticket's Open design question told design to 'file any implement work as further siblings under 0128', which design Step 4 forbids (a stage writes only the item it holds; new siblings go through queue via a sibling-consequence handoff). Moot here since nothing was filed, but queue can author design instructions the design skill cannot follow.
