@@ -655,12 +655,9 @@ else
   bad "AC7 — the skill does not hand the release chain over as a marked checklist"
 fi
 
-echo "AC12 — the supervisor stays answerable and does not poll"
-if grep -qiE 'do not poll|never poll' "$SKILL"; then
-  ok "the skill forbids polling a running stage"
-else
-  bad "AC12 — the skill does not forbid polling; a turn spent on no change is the cost driver"
-fi
+# AC12's prose guard ('do not poll|never poll') was deleted by 0265: polling is now a cost-reasoned
+# default with an exception, not a prohibition, so the guard red on the correct rewording
+# (CLAUDE.md, *Tests*: deleted, not re-anchored).
 
 echo "AC27 — the depth report precedes the first dispatch"
 # Anchored to ORDER, which is the whole criterion: a depth line printed after the first stage has
@@ -2631,9 +2628,9 @@ guard_says "$SKILL" "Step 3" 'never leave the lock held' \
 guard_says "$SKILL" "Step 3" 'says so in its stdout' \
   "0176 Observability NFR — a stage that falls back reports the fallback" \
   "0176 Observability NFR — Step 3 lets a stage fall back silently; the refused command is unexplained in the stdout capture"
-guard_says "$SKILL" "Step 3" 'Do not re-probe these' \
-  "0176 AC3 — Step 3 still rules the three probed permission routes out of re-probing" \
-  "0176 AC3 — Step 3's no-re-probe ruling is gone"
+# 0176 AC3's prose guard ('Do not re-probe these') was deleted by 0265: re-probing is now a
+# cost-reasoned default with an exception, so the guard red on the correct rewording (CLAUDE.md,
+# *Tests*: deleted, not re-anchored).
 if section "$ROOT/references/CONCURRENCY.md" "When a backlog write is refused" | grep -qF 'shutil.rmtree'; then
   ok "0176 AC5 — the shared section names the fallback form for a refused lock release"
 else

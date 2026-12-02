@@ -50,8 +50,10 @@ cycle adds: one `--drive` decision, one stage outcome, and your own text, at **r
 per cycle**. Cost is turns times floor, so **the turn count is the only term this skill can move**,
 and one turn removed per cycle saves more than trimming every word in a stage's report.
 
-So: **a budget of three turns per cycle** — dispatch, read back, route. The report turn is
-conditional on a state change, never automatic. A turn spent checking on a stage that has not
+So: **a budget of three turns per cycle** — dispatch, read back, route. By default the report turn
+is conditional on a state change, because a report of no change still costs a floor; a report the
+person asked for, or one at the end of a sprint when no more turns are expected, it makes anyway
+(Step 8). A turn spent checking on a stage that has not
 finished is a turn spent for nothing, and there is no state it can discover that the stage's own
 return will not deliver.
 
@@ -433,10 +435,13 @@ that reads a green and closes the ticket has become the self-certification it wa
 `closed` (0086). Read the item's `close_by:` before dispatching a re-verify over it — one such
 re-verify cost a floor, and `./close` then refused it.
 
-**Stay answerable while a stage runs, and do not poll.** The user can ask what is happening,
-redirect the run to a specific ticket, hold it or stop it at any point. Answer from the run log and
-the backlog — both are on disk and current — rather than waiting for the cycle to end. A turn spent
-asking a running stage whether it has finished reports no change and costs a full floor.
+**Stay answerable while a stage runs, and by default wait on its return rather than polling.** The
+user can ask what is happening, redirect the run to a specific ticket, hold it or stop it at any
+point. Answer from the run log and the backlog — both are on disk and current — rather than waiting
+for the cycle to end. The default is a cost rule: a turn spent asking a running stage whether it has
+finished usually reports no change and costs a full floor. A single check it judges will tell it
+something the stage's return will not, such as whether a stage that has run far past its usual time
+is still alive, it makes itself (Step 8).
 
 ---
 
@@ -612,8 +617,11 @@ Every flag earns its place, and two of them are load-bearing in a way that is no
   is rejected as a shape, on the ground that only `Edit(path)` rules are matched against files; an
   `Edit(<backlog>/**)` rule parses and the write is still refused, and `--permission-mode
   acceptEdits` is refused identically. Nor does the *supervisor* leaving auto mode reach the stage:
-  `claude -p` runs as its own process with no channel to anyone's terminal. Do not re-probe these;
-  the fix is `./migrate` (*Where the backlog lives*).
+  `claude -p` runs as its own process with no channel to anyone's terminal. By default it does not
+  re-probe these, since the three results are recorded and a re-probe spends a dispatch relearning
+  them; the fix is `./migrate` (*Where the backlog lives*). When something those probes rested on has
+  changed, such as a new CLI version, one re-probe is its own call, and it parks what it finds
+  (Step 9).
   And evidence carries repo-relative paths — a verify asked to "report the path in
   conventions_resolved" copied the absolute path into three items' public QA evidence.
 
