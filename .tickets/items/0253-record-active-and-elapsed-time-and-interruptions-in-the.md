@@ -133,3 +133,32 @@ half is not:
 
 - 2026-10-24 — Absorbed by retro (second leg of AetherWorks run-20261024T195310Z's tail): parked again from AetherWorks run-20261018T011502Z: a verify stopped on the session limit, `limit_hit` 02:09Z, `resumed` ~12h later, and `record` logged `wall_clock_min` 901 against an estimate of 147 with ~170 min of work. That actual becomes the next estimate's prior, inflated ~5x — the cost of leaving FR-ledger half unbuilt. `stage_killed`→`resumed` windows are the same shape and should be subtracted too.
 
+
+### Build, 2026-12-02 (develop, run-20261202T003646Z) — handed to `queue` for AC2
+
+- **AC2 is wrong as written, and only the author changes a criterion.** Its fixture puts the
+  `limit_hit` *last*, at 00:30. FR1 says an unmatched `limit_hit` runs to the last event, which is
+  the `limit_hit` itself, so nothing is subtracted and `active_min` is 30, not 20. No rule FR1 states
+  gives 20, and AC2's own red (an unmatched `limit_hit` ignored) also gives 30, so the fixture cannot
+  tell the rule from its absence. **Proposed AC2 text:** *Given a run log with an event at 00:00, a
+  `limit_hit` at 00:20 and a last event at 00:30, with no `resumed`, when `record` runs, then
+  `active_min` is 20 and `interruptions` is 1. Red: an unmatched `limit_hit` ignored gives 30.*
+  `tests/sprint-ledger.test.sh` (case *0253 AC2*) is already built to that proposed fixture and
+  comments why; if `queue` words AC2 differently, the fixture follows it.
+- **Everything else is built** in `6260122`: FR1–FR6, AC1, AC3, AC4, AC5, suite green. Five
+  mutations of `tools/sprint-ledger.sh`, **run**, each red: unmatched wait not subtracted (AC2),
+  matched wait not subtracted (AC1), interruption not counted (AC1, AC2, FR4), legacy read as
+  active (AC3: 53 and 100), legacy ignored (AC3: 100).
+- **`no-prior` in FR4/AC4 is read as the tool's existing `no prior` label** (`NO_PRIOR`, with a
+  space), which every estimate line and ledger cell already prints and the 0135 AC2 guard asserts;
+  the hyphenated form is what the `--estimate-*` flags accept, and both spellings are accepted
+  there. No new spelling was introduced.
+- **`interruptions` estimate prints two decimals** (mean × tickets is fractional: 0.67 expected
+  stops is a real forecast); the recorded actual is an integer count.
+- **The subtracted minutes are printed** in the `active_min` row's source cell (`less N min from
+  limit_hit to resumed`), as the 2026-10-10 retro note asked. **`stage_killed`→`resumed` windows
+  are not subtracted**: the 2026-10-24 note suggests it, but FR1 names `limit_hit` only, so it
+  stays out of scope here.
+- Existing guards that pinned `wall_clock_min` / `--estimate-wall` (0135 AC2/AC3/FR2, 0175 AC7,
+  0192 AC4, the FR8 exception) were **falsified** by this ticket, not exposed, and were moved onto
+  `elapsed_min`/`active_min` and the three new flags.
