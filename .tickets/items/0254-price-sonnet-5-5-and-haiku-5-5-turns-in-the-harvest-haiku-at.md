@@ -3,7 +3,7 @@ id: "0254"
 title: Price Sonnet 5.5 and Haiku 5.5 turns in the harvest, Haiku at its long-prompt rate above 100K
 type: chore
 next: verify
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 size: s
@@ -16,8 +16,8 @@ expects:
   - tools/harvest-usage.sh
   - tests/sprint-ledger.test.sh
   - CHANGELOG.md
-claimed_by:
-claimed_at:
+claimed_by: "3d2d"
+claimed_at: 2026-12-02T04:00:15Z
 touches:
 ac_digest: AC1=3ef7c4c6 AC2=8ff1e927 AC3=60b0ad48 AC4=8979cc20 AC5=b9e25f17 AC6=ccdf04b8 AC7=4d63b2be AC8=42dfe7b5
 ---
