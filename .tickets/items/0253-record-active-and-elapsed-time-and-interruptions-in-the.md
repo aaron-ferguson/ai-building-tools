@@ -112,6 +112,46 @@ half is not:
 
 ## QA evidence  *(written by `verify`, never by `queue` or `develop`)*
 
+**Verify, 2026-12-02 (run-20261202T003646Z, token 06c4) — PASS.**
+
+Conventions: ../ai-building-conventions
+Level: `unit` (frontmatter; QA plan agrees). Command, run by file so every file reports:
+`for t in tests/*.test.sh; do "$t" || true; done` — every file green, including
+`tests/sprint-ledger.test.sh` `362 passed, 0 failed` and `tests/sprint.test.sh` `386 passed, 0 failed, 0 skipped`.
+Copy executed: the repo copy (`tools/sprint-ledger.sh` is run by path by the tests; `skills/sprint/SKILL.md` read from the checkout).
+`./next --ac-digest 0253 --check`: `0253: ac_digest matches` (AC2 as re-specified by queue this run).
+Tree: `git status --porcelain` empty at Step 2 and after the last check, so there is no dirty set and the label is not advisory.
+
+Clause table (the fixtures in `tests/sprint-ledger.test.sh` were read against each Given verbatim):
+
+| AC | Clause | Guard | Mutation (run, on committed HEAD, restored by path) | Result |
+|---|---|---|---|---|
+| AC1 | Given 00:00 / `limit_hit` 00:30 / `resumed` 01:30 / last 01:40 | fixture `ac1.jsonl` | — (the fixture matches the AC) | read |
+| AC1 | `active_min` 40 | case *0253 AC1* | M1: matched wait not subtracted | red: `active_min actual is '100', expected 40` |
+| AC1 | `elapsed_min` 100 | case *0253 AC1* | M4: elapsed returned net of waits | red: `elapsed_min actual is '40', expected 100` |
+| AC1 | `interruptions` 1 | case *0253 AC1* | M3: `limit_hit` not counted | red: `interruptions actual is '0', expected 1` |
+| AC2 | Given 00:00 / `limit_hit` 00:20 / last 00:30, no `resumed` | fixture `ac2.jsonl` | — (the fixture matches the AC) | read |
+| AC2 | `active_min` 20 | case *0253 AC2* | M2: unmatched wait ignored (the AC's own red) | red: `active_min actual is '30', expected 20` |
+| AC2 | `interruptions` 1 | case *0253 AC2* | M3 | red: `interruptions actual is '0', expected 1` |
+| AC3 | Given legacy `wall_clock_min` 60/2 + new 20/50/1, `--tickets 2` | fixture `ac3.md` | — | read |
+| AC3 | `elapsed_min` 73 | case *0253 AC3* | M6: legacy block ignored | red: `estimate elapsed_min is '100', expected 73` |
+| AC3 | `active_min` 40 | case *0253 AC3* | M5: legacy read as active | red: `active_min is '53', expected 40` (and elapsed `100`) |
+| AC4 | `interruptions` line is labelled, no invented default | case *0253 AC4* | M7: absent time figure emitted as 0 | red: `interruptions line is not labelled no prior: 'ESTIMATE  interruptions   0.00 …'` |
+| AC5 | contains `--estimate-active` | `tests/sprint.test.sh` *0253 AC5* | M8: `--estimate-active` → `--estimate-wall` in `skills/sprint/SKILL.md` | red: `does not pass --estimate-active` |
+| AC5 | no `--estimate-wall` | same | M8 | red: `still passes --estimate-wall, which record now refuses` |
+
+Control runs after the mutations: `362 passed, 0 failed` and `386 passed, 0 failed, 0 skipped`; `git status --porcelain` empty.
+
+AC4's literal text says `no-prior`; the tool prints its established `no prior` label (`NO_PRIOR`), as develop's build note records, and the `--estimate-*` flags accept both spellings. The outcome the AC names (a labelled absence, not an invented default) holds and is guarded (M7). Queue left AC4 as it was when it re-specified the ticket this run.
+
+| NFR | Check | Result |
+|---|---|---|
+| Observability: waiting time is never reported as active time (`measurement-conventions.md`) | AC1/AC2 guards; M1 and M2 red | holds, guarded |
+| Migration: existing `LEDGER.md` blocks stay readable without being rewritten (`migration-conventions.md`) | AC3 guard; M5 and M6 red; `git log 6260122^..HEAD -- .tickets/LEDGER.md` shows no commits | holds, guarded |
+
+Always-on pass (`CONVENTIONS_CORE.md`): the diff adds no egress, credentials or log fields, and no company material. Machine-specific path and privacy guards are green in the suite.
+Evidence set: `tools/sprint-ledger.sh`, `tests/sprint-ledger.test.sh`, `skills/sprint/SKILL.md`, `tests/sprint.test.sh`, `.tickets/LEDGER.md`.
+
 ## Notes & decisions
 
 - **2026-11-29 (queue) — split out of 0240, at the person's direction.** The person's rule, verbatim (2026-11-29): *"For 240, we will do all of the work for a parent ticket at once. If one of the children needs to be split, then it's just two different children under the same parent that reference each other. The sprint skill should be able to be between sprint and queue. It should be fairly easy to order them in a way that we preserve context, have the right pointers in place, and get everything done. Everything should happen within the same sprint anyway, so we should split the ticket and then just be intentional about where we put the pieces."* This was 0240's S3, FR13–FR18 and AC17–AC21, which 0240 had absorbed from 0164; its text is carried verbatim, with this ticket's FR and AC numbers renumbered from 0240's (the `was NNNN` tags still give the original ticket's numbers). It is a sibling of 0240 under 0128, not a grandchild, and `relates:` names the other siblings. 0240's *Notes & decisions* records the mapping and why 0128's Progress orders the siblings as it does.
