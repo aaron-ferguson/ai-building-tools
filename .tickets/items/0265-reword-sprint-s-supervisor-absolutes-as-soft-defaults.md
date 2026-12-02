@@ -2,8 +2,8 @@
 id: "0265"
 title: Reword sprint's supervisor absolutes as soft defaults, keeping hard wording only for harmful actions
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -15,11 +15,12 @@ blocked_by: []
 relates: []
 expects:
   - skills/sprint/SKILL.md
-claimed_by: "9a62"
-claimed_at: 2026-12-02T01:58:23Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=2a60c44e AC2=914ee54a AC3=53caeeb7
+closed: 2026-12-02
 ---
 
 ## Problem
@@ -52,11 +53,11 @@ cost rule, and a cost rule is a judgement, not a ban.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Step 8's backlog-write bullet reads as a default with the exception in FR1, and no
+- [x] AC1 — Step 8's backlog-write bullet reads as a default with the exception in FR1, and no
   sentence in `skills/sprint/SKILL.md` outside the FR2 set forbids the supervisor an action outright.
-- [ ] AC2 — The FR2 harmful set is still stated as hard, and FR3's ask-after-the-sprint route is
+- [x] AC2 — The FR2 harmful set is still stated as hard, and FR3's ask-after-the-sprint route is
   present.
-- [ ] AC3 — `for t in tests/*.test.sh; do "$t" || exit 1; done` is green; a prose guard that reds on
+- [x] AC3 — `for t in tests/*.test.sh; do "$t" || exit 1; done` is green; a prose guard that reds on
   the correct rewording is deleted, not re-anchored (CLAUDE.md, *Tests*).
 
 ## QA plan
@@ -171,6 +172,14 @@ cost rule, and a cost rule is a judgement, not a ban.
   **deleted, not re-anchored**, each with a comment naming 0265: AC12 (`do not poll|never poll`) and
   0176 AC3 (`Do not re-probe these`). Whole suite green at `4e478a8`, every file exit 0, tree clean.
 
+### Re-verify, 2026-12-02 (run-20261202T003646Z, at `74e7094`) — PASS
+
+- The three sentences the last FAIL named are now defaults with reason and FR1's exception, read at
+  `skills/sprint/SKILL.md:53-56` (report turn), `:438-444` (*Stay answerable*, wait on the return by
+  default) and `:620-624` (re-probe). The wider prohibition grep finds no other cost-reasoned
+  outright prohibition outside the FR2 set; the remaining hits are the classes the first verify and
+  develop already listed, re-classified here from this pass's own grep, not carried over.
+
 ## QA evidence
 
 Conventions: ../ai-building-conventions (resolved from `.tickets/config.yml` `conventions.path`)
@@ -196,3 +205,29 @@ so this verdict is not advisory.
 
 Copy executed: the repo copy is the authority. This session ran the installed verify 0.9.56, and the
 change under test is the repo's sprint skill, which nothing here executed.
+
+### Re-verify QA evidence, 2026-12-02 (run-20261202T003646Z, at `74e7094`) — PASS
+
+Conventions: ../ai-building-conventions (resolved from `.tickets/config.yml` `conventions.path`)
+Level: `verify` (frontmatter; the QA plan agrees). Commands run verbatim:
+`grep -n -i -E "do not|don't|may not|must not|never|forbid|refuse|cannot|not allowed|no longer" skills/sprint/SKILL.md`
+(106 hits; `do not|don't|may not|must not|not allowed` alone: lines 82, 346, 432, 710, 944, 1127),
+`grep -n -i -E "never|forbid|refuse|cannot" skills/sprint/SKILL.md`, and
+`for t in tests/*.test.sh; do "$t" || …; done` (every file reports).
+AC digest: `./next --ac-digest 0265 --check` → `0265: ac_digest matches`.
+Tree: `git status --porcelain` empty at Step 2 and after the last check. Dirty set empty: not advisory.
+
+| Item | How checked | Evidence set | Result |
+|---|---|---|---|
+| AC1 (Step 8 backlog-write bullet is a default with FR1's exception) | read Step 8 | `skills/sprint/SKILL.md:1022-1072` | pass: opening paragraph states the cost reason and exception; bullet *Backlog writes go to a stage by default, and parking findings is always its own* with the small-write exception |
+| AC1 (no sentence outside FR2 forbids an action outright) | wider grep above, every hit classified | `skills/sprint/SKILL.md` | pass: the three prior failures (old 54, 436, 615) now read *By default … ; … it makes anyway/itself*; remaining hits are FR2 (957, 1033-1040), escalations (12, 358, 1018, 1058-1059), mechanism or correctness (82, 206, 301, 346, 356, 432, 485, 553, 562-577, 686, 710, 756, 944, 1127) or statements of fact |
+| AC2 (FR2 harmful set hard) | read | `skills/sprint/SKILL.md:1031-1040` | pass: gated push, version bump/install/restart, deleting work, all *never* |
+| AC2 (FR3 ask-after-the-sprint route) | read | `skills/sprint/SKILL.md` Step 8, *When it is unsure* | pass |
+| AC3 (suite green) | every file, each reporting | `tests/*.test.sh` | pass: `files=52 red=0` |
+| AC3 (suite can go red) | mutation `once per run` → `ONCE-PER-RUN-MUTATED` (3 occurrences, diff non-empty), ran `tests/sprint.test.sh`, restored by path | `tests/sprint.test.sh`, `skills/sprint/SKILL.md` | red, exit 1 (`FAIL AC6 — the skill does not state that the findings gate fires once per run`); control after restore `386 passed, 0 failed, 0 skipped` |
+| AC3 (prose guards deleted, not re-anchored) | read `4e478a8`'s and `382be5a`'s diffs to `tests/sprint.test.sh` | `tests/sprint.test.sh` | pass: AC12 and 0176 AC3 guards deleted this round (three earlier), each replaced by a comment naming 0265, no new guard |
+| AC1/AC2 guarding | by design no committed guard (*No new guard greps prose*) | — | judged by a reviewer, unguarded on purpose |
+| NFRs | none declared; always-on: prose only, no log field, egress, auth or UI | `skills/sprint/SKILL.md` | n/a |
+
+Copy executed: the repo copy is the authority; this session ran the installed verify 0.9.56, and
+nothing here executed the sprint skill under test.

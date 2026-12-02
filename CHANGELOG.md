@@ -15,6 +15,7 @@ the release session, because only a whole-release view can say it.
 ## Unreleased
 
 - `prototype` publishes a level 1 or 2 build as an artifact as well as writing the HTML file, by default, from a copy adapted to the viewer's limits, and republishes it to the same link on every change. The artifact starts private and the tool cannot widen it, so the report asks the user to set Share to their organization and never claims it is open until it has read it back. Level 3 builds get no artifact.
+- The sprint supervisor treats its hand-off rules as cost defaults rather than bans: a change small enough for one call, or one at the end of a sprint, it makes itself, and when unsure it parks a finding asking the person; only a gated push, a release action and deleting work stay absolute (0265).
 
 ## 0.9.56 — 2026-12-01
 
