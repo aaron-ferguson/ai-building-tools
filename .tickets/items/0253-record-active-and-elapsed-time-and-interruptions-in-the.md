@@ -2,8 +2,8 @@
 id: "0253"
 title: Record active and elapsed time and interruptions in the sprint ledger, and estimate them
 type: chore
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 size: m
@@ -17,10 +17,11 @@ expects:
   - tests/sprint-ledger.test.sh
   - skills/sprint/SKILL.md
   - tests/sprint.test.sh
-claimed_by: "06c4"
-claimed_at: 2026-12-02T02:15:49Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=bc4e711d AC2=97488ec2 AC3=6da60e10 AC4=f74ff1ae AC5=b430a22c
+closed: 2026-12-02
 ---
 
 ## Problem
@@ -78,19 +79,19 @@ half is not:
 
 ## Acceptance criteria
 
-- [ ] AC1 — *(was 0164 AC1)* Given a fixture run log with a first event at 00:00, `limit_hit` at 00:30, `resumed` at
+- [x] AC1 — *(was 0164 AC1)* Given a fixture run log with a first event at 00:00, `limit_hit` at 00:30, `resumed` at
   01:30 and a last event at 01:40, when `record` runs, then the block reads `active_min` 40,
   `elapsed_min` 100, `interruptions` 1. Red: today's single `wall_clock_min` 100.
-- [ ] AC2 — *(was 0164 AC2)* Given a run log with an event at 00:00, a `limit_hit` at 00:20 and a
+- [x] AC2 — *(was 0164 AC2)* Given a run log with an event at 00:00, a `limit_hit` at 00:20 and a
   last event at 00:30, with no `resumed`, when `record` runs, then `active_min` is 20 and
   `interruptions` is 1. Red: an unmatched `limit_hit` ignored gives `active_min` 30.
-- [ ] AC3 — *(was 0164 AC3)* Given a `LEDGER.md` with one legacy block (`wall_clock_min` 60 over 2 tickets) and one new
+- [x] AC3 — *(was 0164 AC3)* Given a `LEDGER.md` with one legacy block (`wall_clock_min` 60 over 2 tickets) and one new
   block (`active_min` 20, `elapsed_min` 50 over 1 ticket), when `estimate --tickets 2` runs, then
   `elapsed_min` is 73 ((60 + 50) / 3 × 2) and `active_min` is 40 (20 / 1 × 2). Red: the legacy block
   ignored prints `elapsed_min` 100; the legacy figure read as active prints `active_min` 53.
-- [ ] AC4 — *(was 0164 AC4)* Given a ledger holding no `interruptions` figure, when `estimate` runs, then its
+- [x] AC4 — *(was 0164 AC4)* Given a ledger holding no `interruptions` figure, when `estimate` runs, then its
   `interruptions` line reads `no-prior`. Red: an invented default.
-- [ ] AC5 — *(was 0164 AC5)* Given `skills/sprint/SKILL.md`, when `tests/sprint.test.sh` runs, then it contains
+- [x] AC5 — *(was 0164 AC5)* Given `skills/sprint/SKILL.md`, when `tests/sprint.test.sh` runs, then it contains
   `--estimate-active` and no `--estimate-wall`. Red: the old invocation left in place.
 
 

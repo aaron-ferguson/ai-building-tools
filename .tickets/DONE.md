@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0253 | Record active and elapsed time and interruptions in the sprint ledger, and estimate them | chore | unit | 2026-12-02 | [items/0253-record-active-and-elapsed-time-and-interruptions-in-the.md](items/0253-record-active-and-elapsed-time-and-interruptions-in-the.md) |
 | 0265 | Reword sprint's supervisor absolutes as soft defaults, keeping hard wording only for harmful actions | feature | verify | 2026-12-02 | [items/0265-reword-sprint-s-supervisor-absolutes-as-soft-defaults.md](items/0265-reword-sprint-s-supervisor-absolutes-as-soft-defaults.md) |
 | 0261 | Refuse the four false-green mutation shapes a consumer's verify passes hit | bug | verify | 2026-12-01 | [items/0261-refuse-the-four-false-green-mutation-shapes-a-consumer-s.md](items/0261-refuse-the-four-false-green-mutation-shapes-a-consumer-s.md) |
 | 0263 | Assign each acceptance criterion only to a slice and a stage that can discharge it | bug | verify | 2026-12-01 | [items/0263-assign-each-acceptance-criterion-only-to-a-slice-and-a-stage.md](items/0263-assign-each-acceptance-criterion-only-to-a-slice-and-a-stage.md) |
