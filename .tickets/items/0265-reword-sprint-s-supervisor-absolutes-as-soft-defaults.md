@@ -125,3 +125,57 @@ cost rule, and a cost rule is a judgement, not a ban.
   guard greps prose*; the QA plan asks for none).
 - No `CHANGELOG.md` `## Unreleased` note was written: it is outside this ticket's `expects:`, and a
   behaviour note for the next release is still owed for both 0265 and 0253's flag rename.
+
+### Verify, 2026-12-02 (run-20261202T003646Z, at `6aef520`) — FAIL, back to develop
+
+- **AC1 fails on three sentences the QA plan's grep cannot see**, because they say "do not" or
+  "never automatic", not one of the four grep words. Each forbids the supervisor an action outright.
+  Each gives the supervisor's own cost as its reason, not harm. So each falls in FR1's class (a
+  non-harmful prohibition whose reason is context cost), lies outside the FR2 set, and was not
+  reworded:
+  - `skills/sprint/SKILL.md:53-54`: *"The report turn is conditional on a state change, never
+    automatic."* (reason: turns times floor).
+  - `skills/sprint/SKILL.md:436`: *"Stay answerable while a stage runs, and do not poll."* (reason:
+    "a turn … costs a full floor").
+  - `skills/sprint/SKILL.md:615`: *"Do not re-probe these"* (reason: three probes already
+    recorded, so a re-probe only spends).
+  **The constraint:** each of the three becomes a default with its reason and FR1's exception, the
+  way Step 8's defaults are written. AC1 says "no sentence", so the sweep is every prohibition form,
+  not the QA plan's four words. Re-run a wider grep (`do not|don't|may not|never|must not|forbid|refuse`)
+  before handing back. No other sentence failed, under the reading below.
+- **How AC1 was read, so the next pass does not re-divide it.** FR1 scopes the rewording to a
+  prohibition whose breach is not harmful, reworded "with its reason (the supervisor's context
+  cost)". Rules whose reason is correctness (a wrong dispatch, a lost capture, an inferred verdict,
+  routing on rank, the gate's independence at 430) or effectiveness (557, never downgrade a model)
+  are not that class. Neither are escalations (*Out of scope*). I agree with develop's classification
+  of every grep hit, and I add 344, 430, 471, 484, 702, 936 and 1119 (concurrency, correctness or
+  escalation) as checked and not FR1's class. *Deleting work* read to cover breaking a lock and taking
+  over a claim (develop's one judgement) is accepted: both destroy a live session's in-flight work.
+- AC2 and AC3 passed and are not the reason for the hand-back. They are re-checked on re-entry,
+  because a tick is never carried over.
+
+## QA evidence
+
+Conventions: ../ai-building-conventions (resolved from `.tickets/config.yml` `conventions.path`)
+Level: `verify` (frontmatter; the QA plan agrees). Commands run verbatim:
+`grep -n -i -E 'never|must not|forbid|refuse' skills/sprint/SKILL.md`, a wider
+`grep -n -i -E "may not|…|do not|don't|…" skills/sprint/SKILL.md`, and
+`for t in tests/*.test.sh; do "$t" || true; done` (`unit_by_file`, every file reports).
+AC digest: `./next --ac-digest 0265 --check` → `0265: ac_digest matches`.
+Tree: `git status --porcelain` was empty at Step 2 and again after the last check. Dirty set: empty,
+so this verdict is not advisory.
+
+| Item | How checked | Evidence set | Result |
+|---|---|---|---|
+| AC1 (Step 8 backlog-write bullet is a default with FR1's exception) | read Step 8, lines 1014-1070 | `skills/sprint/SKILL.md` | pass: lines 1062-1067 |
+| AC1 (no sentence outside FR2 forbids the supervisor an action outright) | QA plan grep (88 hits) plus a wider prohibition grep, each hit classified | `skills/sprint/SKILL.md` | **FAIL**: lines 54, 436, 615 are cost-reasoned outright prohibitions, not reworded |
+| AC2 (FR2 harmful set still hard) | read | `skills/sprint/SKILL.md:1025-1032` | pass: gated push, bump/install/restart and deleting work, all "never" |
+| AC2 (FR3 ask-after-the-sprint route) | read | `skills/sprint/SKILL.md:1068-1070` | pass |
+| AC3 (suite green) | `unit_by_file` over all files | `tests/*.test.sh` | pass: 52 of 52 files exit 0 |
+| AC3 (suite can go red) | mutation: `once per run` → `ONCE-PER-RUN-MUTATED` in `skills/sprint/SKILL.md`, ran `tests/sprint.test.sh`, restored by path | `tests/sprint.test.sh` | red, exit 1 (`FAIL AC6 — … fires once per run`); control after restore `388 passed, 0 failed, 0 skipped` |
+| AC3 (prose guard deleted, not re-anchored) | read `382be5a`'s diff to `tests/sprint.test.sh` | `tests/sprint.test.sh` | pass: three guards deleted, each with a comment naming 0265, no replacement |
+| AC1/AC2 guarding | by design no committed guard (*No new guard greps prose*) | — | judged by a reviewer, unguarded on purpose |
+| NFRs | the item declares none. Always-on: the change is prose only, adds no log field, egress, auth or UI | `skills/sprint/SKILL.md` | n/a |
+
+Copy executed: the repo copy is the authority. This session ran the installed verify 0.9.56, and the
+change under test is the repo's sprint skill, which nothing here executed.
