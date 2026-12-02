@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.57 — 2026-12-02
+
 - `prototype` publishes a level 1 or 2 build as an artifact as well as writing the HTML file, by default, from a copy adapted to the viewer's limits, and republishes it to the same link on every change. The artifact starts private and the tool cannot widen it, so the report asks the user to set Share to their organization and never claims it is open until it has read it back. Level 3 builds get no artifact.
 - The sprint supervisor treats its hand-off rules as cost defaults rather than bans: a change small enough for one call, or one at the end of a sprint, it makes itself, and when unsure it parks a finding asking the person; only a gated push, a release action and deleting work stay absolute (0265).
 - The sprint ledger now records active time, elapsed time and interruptions as separate figures. A session-limit wait (from `limit_hit` to `resumed`, or to the last event when no `resumed` follows) counts as elapsed time but not as active time. `estimate` forecasts all three from history, or labels them `no prior`. Older `wall_clock_min` blocks are read as elapsed time. `record` now takes `--estimate-active`, `--estimate-elapsed` and `--estimate-interruptions` in place of `--estimate-wall` (0253).
