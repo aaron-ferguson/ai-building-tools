@@ -79,14 +79,25 @@ import datetime, json, os, re, sys, glob
 # A 5-minute cache write is 1.25x input and a 1-hour write 2x, on every model listed. Every model a
 # stage session has actually run on belongs here: an unlisted one is an UNPRICED turn, and
 # run-20260913T034946Z recorded USD 0.00 for two real sessions on sonnet-4-6.
+# claude-sonnet-5-5 and both claude-haiku-5-5 tiers (0254): Anthropic's published pricing page, the
+# Pricing row of the claude-api skill's shared/live-sources.md, read 2026-12-02. Its Model pricing
+# table gives Sonnet 5.5 cache hits at 0.05x input (USD 0.10 against 2.00), and Haiku 5.5 two rows:
+# prompts up to 100,000 tokens at 0.10 in / 0.50 out / 0.01 cache hit, and over 100,000 at 0.50 /
+# 2.50 / 0.05. Its "Long context pricing" section defines the prompt as all input tokens, cache
+# reads and cache writes included, each request priced on its own; its 5-minute and 1-hour write
+# columns are 1.25x and 2x input for both models, as for every model below.
+# A TIERED entry is a tuple of (prompt ceiling, input, output, cache read) tiers, ceiling inclusive
+# and None on the last; a flat entry is the bare (input, output, cache read).
 RATES = {
     "claude-opus-5-5":   (4.00, 20.00, 0.20),
     "claude-opus-5":     (5.00, 25.00, 0.50),
     "claude-opus-4-8":   (5.00, 25.00, 0.50),
     "claude-opus-4-7":   (5.00, 25.00, 0.50),
     "claude-opus-4-6":   (5.00, 25.00, 0.50),
+    "claude-sonnet-5-5": (2.00, 10.00, 0.10),
     "claude-sonnet-5":   (2.00, 10.00, 0.20),
     "claude-sonnet-4-6": (3.00, 15.00, 0.30),
+    "claude-haiku-5-5":  ((100_000, 0.10, 0.50, 0.01), (None, 0.50, 2.50, 0.05)),
     "claude-haiku-4-5":  (1.00, 5.00, 0.10),
 }
 # Transcripts record some models with a snapshot date (claude-haiku-4-5-20251001) where the table
@@ -134,16 +145,29 @@ def text_of(content):
     return ""
 
 
+def tiers_of(rates):
+    """A RATES entry as its tiers, (prompt ceiling or None, input, output, cache read) each."""
+    if isinstance(rates[0], tuple):
+        return list(rates)
+    return [(None,) + tuple(rates)]
+
+
 def cost_of(usage, model):
     """(total, output-only) cost in dollars, or None on a model with no published rate."""
     rates = RATES.get(model) or RATES.get(DATE_SUFFIX.sub("", model or ""))
     if rates is None:
         return None
-    inp, outp, cache_read = rates
     creation = usage.get("cache_creation") or {}
     w1h = creation.get("ephemeral_1h_input_tokens", 0) or 0
     w5m = creation.get("ephemeral_5m_input_tokens", 0) or 0
     total_creation = usage.get("cache_creation_input_tokens", 0) or 0
+    # The tier is chosen by the whole prompt, cache reads and writes included: a turn of 1,000 new
+    # tokens over a 120,000-token cached context is a long prompt, priced as one.
+    prompt = ((usage.get("input_tokens", 0) or 0) + (usage.get("cache_read_input_tokens", 0) or 0)
+              + max(total_creation, w1h + w5m))
+    tiers = tiers_of(rates)
+    _, inp, outp, cache_read = next(
+        (t for t in tiers if t[0] is None or prompt <= t[0]), tiers[-1])
     # Where the split is absent, price the whole write at the cheaper 5-minute rate: a harvest
     # should understate a cost it cannot see rather than invent the expensive half.
     if w1h + w5m == 0:
@@ -572,9 +596,23 @@ print("RANGE %s to %s" % (min(totals["days"]) if totals["days"] else "none",
                           max(totals["days"]) if totals["days"] else "none"))
 # Derived, never restated: a literal here once named "opus 5" for a run that used only a model the
 # table did not carry, so the header and the pricing disagreed with nothing to say so (0192).
+def rate_label(model, tiers):
+    """One header clause per tier; a tiered model's clauses name the prompt size each covers."""
+    out, floor = [], None
+    for ceiling, inp, outp, read in tiers:
+        clause = "%s in %.2f out %.2f cache read %.2f" % (model, inp, outp, read)
+        if ceiling is not None:
+            clause += " up to %d prompt tokens" % ceiling
+        elif floor is not None:
+            clause += " above %d prompt tokens" % floor
+        out.append(clause)
+        floor = ceiling
+    return out
+
+
 print("RATES per million: "
-      + ", ".join("%s in %.2f out %.2f cache read %.2f" % (model, inp, outp, read)
-                  for model, (inp, outp, read) in RATES.items())
+      + ", ".join(clause for model, rates in RATES.items()
+                  for clause in rate_label(model, tiers_of(rates)))
       + ", cache write %sx in at 5m and %sx at 1h" % (CACHE_WRITE_5M_MULT, CACHE_WRITE_1H_MULT))
 print("")
 print("%-10s| %6s | %7s | %10s | %8s | %12s | %10s"

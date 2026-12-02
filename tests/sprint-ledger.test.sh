@@ -1342,12 +1342,13 @@ esac
 
 echo "0186 AC3 — an all-priced harvest is byte-for-byte what it was before 0186"
 # Golden output of the pre-0186 script over the FR3 store above, captured at e830d00. The RATES
-# line alone was re-captured by 0192, whose AC8 derives it from the table; every other line is
+# line alone was re-captured by 0192, whose AC8 derives it from the table, and again by 0254, which
+# added claude-sonnet-5-5 and the two claude-haiku-5-5 tiers to that table; every other line is
 # the e830d00 capture unchanged, and that is what this case still proves.
 cat > "$FIX/golden-0186.txt" <<'GOLDEN'
 HARVEST of 3 sessions
 RANGE 2026-09-06 to 2026-09-06
-RATES per million: claude-opus-5-5 in 4.00 out 20.00 cache read 0.20, claude-opus-5 in 5.00 out 25.00 cache read 0.50, claude-opus-4-8 in 5.00 out 25.00 cache read 0.50, claude-opus-4-7 in 5.00 out 25.00 cache read 0.50, claude-opus-4-6 in 5.00 out 25.00 cache read 0.50, claude-sonnet-5 in 2.00 out 10.00 cache read 0.20, claude-sonnet-4-6 in 3.00 out 15.00 cache read 0.30, claude-haiku-4-5 in 1.00 out 5.00 cache read 0.10, cache write 1.25x in at 5m and 2.0x at 1h
+RATES per million: claude-opus-5-5 in 4.00 out 20.00 cache read 0.20, claude-opus-5 in 5.00 out 25.00 cache read 0.50, claude-opus-4-8 in 5.00 out 25.00 cache read 0.50, claude-opus-4-7 in 5.00 out 25.00 cache read 0.50, claude-opus-4-6 in 5.00 out 25.00 cache read 0.50, claude-sonnet-5-5 in 2.00 out 10.00 cache read 0.10, claude-sonnet-5 in 2.00 out 10.00 cache read 0.20, claude-sonnet-4-6 in 3.00 out 15.00 cache read 0.30, claude-haiku-5-5 in 0.10 out 0.50 cache read 0.01 up to 100000 prompt tokens, claude-haiku-5-5 in 0.50 out 2.50 cache read 0.05 above 100000 prompt tokens, claude-haiku-4-5 in 1.00 out 5.00 cache read 0.10, cache write 1.25x in at 5m and 2.0x at 1h
 
 SKILL     | SESSNS |   TURNS |   COST USD | USD/TURN |  CONTEXT TOK |   CTX/TURN
 queue     |      1 |       1 |      20.00 |  20.0000 |            0 |          0
@@ -1635,6 +1636,80 @@ else
     *) bad "0192 AC8 — the header did not follow an edit to RATES: ${R192_EDIT:-none}" ;;
   esac
 fi
+
+# --- 0254 — claude-sonnet-5-5 and claude-haiku-5-5 are priced, Haiku 5.5 by its prompt size -------
+#
+# Every turn on either model was UNPRICED. Haiku 5.5 is the one model with two price tiers: a prompt
+# (input + cache read + cache write) of 100,000 tokens or fewer, and one above. Each fixture is a
+# single turn, so the TOTAL row's USD/TURN column (four places) IS that turn's price.
+mk_usage_turn() { # <model id> <input> <cache read> <output>
+  printf '{"type":"user","timestamp":"2026-11-29T09:02:00.000Z","message":{"role":"user","content":"<command-name>/ai-building-tools:develop</command-name>"}}\n'
+  printf '{"type":"assistant","timestamp":"2026-11-29T09:03:00.000Z","message":{"id":"msg_0254","model":"%s","content":[{"type":"text","text":"SENTINELPROSE"}],"usage":{"input_tokens":%s,"cache_read_input_tokens":%s,"cache_creation_input_tokens":0,"output_tokens":%s}}}\n' "$1" "$2" "$3" "$4"
+}
+priced_254() { # <store name> <model id> <input> <cache read> <output> -> the TOTAL row, or the UNPRICED line
+  mkdir -p "$FIX/$1"
+  mk_usage_turn "$2" "$3" "$4" "$5" > "$FIX/$1/$SID_DEV.jsonl"
+  "$HARVEST" "$FIX/$1" 2>&1 | grep -E '^TOTAL|UNPRICED' || true
+}
+expect_254() { # <label> <row> <wanted substring>
+  case "$2" in
+    *UNPRICED*) bad "0254 $1 — the turn was counted unpriced: $2" ;;
+    *"$3"*) ok "$1" ;;
+    *) bad "0254 $1 — wanted '$3' in the TOTAL row, got: ${2:-no TOTAL row}" ;;
+  esac
+}
+# The exact price, past the four places any printed column carries: cost_of() itself, lifted out of
+# the script's Python by its syntax tree (imports, UPPER-CASE constants and functions only, so none
+# of the script's top-level run executes). AC4's 0.0500005 cannot be read off any printed column.
+cost_254() { # <model id> <input> <cache read> <output>
+  python3 - "$HARVEST" "$@" <<'PY'
+import ast, sys
+src = open(sys.argv[1]).read().split("<<'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+keep = [n for n in ast.parse(src).body
+        if isinstance(n, (ast.Import, ast.ImportFrom, ast.FunctionDef))
+        or (isinstance(n, ast.Assign) and all(isinstance(t, ast.Name) and t.id.isupper() for t in n.targets))]
+ns = {}
+exec(compile(ast.Module(body=keep, type_ignores=[]), "harvest-usage", "exec"), ns)
+inp, read, out = (int(a) for a in sys.argv[3:6])
+c = ns["cost_of"]({"input_tokens": inp, "cache_read_input_tokens": read, "output_tokens": out}, sys.argv[2])
+print("unpriced" if c is None else "%.7f" % c[0])
+PY
+}
+
+echo "0254 AC1 — a claude-sonnet-5-5 turn prices at 2.00 in, 10.00 out, 0.10 cache read"
+# 12.20 is cache read at the 0.1x most models get; UNPRICED is the missing entry.
+expect_254 "AC1: 1M each of input, output and cache read totals USD 12.10" \
+  "$(priced_254 store-0254-s55 claude-sonnet-5-5 1000000 1000000 1000000)" " 12.10 |"
+
+echo "0254 AC2/AC3/AC5/AC6 — a claude-haiku-5-5 turn is priced at the tier its prompt falls in"
+expect_254 "AC2: 50,000 in and 10,000 out is the short tier, USD 0.0100" \
+  "$(priced_254 store-0254-h-short claude-haiku-5-5 50000 0 10000)" " 0.0100 |"
+expect_254 "AC3: 150,000 in and 10,000 out is the long tier, USD 0.1000" \
+  "$(priced_254 store-0254-h-long claude-haiku-5-5 150000 0 10000)" " 0.1000 |"
+# Short tier would be 0.0013 (1,000 x 0.10 + 120,000 x 0.01); long is 0.0065 (x 0.50, x 0.05).
+expect_254 "AC5: 1,000 in plus 120,000 cache read is the long tier, USD 0.0065" \
+  "$(priced_254 store-0254-h-read claude-haiku-5-5 1000 120000 0)" " 0.0065 |"
+expect_254 "AC6: AC2's turn under claude-haiku-5-5-20261001 prices as AC2's, USD 0.0100" \
+  "$(priced_254 store-0254-h-dated claude-haiku-5-5-20261001 50000 0 10000)" " 0.0100 |"
+
+echo "0254 AC4 — the tier boundary: a prompt of exactly 100,000 is short, 100,001 is long"
+C254_AT="$(cost_254 claude-haiku-5-5 100000 0 0)"
+C254_OVER="$(cost_254 claude-haiku-5-5 100001 0 0)"
+[ "$C254_AT" = "0.0100000" ] && ok "100,000 input tokens price at USD 0.0100" \
+  || bad "0254 AC4 — 100,000 input tokens: wanted 0.0100000, got ${C254_AT:-nothing}"
+[ "$C254_OVER" = "0.0500005" ] && ok "100,001 input tokens price at USD 0.0500005" \
+  || bad "0254 AC4 — 100,001 input tokens: wanted 0.0500005, got ${C254_OVER:-nothing}"
+
+echo "0254 AC7 — the RATES header names claude-sonnet-5-5 and both claude-haiku-5-5 tiers"
+R254="$("$HARVEST" "$FIX/store" 2>&1 | grep '^RATES per million:' || true)"
+for want in "claude-sonnet-5-5 in 2.00 out 10.00 cache read 0.10" \
+            "claude-haiku-5-5 in 0.10 out 0.50 cache read 0.01 up to 100000 prompt tokens" \
+            "claude-haiku-5-5 in 0.50 out 2.50 cache read 0.05 above 100000 prompt tokens"; do
+  case "$R254" in
+    *"$want"*) ok "the header carries: $want" ;;
+    *) bad "0254 AC7 — the header lacks '$want': ${R254:-none}" ;;
+  esac
+done
 
 # --- 0192 AC1 — a gate, ratio or design line over unpriced sessions never reads USD 0.00 ---------
 # run-20260925T203345Z: the usd row said unpriced and every GATE, RATIO and DESIGN line beneath it
