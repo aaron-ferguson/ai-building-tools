@@ -2,8 +2,8 @@
 id: "0265"
 title: Reword sprint's supervisor absolutes as soft defaults, keeping hard wording only for harmful actions
 type: feature
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -15,11 +15,9 @@ blocked_by: []
 relates: []
 expects:
   - skills/sprint/SKILL.md
-claimed_by: "d495"
-claimed_at: 2026-12-02T01:28:41Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/sprint/SKILL.md
-  - tests/sprint.test.sh
 slice:
 ac_digest: AC1=2a60c44e AC2=914ee54a AC3=53caeeb7
 ---
