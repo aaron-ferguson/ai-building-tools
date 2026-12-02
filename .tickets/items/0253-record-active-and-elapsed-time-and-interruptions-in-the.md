@@ -172,3 +172,17 @@ half is not:
 - Existing guards that pinned `wall_clock_min` / `--estimate-wall` (0135 AC2/AC3/FR2, 0175 AC7,
   0192 AC4, the FR8 exception) were **falsified** by this ticket, not exposed, and were moved onto
   `elapsed_min`/`active_min` and the three new flags.
+
+### Re-develop, 2026-12-02 (develop, run-20261202T003646Z, token 3c37) — AC2 confirmed
+
+- **No code change this leg.** `tests/sprint-ledger.test.sh` case *0253 AC2* (lines ~2415–2430)
+  already carries the stamped fixture verbatim: event 00:00, `limit_hit` 00:20, last event 00:30,
+  no `resumed`; it asserts `active_min` 20 and `interruptions` 1.
+- **Red-then-green, run** against committed HEAD `07985ca`: in `active_times()` of
+  `tools/sprint-ledger.sh`, the tail `if hit is not None: waited += (last - hit)...` was replaced
+  with `pass` (the AC's red: an unmatched `limit_hit` ignored). The file was reported
+  `0253 AC2 -- active_min actual is '30', expected 20`, 361 passed / 1 failed, which is exactly the
+  figure the AC's red names. Restored with `git checkout --` (the file was clean at HEAD) → 362 passed / 0 failed.
+  AC2's `interruptions` half was proved by the earlier leg's *interruption not counted* mutation
+  (run, recorded above).
+- **Whole suite (`tests/*.test.sh`), run** on a clean `git status` at `07985ca`: every file green.
