@@ -594,8 +594,6 @@ if unpriced_models:
 print(header)
 print("RANGE %s to %s" % (min(totals["days"]) if totals["days"] else "none",
                           max(totals["days"]) if totals["days"] else "none"))
-# Derived, never restated: a literal here once named "opus 5" for a run that used only a model the
-# table did not carry, so the header and the pricing disagreed with nothing to say so (0192).
 def rate_label(model, tiers):
     """One header clause per tier; a tiered model's clauses name the prompt size each covers."""
     out, floor = [], None
@@ -610,6 +608,8 @@ def rate_label(model, tiers):
     return out
 
 
+# Derived, never restated: a literal here once named "opus 5" for a run that used only a model the
+# table did not carry, so the header and the pricing disagreed with nothing to say so (0192).
 print("RATES per million: "
       + ", ".join(clause for model, rates in RATES.items()
                   for clause in rate_label(model, tiers_of(rates)))
