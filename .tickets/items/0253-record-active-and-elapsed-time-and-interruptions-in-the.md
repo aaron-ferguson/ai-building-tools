@@ -3,7 +3,7 @@ id: "0253"
 title: Record active and elapsed time and interruptions in the sprint ledger, and estimate them
 type: chore
 next: queue
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 size: m
@@ -17,8 +17,8 @@ expects:
   - tests/sprint-ledger.test.sh
   - skills/sprint/SKILL.md
   - tests/sprint.test.sh
-claimed_by:
-claimed_at:
+claimed_by: "38ad"
+claimed_at: 2026-12-02T01:38:41Z
 touches:
 ac_digest: AC1=bc4e711d AC2=a0b9d741 AC3=6da60e10 AC4=f74ff1ae AC5=b430a22c
 ---
