@@ -2,8 +2,8 @@
 id: "0253"
 title: Record active and elapsed time and interruptions in the sprint ledger, and estimate them
 type: chore
-next: queue
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 size: m
@@ -17,10 +17,10 @@ expects:
   - tests/sprint-ledger.test.sh
   - skills/sprint/SKILL.md
   - tests/sprint.test.sh
-claimed_by: "38ad"
-claimed_at: 2026-12-02T01:38:41Z
+claimed_by:
+claimed_at:
 touches:
-ac_digest: AC1=bc4e711d AC2=a0b9d741 AC3=6da60e10 AC4=f74ff1ae AC5=b430a22c
+ac_digest: AC1=bc4e711d AC2=97488ec2 AC3=6da60e10 AC4=f74ff1ae AC5=b430a22c
 ---
 
 ## Problem
@@ -81,9 +81,9 @@ half is not:
 - [ ] AC1 — *(was 0164 AC1)* Given a fixture run log with a first event at 00:00, `limit_hit` at 00:30, `resumed` at
   01:30 and a last event at 01:40, when `record` runs, then the block reads `active_min` 40,
   `elapsed_min` 100, `interruptions` 1. Red: today's single `wall_clock_min` 100.
-- [ ] AC2 — *(was 0164 AC2)* Given a run log with events at 00:00 and 00:20 and a last event that is a `limit_hit` at
-  00:30, when `record` runs, then `active_min` is 20 and `interruptions` is 1. Red: an unmatched
-  `limit_hit` ignored.
+- [ ] AC2 — *(was 0164 AC2)* Given a run log with an event at 00:00, a `limit_hit` at 00:20 and a
+  last event at 00:30, with no `resumed`, when `record` runs, then `active_min` is 20 and
+  `interruptions` is 1. Red: an unmatched `limit_hit` ignored gives `active_min` 30.
 - [ ] AC3 — *(was 0164 AC3)* Given a `LEDGER.md` with one legacy block (`wall_clock_min` 60 over 2 tickets) and one new
   block (`active_min` 20, `elapsed_min` 50 over 1 ticket), when `estimate --tickets 2` runs, then
   `elapsed_min` is 73 ((60 + 50) / 3 × 2) and `active_min` is 40 (20 / 1 × 2). Red: the legacy block
@@ -155,6 +155,18 @@ half is not:
   limit_hit to resumed`), as the 2026-10-10 retro note asked. **`stage_killed`→`resumed` windows
   are not subtracted**: the 2026-10-24 note suggests it, but FR1 names `limit_hit` only, so it
   stays out of scope here.
+
+### Re-specified, 2026-12-02 (queue, run-20261202T003646Z)
+
+- **The code at `6260122` is right and stays**; AC1, AC3–AC5 are untouched. **AC2 repaired, not
+  narrowed:** its fixture put the unmatched `limit_hit` last, so FR1's rule (an unmatched
+  `limit_hit` runs to the last event) subtracts nothing and could not be told from its absence.
+  The `limit_hit` now sits at 00:20 before a last event at 00:30, so the rule gives 20 and the red
+  gives 30 — develop's proposed text, adopted verbatim in substance. The outcome asserted (an
+  unmatched wait is subtracted, the stop is counted) is unchanged. AC2 stays unticked.
+- **Routing: `develop`**, as the dispatch directs: `tests/sprint-ledger.test.sh` case *0253 AC2*
+  is already built to this fixture, so the leg confirms it red-then-green against the stamped
+  criterion and hands to `verify`.
 - Existing guards that pinned `wall_clock_min` / `--estimate-wall` (0135 AC2/AC3/FR2, 0175 AC7,
   0192 AC4, the FR8 exception) were **falsified** by this ticket, not exposed, and were moved onto
   `elapsed_min`/`active_min` and the three new flags.
