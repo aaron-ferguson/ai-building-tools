@@ -15,6 +15,10 @@ the release session, because only a whole-release view can say it.
 ## Unreleased
 - **`tools/harvest-usage.sh` now prices `claude-sonnet-5-5` and `claude-haiku-5-5` turns** instead of counting them `UNPRICED` (0254). Sonnet 5.5 is USD 2.00 in, 10.00 out and 0.10 cache read. Haiku 5.5 is priced by the turn's whole prompt (input plus cache read plus cache write): 100,000 tokens or fewer at 0.10 / 0.50 / 0.01, above that at 0.50 / 2.50 / 0.05. The `RATES per million:` header names both Haiku tiers. `tools/cost-by-category.sh` keeps its own rate table and does not price either model yet.
 
+### Did not change
+
+No skill changed: every stage, `./next`, the backlog scripts and `tools/sprint-ledger.sh` behave as in 0.9.57. Turns on every model priced before are priced at the same rates.
+
 ## 0.9.57 — 2026-12-02
 
 - `prototype` publishes a level 1 or 2 build as an artifact as well as writing the HTML file, by default, from a copy adapted to the viewer's limits, and republishes it to the same link on every change. The artifact starts private and the tool cannot widen it, so the report asks the user to set Share to their organization and never claims it is open until it has read it back. Level 3 builds get no artifact.
