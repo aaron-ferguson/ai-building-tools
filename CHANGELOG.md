@@ -13,6 +13,9 @@ no `--note` — and leads with the behaviour; a ticket number in parentheses is 
 the release session, because only a whole-release view can say it.
 
 ## Unreleased
+
+## 0.9.58 — 2026-12-03
+
 - **`tools/harvest-usage.sh` now prices `claude-sonnet-5-5` and `claude-haiku-5-5` turns** instead of counting them `UNPRICED` (0254). Sonnet 5.5 is USD 2.00 in, 10.00 out and 0.10 cache read. Haiku 5.5 is priced by the turn's whole prompt (input plus cache read plus cache write): 100,000 tokens or fewer at 0.10 / 0.50 / 0.01, above that at 0.50 / 2.50 / 0.05. The `RATES per million:` header names both Haiku tiers. `tools/cost-by-category.sh` keeps its own rate table and does not price either model yet.
 
 ### Did not change
