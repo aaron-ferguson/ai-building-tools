@@ -591,3 +591,8 @@ Tier 2: stale vendored scripts break dispatches in every consuming project as re
 ## 2026-12-09 — retro hand-off U1 from Traitors-and-Allies (queue), after the open work
 
 Tier 4: an unsanctioned hand edit every develop session that widens scope; below the sprint-breaking rows.
+
+
+## 2026-12-09 — retro hand-off U4 from Traitors-and-Allies (queue), after the open work
+
+Tier 4: light-close tickets work today by an unstated accident; a decision clears it.

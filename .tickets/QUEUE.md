@@ -36,6 +36,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0267 | Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for | design | ready |  |
 | 0268 | Have sprint preflight compare a consuming project's backlog scripts with the installed release | develop | ready |  |
 | 0269 | Let a session widen touches: on the row it holds, with annotated paths kept whole | develop | ready |  |
+| 0270 | Decide where a close_by: develop guard citation lives so it leaves ac_digest alone | design | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
 the graph rather than this cache. Everything that *writes* it is governed by `CONCURRENCY.md` in
