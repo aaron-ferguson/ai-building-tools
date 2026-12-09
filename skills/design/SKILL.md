@@ -48,7 +48,12 @@ and *Lock every write to the backlog directory*). A pass that spends first and c
 reasoning over one ticket, and in a sprint it is a second design session dispatched onto the same row.
 **A `waiting` row whose person has answered is resumed with `./reopen <id> --resume` first**: `./claim`
 refuses it as `waiting`, and the by-hand status flip a session reached for instead is a write
-`CONCURRENCY.md` forbids.
+`CONCURRENCY.md` forbids. **The answered `## Waiting on` brief is then deleted, as the template says
+of it**: first move into *Notes & decisions* the person's answer, dated, and into the FRs anything
+the brief held that the decision still needs (a comparison an FR cites). Two resumed passes on one
+day each invented a different handling, a rename and a summary. **A brief answered in part** records
+the answered part as the decision (FRs, ACs, `ac_digest:`) and re-briefs only the open part, released
+`waiting` again; neither half waits for the other.
 
 Then read its **Open design question** section. That is the contract — answer *that*, not a broader topic
 you find more interesting. **A row with no such section** — 0180 arrived with its open decisions

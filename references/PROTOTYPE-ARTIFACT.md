@@ -9,6 +9,10 @@ Skip it only when the user says not to, or when the project's profile bars hosti
 service). A level 3 build is a component in a dev server, not a page, so it gets no artifact, and the
 report says so.
 
+- **An unattended session cannot publish.** In a `sprint`-dispatched `claude -p` stage the Artifact
+  tool's upload asks for an approval nobody can give, so the publish ends refused on every driven
+  run. There the repo file is the deliverable: record the refusal at the top of
+  `field-reference.md` where the URL would go, and report the publish as owed.
 - Call the Artifact tool's `quickstart` first (`intent: "other"`), then publish a **copy derived from
   the repo file**, never the repo file edited for the host. The copy is the same page minus what the
   host refuses: the tool wraps the page in its own document, so drop `<!DOCTYPE>`, `<html>`, `<head>`

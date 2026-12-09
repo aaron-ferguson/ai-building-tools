@@ -14,6 +14,12 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- **`design` deletes an answered `## Waiting on` brief on a resumed row**, after moving the person's answer into *Notes & decisions* and anything the decision still needs into the FRs; a brief answered in part records that part and re-briefs only the rest (retro 2026-12-09).
+- **`verify`'s gap test applies to ACs over prose only**: over code, a green mutation that changes the outcome the AC names is a gap (retro 2026-12-09).
+- **`sprint`'s re-develop prompt after a bounce names verify's pointer as the spec** and no longer summarises the verdict (retro 2026-12-09).
+- **A prototype in an unattended stage records the refused artifact publish in `field-reference.md`** and reports it owed, leaving the repo file as the deliverable (retro 2026-12-09).
+- **The item template asks a `## Waiting on` step that has a person run something to pin the branch and commit** and to ask for every red run's failure block, and says to append notes inside *Notes & decisions* rather than at end of file (retro 2026-12-09).
+
 ## 0.9.58 — 2026-12-03
 
 - **`tools/harvest-usage.sh` now prices `claude-sonnet-5-5` and `claude-haiku-5-5` turns** instead of counting them `UNPRICED` (0254). Sonnet 5.5 is USD 2.00 in, 10.00 out and 0.10 cache read. Haiku 5.5 is priced by the turn's whole prompt (input plus cache read plus cache write): 100,000 tokens or fewer at 0.10 / 0.50 / 0.01, above that at 0.50 / 2.50 / 0.05. The `RATES per million:` header names both Haiku tiers. `tools/cost-by-category.sh` keeps its own rate table and does not price either model yet.

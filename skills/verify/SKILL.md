@@ -276,6 +276,9 @@ phrase the AC names no longer occurs anywhere in that section after the mutation
 the AC's own words, verbatim, matched case-insensitively and whitespace-tolerantly;
 a different phrase stating the same concept does not stand in for them.
 Where the phrase survives elsewhere in the section, the outcome holds, and that is not a gap.
+**The gap test is for an AC over prose.** Over code the AC's phrase lives in the ticket, never in
+what was mutated, so the test has no reading: there a green mutation that changes the outcome the
+AC names is a gap.
 **A FAIL hand-back lists every gap under that test across all ACs, never a sample.**
 A re-entry verify reuses the prior table — `develop`'s in the build notes, or the last round's.
 A phrase the table omitted is reported as a table omission; verify never chooses a new way of dividing the sentences.

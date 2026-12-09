@@ -603,6 +603,8 @@ Every flag earns its place, and two of them are load-bearing in a way that is no
   re-separates a waived red from its own by hand, which is the cost the waiver exists to remove.
 - **A dispatch after a bounce carries verify's `detail` pointer for that ticket and the failed AC
   named from it** (Step 4), so the develop is pointed at the diagnosis rather than rediscovering it.
+  **It names the pointer as the spec and does not summarise the verdict**: a re-develop prompt that
+  restated a FAIL listing four gaps as "two AC11 clauses have no guard" built two of them.
   A bounce's `queue` prompt carries the same two, names the work as a re-specify of `<id>` that
   repairs the failed criteria and returns the row to `develop`, and says that where only a narrowing
   would make them meetable the session writes no criteria and hands off: `status: waiting`, `next:
