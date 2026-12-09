@@ -571,3 +571,8 @@ work, which is Value: nothing degrades if it waits.
 - **AC dischargeable by its slice and stage, directly below the gap-class row.** Tier 4: a stuck AC strands one ticket, it does not spread. Above 0128 on tie-breaker 4: size `s`, all projects.
 
 - **Conventions working-directory rung, below 0138.** Tier 5: unreproduced here, and the consumer doubts it still bites. At `next: design`, so it offers nothing to develop until decided.
+
+
+## 2026-12-09 — retro hand-off U7 from Traitors-and-Allies (queue), after the open work
+
+Tier 2: a stage killed mid-run by a wall-clock cap wastes the whole stage and the person directed the fix; first of the retro's rows, placed after the open work (supervisor's instruction).
