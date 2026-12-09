@@ -1,0 +1,90 @@
+---
+id: "0269"
+title: Let a session widen touches: on the row it holds, with annotated paths kept whole
+type: feature
+next: develop
+status: ready
+qa_level: unit
+close_by: verify
+qa_manual:
+size: m
+created: 2026-12-09
+source: agent (consuming project, via retro)
+parent:
+blocked_by: []
+relates: []
+expects:
+  - skills/queue/templates/claim
+  - tests/claim.test.sh
+  - references/CONCURRENCY.md  # Lock every write to the backlog directory
+  - skills/develop/SKILL.md  # Step 1, widen touches:
+claimed_by:
+claimed_at:
+touches:
+slice:
+ac_digest: AC1=8f6a6907 AC2=b8bc9676 AC3=d3a9011e AC4=d0cbf321 AC5=b9e3928a
+---
+
+## Problem
+
+From the retro hand-off `.tickets/runs/retro-to-queue-2026-12-09.md` in Traitors-and-Allies (sprint run-20261202T013757Z), two findings about the same command:
+
+**U1** — sources: develop 0061 S4 in the consuming project (2026-12-03, widened by hand in 23a4221) and
+develop 0265 in this repo (2026-12-02). Two sessions, two repos.
+
+> `develop` Step 1 says to widen `touches:` the moment the work reaches further. `./claim <id>
+> <token> --touches` refuses the session's own `in-progress` row ("not ready"), and
+> `CONCURRENCY.md` *Lock every write to the backlog directory* does not list it among the by-hand
+> writes, so the only route either session found is unsanctioned.
+
+**U2** — source: 0061 (fixed by hand in 97ceb2c), 2026-12-03.
+
+> `./claim <id> --touches 'path  # note'` — one argument, carrying the inline comment develop
+> Step 1 asks for — became six `touches:` entries (`#`, `transient`, …). There is no supported way
+> to annotate a `--touches` path.
+
+In `skills/queue/templates/claim`, `--touches` arguments are joined into one space-separated string
+(`TOUCHES_ARGS="$TOUCHES_ARGS $1"`), and the script prints "widen it in $item" — a hand edit.
+
+## Functional requirements
+
+- FR1 — `./claim <id> <token> --touches <path>...` on a row that is `in-progress` with `claimed_by:` equal
+  to `<token>` rewrites `touches:` to exactly the given entries, under the backlog lock, in one commit of
+  that item file only, and changes nothing else in the item or `QUEUE.md`. Any other token is refused as
+  today.
+- FR2 — Each `--touches` argument becomes exactly one `touches:` entry, verbatim: an argument carrying an
+  inline comment (`'path  # note'`) is written as one list item with its comment.
+- FR3 — Readers of `touches:` (`next`, `handoff`, `claim`'s overlap check) take an annotated entry's path as
+  the text before ` #`, so the comment never reads as a path.
+- FR4 — `references/CONCURRENCY.md` names this as the scripted route for widening, and `develop` Step 1
+  and `claim`'s printed instruction name the command instead of a hand edit.
+
+## Acceptance criteria
+
+- [ ] AC1 — Given a row held by token `t1`, when `./claim <id> t1 --touches a b` runs, then `touches:` is
+  exactly `a`, `b`, the status stays `in-progress`, and the one new commit touches only that item file
+  (`tests/claim.test.sh`). Red: the `not ready` refusal left for the holder.
+- [ ] AC2 — Given the same row, when `./claim <id> t2 --touches a` runs, then it exits non-zero and nothing
+  changes (`tests/claim.test.sh`). Red: the holder check removed.
+- [ ] AC3 — Given `./claim <id> --touches 'src/x.js  # transient' src/y.js` on a ready row, when it runs,
+  then `touches:` holds exactly two entries, the first with its comment (`tests/claim.test.sh`). Red: the
+  current space-joined `TOUCHES_ARGS` — it writes four or more.
+- [ ] AC4 — Given an item whose `touches:` holds `src/x.js  # transient`, when another row expecting
+  `src/x.js` is claimed, then the overlap check names `src/x.js` (`tests/claim.test.sh` or
+  `tests/next.test.sh`). Red: a reader taking the whole line as the path.
+- [ ] AC5 — Given the suite, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is green.
+
+## QA plan
+
+- **Specific checks:** the suite; each AC's red applied and reverted; FR4's prose read.
+
+## Out of scope
+
+- Narrowing semantics or `expects:` — unchanged.
+
+## Notes & decisions
+
+- 2026-12-09 — queue: **minted, U1 and U2 as one ticket** — both are the one outcome "the holder keeps
+  `touches:` current by script, with the notes develop asks for", in the same script and test file.
+  Filed, not held: observed in two repos. Amend-first: no open row names `claim` or `touches:`.
+- 2026-12-09 — queue: **`next: develop`** — script behaviour with a right answer.

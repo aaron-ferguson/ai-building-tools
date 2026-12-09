@@ -586,3 +586,8 @@ Tier 1-adjacent (a close on evidence that did not observe the change is silently
 ## 2026-12-09 — retro hand-off U8 from Traitors-and-Allies (queue), after the open work
 
 Tier 2: stale vendored scripts break dispatches in every consuming project as releases add flags.
+
+
+## 2026-12-09 — retro hand-off U1 from Traitors-and-Allies (queue), after the open work
+
+Tier 4: an unsanctioned hand edit every develop session that widens scope; below the sprint-breaking rows.
