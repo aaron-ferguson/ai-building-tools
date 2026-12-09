@@ -601,3 +601,8 @@ Tier 4: light-close tickets work today by an unstated accident; a decision clear
 ## 2026-12-09 — retro hand-off U5 from Traitors-and-Allies (queue), after the open work
 
 Tier 4: rows gated twice lose one gate's machine-readability; a decision clears it.
+
+
+## 2026-12-09 — retro hand-off U3 from Traitors-and-Allies (queue), after the open work
+
+Tier 5: a misleading note, no refusal.
