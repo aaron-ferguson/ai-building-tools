@@ -202,7 +202,10 @@ Pros, cons, and what would have to be true for it to win.
 Which option, and why.
 
 ### What to do
-The exact steps or reply that unblocks it, and the command that resumes.
+The exact steps or reply that unblocks it, and the command that resumes. A step asking the person
+to run something names the branch and minimum commit, a cheap check that the right code ran (an
+expected test count or line), and asks for every red run's failure block — an unpinned loop once
+measured a tree from before the fix.
 
 ### If no answer
 What waits, and what does not.
@@ -310,4 +313,5 @@ pass has run; a closed ticket with an empty one is a ticket whose ticks assert a
 ## Notes & decisions
 
 Appended as work happens — non-obvious mechanisms, disproved theories, why an approach was
-rejected. Per `documentation-conventions.md`, this gets written when understood, not at the end.
+rejected. Append inside this section, not at the end of the file: where another section was
+written below it, an end-of-file append lands there and the two records interleave. Per `documentation-conventions.md`, this gets written when understood, not at the end.
