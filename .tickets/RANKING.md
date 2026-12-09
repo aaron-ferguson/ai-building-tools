@@ -606,3 +606,8 @@ Tier 4: rows gated twice lose one gate's machine-readability; a decision clears 
 ## 2026-12-09 — retro hand-off U3 from Traitors-and-Allies (queue), after the open work
 
 Tier 5: a misleading note, no refusal.
+
+
+## 2026-12-09 — retro hand-off U9 from Traitors-and-Allies (queue), after the open work
+
+Tier 5: one decision, seen once; last of the retro's rows.
