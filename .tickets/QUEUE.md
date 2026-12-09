@@ -34,6 +34,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0239 | Codex test | develop | ready |  |
 | 0266 | Dispatch sprint stages so no wall-clock ceiling kills a working stage, and judge stalled from still running | develop | ready |  |
 | 0267 | Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for | design | ready |  |
+| 0268 | Have sprint preflight compare a consuming project's backlog scripts with the installed release | develop | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
 the graph rather than this cache. Everything that *writes* it is governed by `CONCURRENCY.md` in

@@ -581,3 +581,8 @@ Tier 2: a stage killed mid-run by a wall-clock cap wastes the whole stage and th
 ## 2026-12-09 — retro hand-off U6 from Traitors-and-Allies (queue), after the open work
 
 Tier 1-adjacent (a close on evidence that did not observe the change is silently wrong output), but needs the person's decision first; below U7 because U7 is decided and costs every sprint.
+
+
+## 2026-12-09 — retro hand-off U8 from Traitors-and-Allies (queue), after the open work
+
+Tier 2: stale vendored scripts break dispatches in every consuming project as releases add flags.
