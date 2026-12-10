@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.59 — 2026-12-10
+
 - **`sprint` dispatches every stage with no spend or time ceiling**: no `--max-budget-usd` on any dispatch or the probe, and `stage_budget_usd` is a spend *estimate*. Reaching it, the new `stage_time_estimate_min`, or a waiter stopping is a Step 7 checkpoint where the supervisor extends or diagnoses and acts, logging one `checkpoint` event; `cap_raised` is gone (0266).
 - **`sprint` launches a stage with `setsid -f` and a pidfile beside its capture**, so it survives the launching Bash call (the `setsid nohup … &` form was reaped at ~25 s); a waiter that stops is re-armed on the pidfile and never kills the stage (0266).
 - **A stage that dies with a dirty tree is resumed with the diagnosis** rather than escalated outright; the run escalates only when it cannot be resumed (0266).
