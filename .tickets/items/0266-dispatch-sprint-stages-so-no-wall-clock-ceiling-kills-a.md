@@ -2,8 +2,8 @@
 id: "0266"
 title: Make the sprint supervisor judge each stage against time and spend estimates instead of killing it at fixed limits
 type: feature
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -21,17 +21,9 @@ expects:
   - tools/sprint-ledger.sh  # reads stage_budget_usd (base/per_extra_ticket, tail-cap); likely home of a spend reader
   - tests/sprint-ledger.test.sh  # AC4–AC6 behaviour test for the spend reader
   - CHANGELOG.md
-claimed_by: "1e40"
-claimed_at: 2026-12-10T16:26:54Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/sprint/SKILL.md
-  - tests/sprint.test.sh
-  - skills/queue/templates/config.yml
-  - .tickets/config.yml
-  - tools/sprint-ledger.sh
-  - tests/sprint-ledger.test.sh
-  - CHANGELOG.md
-  - tests/skill-size.test.sh  # re-argued sprint size: Step 7 checkpoint judgement
 slice:
 ac_digest: AC1=cc6f2518 AC2=f2556007 AC3=2307a9d1 AC4=16e82dda AC5=e0d9e6d2 AC6=48bb2224 AC7=9a96d28e
 ---
