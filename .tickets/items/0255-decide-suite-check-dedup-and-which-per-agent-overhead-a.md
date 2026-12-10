@@ -2,8 +2,8 @@
 id: "0255"
 title: Decide suite-check dedup and which per-agent overhead a sprint may absorb
 type: chore
-next: verify
-status: in-progress
+next: design
+status: ready
 qa_level: verify
 close_by: verify
 size: m
@@ -13,8 +13,8 @@ parent: "0128"
 blocked_by: []
 relates: ["0240", "0253", "0254", "0149", "0128"]
 expects:
-claimed_by: "64f4"
-claimed_at: 2026-12-10T16:24:07Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=d8865ca0 AC2=4602372d AC3=886e909b
 ---
@@ -139,6 +139,28 @@ Command line: none ran — `qa_level: review` resolves to `config.yml`'s `review
 | AC3 | same | not checked |
 | NFR Documentation | same | not checked |
 
+verify [64f4], 2026-12-10, HEAD b35ea85 (branch claude/wonderful-thompson-cjgdac), sprint run-20261210T152138Z, re-verify at `qa_level: verify`. **FAIL on AC2** (reading); AC1, AC3 and the NFR pass. The skill executed from the installed copy, 0.9.58; this ticket changes no skill.
+
+Conventions: ../ai-building-conventions
+Command line: the QA plan's QA-time greps, run in one shell over `.tickets/items/0255-decide-suite-check-dedup-and-which-per-agent-overhead-a.md` and `MEASUREMENT.md`: `$Qn` = `awk '/^#### Qn /{f=1} /^#### /&&!/^#### Qn /{f=0} f' <item> | tr '\n' ' '`, then each AC's named `grep -E 'GO'`, `grep -o` and `grep -c`, plus the NFR's `awk '/^### Decision — /{f=1} f'`. No lint or typecheck is configured (`.tickets/config.yml` `commands.lint:`/`typecheck:` empty). No suite run is owed: the change is confined to `.tickets/`.
+
+Clause table: AC1 rows are the Q1 heading's GO/NO-GO, `Mechanism:`, `Conditions under which`, `saving`. AC2 rows are the count ≥ 3, the per-line cost note, the per-line verdict, and *ranked order* (a reading). AC3 rows are `(a) Candidates`, `(b) Dispatch form`, `--model claude-`, `(c) USD saving`, `MEASUREMENT.md`, and each of the three figures counted in `MEASUREMENT.md`. Mutations ran on a scratch copy of the item, and each diff was non-empty.
+
+| Check | How | Result |
+|---|---|---|
+| Step 2 tree | `git status --porcelain` fused with the first check; again after the last | clean both times; dirty set empty, so not advisory |
+| AC digest | `.tickets/next --ac-digest 0255 --check` | `0255: ac_digest matches` |
+| AC1 grep | Q1 heading `grep -E 'GO'` → `#### Q1 — suite-check dedup: **NO-GO**`; `Mechanism:`, `Conditions under which` and `saving` each found in `$Q1` | green |
+| AC1 mutations | heading NO-GO→undecided; delete the Mechanism bullet; reword Conditions; saving→gain | each **red** |
+| AC1 reading | a real NO-GO on independence; the mechanism is "none", with the rejected form named; five failure conditions; saving 2 × 0.0946 × 10 = USD 1.89 ≈ 1.90, 2.2% of 84.66 (recomputed) | pass |
+| AC2 grep | `^[0-9]+\. ` count: 5; each line cost=1 and verdict=1 | green |
+| AC2 mutations | delete items 4–5 → green (3 left, as the AC states); delete 3–5 → **red**; strip USD from item 1 → **red**; strip the verdict from item 5 → **red** | as specified |
+| AC2 reading: *ranked order* | The heading says "ranked by USD per session", but the order is 1: USD 0.215, 2: 1.26 / 1.46, 3: 0.53, 4: 0.28, 5: 0.12 (recomputed from `MEASUREMENT.md` lines 296–346 and 591–597). Item 1 sits above three larger items, and Q2's own *Net* line says "the largest is already taken" of the absorbable items, not of the list | **FAIL**: not in the order its stated key gives |
+| AC3 grep | all five phrases found in `$Q3`; the figures 4.03, 3.63 and 106,139 count 3, 1 and 5 in `MEASUREMENT.md` (lines 345, 346, 61/72/302) | green |
+| AC3 mutations | drop each of `(a) Candidates`, `(b) Dispatch form`, `--model claude-` and `(c) USD saving` → **red**; 3.63→3.64, 4.03→4.04 and 106,139→106,138 in `$Q3` → each count 0, **red**; `MEASUREMENT.md` renamed only in the (c) bullet → green, because the phrase survives in queue's 2026-12-10 note inside `$Q3` (gap test: not a gap); renamed throughout `$Q3` → **red** | as specified |
+| AC3 reading | (a) names the stages, the supervisor and a Haiku subagent trial; (b) gives `--model claude-haiku-5-5`; (c) 12 × 4.03 + 10 × 3.63 = 84.66; 7/8 × 84.66 = 74.08; 7/8 × 3 × 30 × 0.1028 = 8.10, all recomputed. The USD 0 recommendation is consistent | pass |
+| NFR Documentation | `awk '/^### Decision — /{f=1} f'` prints the Decision heading and Q1, Q2 and Q3; deleting the Decision heading → **red** (empty); deleting the Q headings → **red** | pass. Reading: a cold session can act on Q1 and Q3; Q2's ranking misleads (AC2) |
+
 ## Notes & decisions
 
 - **2026-11-29 (queue) — split out of 0240, at the person's direction.** The person's rule, verbatim (2026-11-29): *"For 240, we will do all of the work for a parent ticket at once. If one of the children needs to be split, then it's just two different children under the same parent that reference each other. The sprint skill should be able to be between sprint and queue. It should be fairly easy to order them in a way that we preserve context, have the right pointers in place, and get everything done. Everything should happen within the same sprint anyway, so we should split the ticket and then just be intentional about where we put the pieces."* This was 0240's S4, FR19–FR21, unspecified, with the three criteria 0149 proposed (0240's AC22–AC24), which 0240 had absorbed from 0149; its text is carried verbatim, with this ticket's FR and AC numbers renumbered from 0240's (the `was NNNN` tags still give the original ticket's numbers). It is a sibling of 0240 under 0128, not a grandchild, and `relates:` names the other siblings. 0240's *Notes & decisions* records the mapping and why 0128's Progress orders the siblings as it does.
@@ -189,3 +211,4 @@ Per-session figures derived from `MEASUREMENT.md` (*What a turn of each category
 
 - 2026-12-10 — verify [b0c2] (run-20261210T152138Z): **not verified, handed to `queue`.** The frontmatter declares `qa_level: review`, and `.tickets/config.yml` has no `review:` block, so the level has no checklist to run. verify Step 2 says to stop rather than drop to a lower level, and it names `review` as not exempt. No AC was checked or ticked, and the design decision of 2026-12-02 is untouched. This is the constraint 0259 hit on 2026-12-01 and `FINDINGS-HELD.md` holds (2026-11-30): the declared `qa_level` must be one `.tickets/config.yml` configures. 0259's repair re-specified it at `qa_level: verify` with named QA-time checks. Which level a decision-only ticket uses here is `queue`'s call, not verify's. The AC digest matched at dc4deeb.
 - 2026-12-10 — queue [ec04], re-specified (repair; sprint run-20261210T152138Z). Nothing to build: the decision of 2026-12-02 (design `998f`) is recorded above and stays. Corrected: `qa_level: review` → `verify`, since `.tickets/config.yml` configures no `review:` block and verify cannot run the level (`FINDINGS-HELD.md` 2026-11-30; the repair 0259 took on 2026-12-01). AC1–AC3 keep their outcomes and now name how each is read against the recorded decision — QA-time greps over the `#### Q1`–`Q3` subsections and a count of each cited figure in `MEASUREMENT.md`; the Documentation NFR's red cell names an `awk` now that the artifact exists; the QA plan drops the `review: checklist:` it pointed at. Each check was run against the current text at claim and passes. Nothing narrowed: no AC removed, no outcome weakened, no FR moved out of scope. `next: verify` because no FR gains code.
+- 2026-12-10 — verify [64f4], **FAIL on AC2, handed to `design`** (run-20261210T152138Z). The greps for AC1–AC3 and the NFR are green, and each reddened under mutation (`## QA evidence`). The reading the QA plan reserves for verify fails AC2's *ranked order*. The Q2 heading says "ranked by USD per session", but the items run USD 0.215, 1.26–1.46, 0.53, 0.28, 0.12. **Constraint:** Q2's numbered order and the ranking key its heading names must agree. Which key ranks the list is the decision author's call, so this goes to `design`, not `develop`. AC1, AC3 and the arithmetic were re-checked and hold; the next verify re-checks every AC regardless. One caution for whoever edits: `$Q3`'s extraction has no closing `####` heading and runs to end of file, so any note appended below Q3 is read as part of Q3. Today queue's note there also carries one of Q3's phrases. Nothing that ought to be specific to Q3 belongs in a later note.
