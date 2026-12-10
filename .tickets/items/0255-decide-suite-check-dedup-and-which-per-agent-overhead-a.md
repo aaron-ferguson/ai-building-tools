@@ -2,9 +2,9 @@
 id: "0255"
 title: Decide suite-check dedup and which per-agent overhead a sprint may absorb
 type: chore
-next: queue
-status: in-progress
-qa_level: review
+next: verify
+status: ready
+qa_level: verify
 close_by: verify
 size: m
 created: 2026-11-29
@@ -13,10 +13,10 @@ parent: "0128"
 blocked_by: []
 relates: ["0240", "0253", "0254", "0149", "0128"]
 expects:
-claimed_by: "ec04"
-claimed_at: 2026-12-10T16:22:43Z
+claimed_by:
+claimed_at:
 touches:
-ac_digest: AC1=36388391 AC2=91e8b937 AC3=1147312f
+ac_digest: AC1=d8865ca0 AC2=4602372d AC3=886e909b
 ---
 
 ## Problem
@@ -75,34 +75,43 @@ inform whether any of those tickets need adjustment.
 
 | Dimension | Requirement for this item | How it would red | Convention |
 |---|---|---|---|
-| Documentation | Decisions and recommendations land in *Notes & decisions* before the handoff, in a form a cold session can act on without re-deriving the research | prose only — no artifact yet | `documentation-conventions.md` |
+| Documentation | Decisions and recommendations land in *Notes & decisions* before the handoff, in a form a cold session can act on without re-deriving the research | QA-time: `awk '/^### Decision — /{f=1} f'` over this item prints the Q1, Q2 and Q3 subsections; deleting the `### Decision` subsection, or any of its three `#### Q` headings, empties that output. Whether a cold session could act on it is a reading verify records | `documentation-conventions.md` |
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given the design session completed, when this item's *Notes & decisions* is
-  read, then it contains a go/no-go on suite-check dedup with: the mechanism (if go), the
-  conditions under which the invariant fails (if any), and the estimated suite-run saving per
-  sprint; Red: any of those three fields absent, or no explicit go/no-go.
-- [ ] AC2 — Given the design session completed, when *Notes & decisions* is read, then it contains
-  a ranked list of ≥ 3 per-agent overhead candidates, each with a token-cost estimate or explicit
-  "not measurable from current data" and a verdict on whether absorbing it weakens stage
-  independence; Red: fewer than 3 candidates, or any candidate missing both a cost note and an
-  independence verdict.
-- [ ] AC3 — Given the design session completed, when *Notes & decisions* is read, then it contains
-  a haiku recommendation naming: (a) which tasks or stages are candidates, (b) the `--model` flag
-  form needed in the `claude -p` dispatch, and (c) an estimated USD saving per sprint derived from
-  `MEASUREMENT.md`; Red: recommendation absent, or any of (a), (b), (c) missing, or the saving
-  figure is not traceable to `MEASUREMENT.md`.
+Each AC reads this item's recorded decision, the `### Decision — ` subsection of *Notes & decisions*
+and the `#### Q1`/`Q2`/`Q3` subsections under it. Each `$Qn` below is that subsection extracted with
+`awk '/^#### Qn /{f=1} /^#### /&&!/^#### Qn /{f=0} f' <this item> | tr '\n' ' '`.
+
+- [ ] AC1 — Given the design session completed, when `$Q1` is read, then its heading carries an
+  explicit `GO` or `NO-GO` on suite-check dedup, and it states the mechanism (or, on a no-go, that
+  there is none), the conditions under which the invariant fails, and the estimated suite-run saving
+  per sprint in USD; checked by `grep -E 'GO'` on the `#### Q1` heading line and `grep -o`
+  `Mechanism:`, `Conditions under which`, `saving` on `$Q1`. Red: the heading names neither GO nor
+  NO-GO, or any of the three phrases is absent; deleting the Q1 *Mechanism* bullet reds it.
+- [ ] AC2 — Given the design session completed, when `$Q2`'s numbered list (`^[0-9]+\. `) is read,
+  then it holds ≥ 3 candidates in ranked order, each line carrying a cost note (`USD` or
+  `not measurable`) and a verdict on stage independence (`independence` or `weakens`,
+  case-insensitive); checked by counting those lines and testing each with both greps. Red: fewer
+  than 3 numbered lines, or one line matching neither cost pattern or neither verdict pattern;
+  deleting candidates 4 and 5 leaves 3 and stays green, deleting 3–5 reds it.
+- [ ] AC3 — Given the design session completed, when `$Q3` is read, then it names (a) the candidate
+  tasks or stages, (b) the `--model` form for the `claude -p` dispatch, and (c) an estimated USD
+  saving per sprint citing `MEASUREMENT.md`, and every `MEASUREMENT.md` input figure the saving
+  uses (`4.03`, `3.63`, `106,139`) occurs in `MEASUREMENT.md`; checked by `grep -o` for
+  `(a) Candidates`, `(b) Dispatch form`, `--model claude-`, `(c) USD saving`, `MEASUREMENT.md` on
+  `$Q3` and `grep -c` of each figure in `MEASUREMENT.md`. Red: any of the five phrases absent, or a
+  cited figure with a count of 0 (changing `3.63` to `3.64` in `$Q3`'s figure and re-running the
+  `MEASUREMENT.md` count reds it). Whether the saving arithmetic is right is a reading verify records.
 
 ## QA plan
 
-- **Why review:** the output is documented decisions and recommendations; no runner can check
-  whether a recommendation is complete, specific, and derived from current measurement data —
-  that is a reading.
-- **Specific checks:** per the `review: checklist:` in `config.yml`, applied to the *Notes &
-  decisions* section against each AC above.
-
-
+`qa_level: verify`. Run each AC's named greps and counts above against this item and
+`MEASUREMENT.md`, and the Documentation NFR's `awk`; show each output. These are QA-time
+assertions, not committed guards (CLAUDE.md, *No new guard greps prose*). The greps establish that
+each field is present; whether each field says what the AC asks — a real go/no-go, a defensible
+independence verdict, a saving traceable to the cited figures — is a reading verify records per AC.
+No suite run is owed: this ticket changes no file outside `.tickets/`.
 
 ## Out of scope
 
@@ -179,3 +188,4 @@ Per-session figures derived from `MEASUREMENT.md` (*What a turn of each category
 **Rejected alternatives, recorded so they are not re-opened:** a supervisor-asserted green tree (Q1); supervisor-held claims or conventions digests (Q2 items 2-3); Haiku or Sonnet stages (Q3). **Follow-on tickets: none filed** — the only candidate (Q2 item 1) is already applied where it is evidenced, and the Haiku subagent trial is already queued behind 0240 and 0254 by the 2026-11-26 note.
 
 - 2026-12-10 — verify [b0c2] (run-20261210T152138Z): **not verified, handed to `queue`.** The frontmatter declares `qa_level: review`, and `.tickets/config.yml` has no `review:` block, so the level has no checklist to run. verify Step 2 says to stop rather than drop to a lower level, and it names `review` as not exempt. No AC was checked or ticked, and the design decision of 2026-12-02 is untouched. This is the constraint 0259 hit on 2026-12-01 and `FINDINGS-HELD.md` holds (2026-11-30): the declared `qa_level` must be one `.tickets/config.yml` configures. 0259's repair re-specified it at `qa_level: verify` with named QA-time checks. Which level a decision-only ticket uses here is `queue`'s call, not verify's. The AC digest matched at dc4deeb.
+- 2026-12-10 — queue [ec04], re-specified (repair; sprint run-20261210T152138Z). Nothing to build: the decision of 2026-12-02 (design `998f`) is recorded above and stays. Corrected: `qa_level: review` → `verify`, since `.tickets/config.yml` configures no `review:` block and verify cannot run the level (`FINDINGS-HELD.md` 2026-11-30; the repair 0259 took on 2026-12-01). AC1–AC3 keep their outcomes and now name how each is read against the recorded decision — QA-time greps over the `#### Q1`–`Q3` subsections and a count of each cited figure in `MEASUREMENT.md`; the Documentation NFR's red cell names an `awk` now that the artifact exists; the QA plan drops the `review: checklist:` it pointed at. Each check was run against the current text at claim and passes. Nothing narrowed: no AC removed, no outcome weakened, no FR moved out of scope. `next: verify` because no FR gains code.
