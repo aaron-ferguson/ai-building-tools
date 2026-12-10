@@ -19,12 +19,13 @@ expects:
   - skills/queue/templates/config.yml  # stage_budget_usd and its comment — the shipped copy
   - .tickets/config.yml  # this repo's copy of the same block
   - tools/sprint-ledger.sh  # reads stage_budget_usd (base/per_extra_ticket, tail-cap); likely home of a spend reader
+  - tests/sprint-ledger.test.sh  # AC4–AC6 behaviour test for the spend reader
   - CHANGELOG.md
 claimed_by: "edba"
 claimed_at: 2026-12-10T16:19:57Z
 touches:
 slice:
-ac_digest: AC1=cc6f2518 AC2=f2556007 AC3=2307a9d1
+ac_digest: AC1=cc6f2518 AC2=f2556007 AC3=2307a9d1 AC4=16e82dda AC5=e0d9e6d2 AC6=48bb2224 AC7=9a96d28e
 ---
 
 ## Outcome
@@ -79,23 +80,6 @@ USD; `total_cost_usd` appears only in the final `result` event (observed 2026-12
 `.tickets/runs/run-20261210T152138Z.*.out` and its `.probe.out`). So a supervisor cannot read "USD spent
 so far" from the stream as it stands.
 
-## Open design question  *(only while `next: design`)*
-
-- **Question:** How does the supervisor see a running stage's spend reach its estimate, and does any
-  process-killing backstop remain? Candidates, not exhaustive: (a) sum the capture's `usage` and convert
-  to USD from a price source the repo then keeps current; (b) state the spend estimate in tokens, so the
-  stream is read directly and USD stays a reporting figure; (c) keep `--max-budget-usd` at the estimate
-  as the checkpoint and `--resume` the session at a raised figure after judging — which kills mid-operation,
-  the very thing the direction removes. Separately: does `--max-budget-usd` stay as a backstop far above
-  the estimate (at what multiple, chosen how), or go? And where does each estimate come from —
-  `stage_budget_usd` as now for spend, and for time, which `MEASUREMENT.md` does not record?
-- **Why it blocks specification:** FR5's reader and an AC proving it (a fixture capture crossing the
-  estimate is reported as crossed; one below it is not) cannot be written until the unit of the spend
-  estimate and its source are fixed; FR6's backstop wording depends on whether a backstop exists.
-  FR1–FR4, FR7 and AC1–AC3 do not depend on it.
-- **Settle it with:** `/ai-building-tools:design` (returns a decision). On settling: add FR5's reader
-  path and its AC, and the backstop's AC if one stays; reconsider `qa_level` (a reader script with a
-  behaviour test is `unit`).
 
 ## Functional requirements
 
@@ -115,8 +99,18 @@ so far" from the stream as it stands.
   a loop) → **diagnose and act**: resume with the diagnosis, re-route the ticket, or end the stage, and
   log which and why. One run-log event per checkpoint names the stage, ids, session_id, which estimate,
   from and to (on extend) or the action (on act), and the reason; it replaces `cap_raised`.
-- FR5 — The way the supervisor sees spend reach the estimate (Open design question) is implemented in
-  named, tested code that Step 7 calls, not described in prose alone. *Path and AC added by `design`.*
+- FR5 — Spend is read by `tools/sprint-ledger.sh spend <capture> --estimate <usd> [--runs <dir>]`, which
+  Step 7 calls at each check. It prints one `key=value` line: `spent_usd`, `estimate_usd`, `crossed`
+  (`yes`/`no`/`unknown`), `basis`, `tokens`, `quiet_s`, `open_tool`. **Spend:** if the capture holds a
+  `result` event, `spent_usd` is its `total_cost_usd` and `basis=final`. Otherwise it sums `usage` over
+  `assistant` events **once per `message.id`** (the stream repeats a message's usage per content block),
+  weighs the classes input 1, cache read 0.1, cache creation 1.25, output 5, and multiplies by a rate
+  calibrated from the completed captures (`*.out` with a `result`) in `--runs` (default `.tickets/runs`)
+  for the same model: Σ `modelUsage[model].costUSD` ÷ Σ the same weighting of that model's
+  `modelUsage` tokens; `basis=calibrated:<n>` names how many captures. No completed capture for the
+  model → `spent_usd=unknown`, `crossed=unknown`, `basis=uncalibrated`, exit 0. **Liveness:** `quiet_s`
+  is seconds since the capture's mtime; `open_tool` is the name of the last `tool_use` with no matching
+  `tool_result`, or `-`. A missing or unreadable capture exits 2 with a message. No price table is kept.
 - FR6 — The runaway-cap language is replaced at every site where the sprint skill or a shipped config
   states it — the sites are found by `grep -n -i "max-budget-usd\|stage_budget_usd\|cap_raised\|runaway\|cap kill" skills/sprint/SKILL.md skills/queue/templates/config.yml .tickets/config.yml tools/sprint-ledger.sh`,
   and the rule governs every hit, not only those listed in *Problem*. A stage reaching its spend
@@ -126,6 +120,17 @@ so far" from the stream as it stands.
   person's direction, 2026-12-03 and 2026-12-10). The existing rule that a sprint has no sprint-wide
   budget or deadline is unchanged.
 - FR8 — `CHANGELOG.md` `## Unreleased` names each behaviour a session now sees differently.
+- FR9 — **No process-killing backstop remains.** The dispatch block passes no `--max-budget-usd`, and no
+  step names a figure at which a stage is killed. The spend estimate is `stage_budget_usd` (key kept,
+  so consuming configs need no migration; its comment in both `config.yml` copies is rewritten to call
+  it an estimate). The time estimate is a new `stage_time_estimate_min` block beside it, same shape
+  (per stage, `per_extra_ticket` for develop and verify), in both copies, seeded from the
+  dispatch→outcome windows of this repo's `.tickets/runs/*` logs (`windows_of`) with the figures and
+  the date in its comment; Step 6's tail scaling applies to both.
+- FR10 — Step 7's stalled signals use FR5's fields: `quiet_s` past a quiet period of **10 minutes with
+  `open_tool=-`** is stalled; quiet with a tool open is a long call, judged by whether that call's
+  child processes are alive under the pidfile's PID, not by the quiet time alone. `crossed=unknown` is
+  logged as the checkpoint's reason and judged on events and time alone.
 
 ## Non-functional requirements
 
@@ -148,12 +153,26 @@ so far" from the stream as it stands.
 - [ ] AC3 — Given the suite, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is
   green; a prose guard that reds on the correct rewording (e.g. `tests/sprint.test.sh` AC26's cap-kill
   escalation checks) is deleted, not re-anchored (CLAUDE.md, *Tests*).
+- [ ] AC4 — Given a fixture capture with no `result` event whose deduplicated, weighted usage at the
+  fixture runs directory's calibrated rate exceeds `--estimate`, when `spend` reads it, then it prints
+  `crossed=yes` and `basis=calibrated:1`; and a fixture below it prints `crossed=no`. Red: summing usage
+  per event rather than per `message.id`, which a fixture repeating one message's usage three times
+  pushes across the estimate.
+- [ ] AC5 — Given a capture holding a `result` event, when `spend` reads it, then `spent_usd` equals its
+  `total_cost_usd` and `basis=final`; given a runs directory with no completed capture for the model,
+  then `crossed=unknown` and `basis=uncalibrated`, exit 0; given a missing capture, exit 2.
+- [ ] AC6 — Given a fixture whose last `tool_use` has no `tool_result`, when `spend` reads it, then
+  `open_tool` names that tool; with every `tool_use` answered, `open_tool=-`.
+- [ ] AC7 — Given the rewritten Step 3 and both `config.yml` copies, when a reviewer reads them, then the
+  dispatch passes no `--max-budget-usd`, `stage_budget_usd` is described as an estimate, and
+  `stage_time_estimate_min` exists in both copies with seeded figures and their source dated. Red: any
+  backstop multiple, or a `stage_budget_usd` comment still calling it a cap.
 
 ## QA plan
 
 - **Specific checks:** AC1 run as written (a scripted check at QA time, not a committed prose guard);
-  AC2 read against `grep -n -i "setsid\|timeout\|ceiling\|re-arm\|estimate\|max-budget-usd\|cap" skills/sprint/SKILL.md`
-  and FR6's grep over the config copies; the suite; FR5's behaviour test once `design` names it.
+  AC4–AC6 as the behaviour test `tests/sprint-ledger.test.sh` carries; AC7 read; AC2 read against `grep -n -i "setsid\|timeout\|ceiling\|re-arm\|estimate\|max-budget-usd\|cap" skills/sprint/SKILL.md`
+  and FR6's grep over the config copies; the suite; `tests/sprint-ledger.test.sh` green.
 
 ## Out of scope
 
@@ -183,3 +202,28 @@ so far" from the stream as it stands.
   rather than pauses, so how spend is seen reaching its estimate and whether a backstop stays are real
   choices with costs (a price table to maintain vs. a token-unit estimate vs. a kill-and-resume that
   contradicts the direction). Guessing would build to a contract nobody agreed to. Rank kept.
+- 2026-12-10 — design (sprint run-20261210T152138Z, token edba): **decided within the person's direction
+  (no hard ceiling; estimates are judgement points).** Re-verified 2026-12-10 on
+  `.tickets/runs/run-20261210T152138Z.59b3aab3-….out`: 454 events, 9 assistant messages each emitted up
+  to 3× with the same `usage` (so a sum must dedupe on `message.id`); `system/init` and every message
+  name the model; only `result` carries USD (`total_cost_usd`, and `modelUsage[model].costUSD` with that
+  model's four token counts).
+  **Spend:** a calibrated reader (FR5) — USD estimate kept, live spend = weighted deduped tokens × a rate
+  calibrated from the project's own completed captures for the same model; exact once `result` lands.
+  Rejected: (a) a price table — prices are a fact this repo would have to keep current, and the
+  published structural ratios applied to the capture above give an implied input price of ~3.44e-6/token,
+  not a list price, so the table would be wrong in a way nothing reds on; calibration absorbs that. (b)
+  a token-unit estimate — `stage_budget_usd`, `MEASUREMENT.md` and the person's own words are in USD, and
+  raw tokens differ ~50× in cost between cache read and output. (c) `--max-budget-usd` at the estimate
+  plus `--resume` — kills mid-operation, which the direction removes. The cost accepted: the live figure
+  is approximate (mix differences between stages), and the first stage on a model with no completed
+  capture has no spend figure — acceptable because crossing triggers a judgement, never a kill.
+  **Backstop: none** (FR9). A far-above-estimate `--max-budget-usd` is still a hard ceiling, only a later
+  one, and keeps the held-claim/dirty-tree/taken-lock cost the config comment already concedes. Cost
+  accepted: a stage whose supervisor has also died runs unbounded until it ends on its own.
+  **Time estimate:** a `stage_time_estimate_min` config block seeded from the run logs' dispatch→outcome
+  windows, since `MEASUREMENT.md` records no time. **Quiet period:** 10 minutes with no open tool call
+  (FR10) — a long e2e run sits inside one open Bash `tool_use`, so quiet alone is not a stall.
+  **Criteria accounting:** FR1–FR4, FR6–FR8 and AC1–AC3 confirmed unchanged; FR5 changed (path and
+  contract filled in); FR9, FR10, AC4–AC7 added. `qa_level: verify` kept: AC2 and AC7 are reviewer reads,
+  and AC4–AC6 run in the suite AC3 requires green. `close_by: verify` kept. No sibling consequence.
