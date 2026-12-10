@@ -2,8 +2,8 @@
 id: "0255"
 title: Decide suite-check dedup and which per-agent overhead a sprint may absorb
 type: chore
-next: design
-status: in-progress
+next: verify
+status: ready
 qa_level: verify
 close_by: verify
 size: m
@@ -13,8 +13,8 @@ parent: "0128"
 blocked_by: []
 relates: ["0240", "0253", "0254", "0149", "0128"]
 expects:
-claimed_by: "7085"
-claimed_at: 2026-12-10T16:26:20Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=d8865ca0 AC2=4602372d AC3=886e909b
 ---
