@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0266 | Make the sprint supervisor judge each stage against time and spend estimates instead of killing it at fixed limits | feature | verify | 2026-12-10 | [items/0266-dispatch-sprint-stages-so-no-wall-clock-ceiling-kills-a.md](items/0266-dispatch-sprint-stages-so-no-wall-clock-ceiling-kills-a.md) |
 | 0128 | Reshape orchestrate into a sprint that plans, works and closes a slice | feature | verify | 2026-12-10 | [items/0128-reshape-orchestrate-into-a-sprint.md](items/0128-reshape-orchestrate-into-a-sprint.md) |
 | 0255 | Decide suite-check dedup and which per-agent overhead a sprint may absorb | chore | verify | 2026-12-10 | [items/0255-decide-suite-check-dedup-and-which-per-agent-overhead-a.md](items/0255-decide-suite-check-dedup-and-which-per-agent-overhead-a.md) |
 | 0254 | Price Sonnet 5.5 and Haiku 5.5 turns in the harvest, Haiku at its long-prompt rate above 100K | chore | unit | 2026-12-02 | [items/0254-price-sonnet-5-5-and-haiku-5-5-turns-in-the-harvest-haiku-at.md](items/0254-price-sonnet-5-5-and-haiku-5-5-turns-in-the-harvest-haiku-at.md) |

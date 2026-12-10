@@ -2,8 +2,8 @@
 id: "0266"
 title: Make the sprint supervisor judge each stage against time and spend estimates instead of killing it at fixed limits
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -21,11 +21,12 @@ expects:
   - tools/sprint-ledger.sh  # reads stage_budget_usd (base/per_extra_ticket, tail-cap); likely home of a spend reader
   - tests/sprint-ledger.test.sh  # AC4–AC6 behaviour test for the spend reader
   - CHANGELOG.md
-claimed_by: "ccc3"
-claimed_at: 2026-12-10T16:57:12Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=cc6f2518 AC2=f2556007 AC3=2307a9d1 AC4=16e82dda AC5=e0d9e6d2 AC6=48bb2224 AC7=9a96d28e
+closed: 2026-12-10
 ---
 
 ## Outcome
@@ -141,29 +142,29 @@ so far" from the stream as it stands.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given Step 3's dispatch block with `claude -p …` replaced by `sleep 120`, when it is run from a
+- [x] AC1 — Given Step 3's dispatch block with `claude -p …` replaced by `sleep 120`, when it is run from a
   Bash call that returns immediately, then 60 s later the pidfile's PID is still alive. Red: the
   `setsid nohup … &` form, which the 2026-12-02 run measured reaped at ~25 s.
-- [ ] AC2 — Given Steps 3, 6 and 7 and the proposal as rewritten, when a reviewer reads them against
+- [x] AC2 — Given Steps 3, 6 and 7 and the proposal as rewritten, when a reviewer reads them against
   FR2–FR4 and FR6–FR7, then they name the re-arm, a time and a spend estimate per stage, the extend
   and act outcomes with the stalled signals, and the run-log event for each; and no sentence sets a
   wall-clock or spend figure at which a working stage is killed, or says a stage at its spend
   estimate is never retried higher. Red: restoring the current Step 3 paragraph *A stage's cap is a
   runaway catch, not a budget*, or a stage timeout.
-- [ ] AC3 — Given the suite, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is
+- [x] AC3 — Given the suite, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is
   green; a prose guard that reds on the correct rewording (e.g. `tests/sprint.test.sh` AC26's cap-kill
   escalation checks) is deleted, not re-anchored (CLAUDE.md, *Tests*).
-- [ ] AC4 — Given a fixture capture with no `result` event whose deduplicated, weighted usage at the
+- [x] AC4 — Given a fixture capture with no `result` event whose deduplicated, weighted usage at the
   fixture runs directory's calibrated rate exceeds `--estimate`, when `spend` reads it, then it prints
   `crossed=yes` and `basis=calibrated:1`; and a fixture below it prints `crossed=no`. Red: summing usage
   per event rather than per `message.id`, which a fixture repeating one message's usage three times
   pushes across the estimate.
-- [ ] AC5 — Given a capture holding a `result` event, when `spend` reads it, then `spent_usd` equals its
+- [x] AC5 — Given a capture holding a `result` event, when `spend` reads it, then `spent_usd` equals its
   `total_cost_usd` and `basis=final`; given a runs directory with no completed capture for the model,
   then `crossed=unknown` and `basis=uncalibrated`, exit 0; given a missing capture, exit 2.
-- [ ] AC6 — Given a fixture whose last `tool_use` has no `tool_result`, when `spend` reads it, then
+- [x] AC6 — Given a fixture whose last `tool_use` has no `tool_result`, when `spend` reads it, then
   `open_tool` names that tool; with every `tool_use` answered, `open_tool=-`.
-- [ ] AC7 — Given the rewritten Step 3 and both `config.yml` copies, when a reviewer reads them, then the
+- [x] AC7 — Given the rewritten Step 3 and both `config.yml` copies, when a reviewer reads them, then the
   dispatch passes no `--max-budget-usd`, `stage_budget_usd` is described as an estimate, and
   `stage_time_estimate_min` exists in both copies with seeded figures and their source dated. Red: any
   backstop multiple, or a `stage_budget_usd` comment still calling it a cap.
