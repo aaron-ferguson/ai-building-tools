@@ -93,7 +93,6 @@ claude -p \
   --model opus \
   --session-id "$RUN_PROBE_UUID" \
   --json-schema "$(cat <plugin root>/skills/sprint/outcome.schema.json)" \
-  --max-budget-usd 1.00 \
   --output-format stream-json --verbose \
   'Return a minimal valid stage outcome: stage "retro", empty arrays for commits and tickets, 0 for cost_usd and findings_parked, null for conventions_resolved and escalation.' \
   < /dev/null > ".tickets/runs/$RUN_ID.probe.out"
@@ -250,9 +249,9 @@ The proposal states, all of it from that one call:
   and a proposal showing three derived figures where one is invented is worse than one showing two
   and an admission. **The estimate is a forecast the run is scored against (Step 6's `record`),
   never a ceiling.**
-- **Each planned stage session and its projected cap** — the `--max-budget-usd` it would run under,
-  `stage_budget_usd` scaled for its gate (Step 3) — so the person sees every runaway catch before
-  the first dispatch.
+- **Each planned stage session and its two estimates** — spend from `stage_budget_usd` and time from
+  `stage_time_estimate_min`, each scaled for its gate (Step 3) — so the person sees every point the
+  supervisor will judge at before the first dispatch. Neither is a limit.
 
 **A sprint is planned from its develop head: plan from the first develop-ready row, and take the
 related design rows and the next sprint's head, nothing else** (the user's rule, 2026-09-24,
@@ -521,7 +520,7 @@ for tid in sorted(state):
 
 ```sh
 CAPTURE=".tickets/runs/$RUN_ID.$RUN_STAGE_UUID.out"
-setsid nohup claude -p \
+PIDFILE="${CAPTURE%.out}.pid" setsid -f sh -c 'echo $$ > "$PIDFILE"; exec "$@"' sh claude -p \
   --model "$RUN_MODEL" \
   --effort "$STAGE_EFFORT" \
   --session-id "$RUN_STAGE_UUID" \
@@ -529,11 +528,10 @@ setsid nohup claude -p \
   --add-dir ../ai-building-conventions \
   --setting-sources user,project \
   --allowed-tools '<the tools that stage needs>' \
-  --max-budget-usd <cap> \
   --output-format stream-json --verbose \
   '/ai-building-tools:develop 0039 0086' \
-  < /dev/null > "$CAPTURE" 2> "${CAPTURE%.out}.err" &
-STAGE_PID=$!
+  < /dev/null > "$CAPTURE" 2> "${CAPTURE%.out}.err"
+sleep 1; STAGE_PID="$(cat "${CAPTURE%.out}.pid")"
 ```
 
 Where the Step 1 probe fell back, drop the stream flags and the gate runs blind.
@@ -541,17 +539,23 @@ Where the Step 1 probe fell back, drop the stream flags and the gate runs blind.
 **The stage is launched detached and waited on by a separate waiter, never run as the harness
 background task itself**: a background task is stopped silently at the harness's 2-hour limit, and in
 Traitors-and-Allies run-20261128T041347Z that killed three develop and verify stages mid-mutation-run.
-`setsid nohup … &` puts the stage in its own session, so `$!` is the stage itself; record it as `pid`
-in this stage's `dispatch` event. Then wait with a re-armable waiter on that PID, as the background
-task, with the heartbeat below in the same call:
+**`setsid -f` forks before the launching call returns**, so the stage outlives that Bash call; the
+`setsid nohup … &` form was reaped with it at ~25 s (run-20261202T013757Z). The inner `sh` writes
+its own PID to the **pidfile** beside the capture and then `exec`s the CLI, so the pidfile names the
+stage itself. Every later step reads the pidfile, never `$!`; record the PID as `pid` in this stage's
+`dispatch` event, beside `estimate_usd` and `estimate_min`. Then wait with a re-armable waiter on that
+PID, as the background task, with the heartbeat below in the same call:
 
 ```sh
 until ! kill -0 "$STAGE_PID" 2>/dev/null; do sleep 30; done
 ```
 
-**A waiter that exits at the limit while `kill -0 <pid>` still succeeds is re-armed on the same
-PID** — the stage is still working; it is never re-dispatched and never `stage_killed`. **A dead PID
-whose capture holds no outcome is a killed stage**: Step 7's host-kill path, logged `stage_killed`.
+**The waiter is not the stage.** A waiter that stops — the harness limit, the supervisor's turn
+ending — leaves the stage running, and the supervisor **re-arms** a waiter on the same pidfile and
+capture; the stage is never re-dispatched and never `stage_killed` for it. **No step puts a
+wall-clock limit on a stage process.** A waiter stopping, or the stage reaching either estimate, is a
+**checkpoint** (Step 7). **A dead PID whose capture holds no outcome is a killed stage**: Step 7's
+host-kill path, logged `stage_killed`.
 
 Every flag earns its place, and two of them are load-bearing in a way that is not obvious:
 
@@ -655,26 +659,22 @@ because killing the loop alone orphans the `sleep` it is blocked on (0234, was 0
 nothing greps a subprocess's loaded context. It also forces API-key auth, putting a secret in an
 unattended loop's environment on a separate billing path.
 
-**A cap below the startup floor fails every stage identically.** The probe above was written at
-USD 0.05 and returned `Error: Exceeded USD budget` rather than the object — not because the work
-was expensive, but because a session pays its startup floor before it does anything at all. A
-cap set below that reads exactly like a broken CLI. **USD 0.25 failed the same way** on a fresh
-quantum-catan host (run-20261008T021734Z), whose floor is near four times this repo's; 1.00 returned
-the object. Size a stage's cap against this repo's observed
-per-session figures in `MEASUREMENT.md`, never against a guess at how small the work is.
-
-**A stage's cap is a runaway catch, not a budget.** `stage_budget_usd` is the default
-`--max-budget-usd`, and the proposal shows each planned session's projected cap. The supervisor
-**may raise a cap for a dispatch** — a larger gate, a re-dispatch after a bounce, a stage whose
-run-log mean already exceeds the default — **and may add sessions the proposal did not forecast**
-(a design, a queue repair, another develop) when the confirmed outcome needs them, logging each,
-**before** that dispatch, as one `cap_raised` event: `stage`, `ids`, `session_id`, `from`, `to`,
-`reason`, and named in the next report. A stage that hits its cap is stopped and assessed (Step 7),
-never retried higher.
+**No stage has a hard ceiling on its duration or its spend** (the person, 2026-12-03 and
+2026-12-10, 0266). `--max-budget-usd` kills rather than pauses, and a kill mid-work leaves a held
+claim, a dirty tree and possibly a taken lock — the very problems a limit was meant to catch. So each
+stage carries two **estimates**: spend, `stage_budget_usd`, and time, `stage_time_estimate_min`,
+each plus its `per_extra_ticket` figure per ticket beyond the first in a gate. Reaching one is a
+checkpoint at which the supervisor judges (Step 7), never a kill. Size them against this repo's
+observed per-session figures, never a guess at how small the work is: an estimate under the startup
+floor is crossed at every stage's first turn. The supervisor **may set a larger estimate for a
+dispatch** — a larger gate, a re-dispatch after a bounce — **and may add sessions the proposal did not
+forecast** (a design, a queue repair, another develop) when the confirmed outcome needs them, logging
+each before that dispatch with its reason and naming it in the next report. The sprint as a whole has
+no budget or deadline either (Step 2).
 
 **Authority is the narrowest that works, and it does not outlive the process.**
-`--dangerously-skip-permissions` appears nowhere. Each stage gets the tools it needs and a spend
-cap, granted per dispatch. An unattended loop is standing authority to run commands, commit, and
+`--dangerously-skip-permissions` appears nowhere. Each stage gets the tools it needs, granted per
+dispatch. An unattended loop is standing authority to run commands, commit, and
 replace the tooling it is running on; it acquires none of that beyond the cycle it is in.
 
 ---
@@ -888,21 +888,21 @@ is what makes that true in the unplanned case too. **This covers the whole tail*
 alone: re-reading the count between the retro and the queue sweep asks the same question a second
 time and gets the retro's own parkings for an answer.
 
-**Scale the tail caps before dispatch.** `config.yml`'s `stage_budget_usd` carries base caps for
-`retro` and `queue`, sized for a typical buffer. A buffer that has grown far past `findings_threshold`
-holds more entries per sweep and needs a larger cap — a fixed cap firing mid-sweep is worse than no
-cap. Compute the cap from the rule in `config.yml`'s `TAIL SCALING` comment:
+**Scale the tail estimates before dispatch.** `stage_budget_usd` and `stage_time_estimate_min` carry
+base estimates for `retro` and `queue`, sized for a typical buffer; one grown far past
+`findings_threshold` holds more entries per sweep. Scale both by `config.yml`'s `TAIL SCALING` rule —
+spend shown, and time the same way from `stage_time_estimate_min`:
 
 ```sh
 findings="$(./next --findings | sed -n '1s/^FINDINGS *\([0-9]*\).*/\1/p')"   # the count, not the whole line
 threshold="$(sed -n 's/^findings_threshold: *//p' .tickets/config.yml)"
 retro_base="$(grep -A30 'stage_budget_usd:' .tickets/config.yml | grep -E '^\s+retro:' | sed 's/.*retro: *//' | cut -d'#' -f1 | tr -d ' \t')"
 queue_base="$(grep -A30 'stage_budget_usd:' .tickets/config.yml | grep -E '^\s+queue:' | sed 's/.*queue: *//' | cut -d'#' -f1 | tr -d ' \t')"
-retro_cap="$(tools/sprint-ledger.sh tail-cap --findings "$findings" --threshold "$threshold" --base-cap "$retro_base")"
-queue_cap="$(tools/sprint-ledger.sh tail-cap --findings "$findings" --threshold "$threshold" --base-cap "$queue_base")"
+retro_usd="$(tools/sprint-ledger.sh tail-cap --findings "$findings" --threshold "$threshold" --base-cap "$retro_base")"
+queue_usd="$(tools/sprint-ledger.sh tail-cap --findings "$findings" --threshold "$threshold" --base-cap "$queue_base")"
 ```
 
-Pass `$retro_cap` and `$queue_cap` as `--max-budget-usd` when dispatching each tail stage.
+Record each on its tail stage's `dispatch` event; Step 7 judges at them.
 
 **Score the estimate before the run ends, in the same turn as the ending event.** One call:
 
@@ -951,10 +951,30 @@ a release.
 
 ---
 
-## Step 7 — A held lock, and a stage killed by its cap
+## Step 7 — A held lock, a stage checkpoint, and a dead stage
 
-Both strand the whole repository rather than one ticket, and neither is anything `./next --drift`
-can see.
+**A checkpoint is a judgement, read from the capture and the pidfile** (0266). One comes when a
+waiter stops, when a stage's time since its `dispatch` passes its time estimate, or when
+`tools/sprint-ledger.sh spend <capture> --estimate <usd>`, read at each check, prints `crossed=yes`.
+Read that line and whether the pidfile's PID is alive, then one of two outcomes:
+
+- **Extend** — the stage is working: events advancing, new tool calls or test output, `quiet_s`
+  short. Set a new estimate for whichever was reached and re-arm the waiter.
+- **Diagnose and act** — it is not. **Stalled** is `quiet_s` past a quiet period of **10 minutes with
+  `open_tool=-`**. Quiet with a tool open is a long call — an e2e or mutation run sits inside one Bash
+  call — judged by whether that call's child processes are alive under the pidfile's PID
+  (`pgrep -P`), never by the quiet time alone: none alive is a **hung process**. A **dead PID with no
+  outcome**, or **spend climbing with no progress** — the same failing call repeated, a loop — is the
+  same branch. Act: **resume** the session with the diagnosis (`--resume`, below; end a hung PID
+  first), **re-route** the ticket, or **end the stage** and take the dead-stage path below.
+
+`crossed=unknown` — no completed capture yet for that model — is logged as the checkpoint's reason,
+and the judgement rests on events and time alone. **Every checkpoint writes one `checkpoint` event
+before the action it records**: `stage`, `ids`, `session_id`, `estimate` (`time`, `spend` or
+`waiter`), `from` and `to` on extend or `action` on act, and `reason`, named in the next report.
+
+A held lock and a dead stage strand the whole repository rather than one ticket, and neither is
+anything `./next --drift` can see.
 
 **The supervisor never breaks a lock** — breaking one deletes work (Step 8): every `claim` and
 `close` in the repo waits behind a broken one, including sessions this run knows nothing about, and
@@ -980,44 +1000,43 @@ the **run log** to the stage process that should have held it, and **dispatches 
 behind Step 2's headroom gate, and what still catches a limit where the gate could not see headroom
 (API-key auth, a host that emits no `rate_limit_event`) or a stage ran over its expected cost. Its stdout reads
 *"You've hit your session limit · resets <time>"* where the outcome should be, and it leaves the
-claim, the dirty tree and possibly the lock exactly as a cap kill does. The difference is that here
+claim, the dirty tree and possibly the lock exactly as a dead stage does. The difference is that here
 the work is local and unpushed and no other session starts while one waits, so the same session
 picks it back up. Log a `limit_hit` event carrying the reset time the message names, wait for the
 reset or for the person to say tokens are back, then log `resumed` and dispatch
-`claude -p --resume <session-id>` with the same schema, flags, `--model "$RUN_MODEL"` and the `--effort` that session's `dispatch` event recorded (none where it reads `inherit`), capped at what that session
+`claude -p --resume <session-id>` with the same schema, flags, `--model "$RUN_MODEL"` and the `--effort` that session's `dispatch` event recorded (none where it reads `inherit`), its spend estimate what that session
 has left. **The resume prompt names what to check, never what is held:** a session limited before
 its claim left no claim and a clean tree, so the prompt asks it to read the row's `claimed_by:` and
 `git status` first. Every resume re-pays the session's context floor — a cost of being interrupted, not of
-scope — so the cap excludes it: `tools/harvest-usage.sh <transcript-dir> --legs <session-id> --run
-<run-log> --stage-cap <cap>` prints its `CAP`, the stage cap less the spend net of `repaid` (each
+scope — so the estimate excludes it: `tools/harvest-usage.sh <transcript-dir> --legs <session-id> --run
+<run-log> --stage-cap <estimate>` prints its `CAP`, the stage estimate less the spend net of `repaid` (each
 resumed leg's first priced turn) plus `repay_next` (the largest first turn so far), and the
 `resumed` event carries `cap`, `repaid` and `repay_next`. Where that
-harvest shows the session wholly or partly unpriced, nothing is subtracted: resume at the full stage cap
+harvest shows the session wholly or partly unpriced, nothing is subtracted: resume at the full stage estimate
 and log `resumed` with `cap_basis: "unpriced"`, because a guessed allowance is a figure nobody
 measured. The resumed
 outcome's `cost_usd` covers only the resumed leg, so the harvest and never the outcome is that
 session's cost. A resume that returns no valid outcome is Step 4's failure, and a stop that names no
-session limit is the cap kill below.
+session limit is the dead-stage case below.
 
 **A host kill recovers the same way when it left a clean tree and a held claim.** In
 run-20260913T222409Z the host killed a background verify for low memory, and `--resume` on that
 session finished it with a valid PASS. The notice is the waiter finding the PID dead with no outcome
 in its capture (Step 3), so check the tree and the claim before choosing: clean and held is this case, logged as
-`stage_killed` then `resumed`; dirty is the cap kill below. It recurs while memory stays tight, so
+`stage_killed` then `resumed`; dirty is the case below. It recurs while memory stays tight, so
 dispatch one stage at a time until it does not.
 
-**A stage killed by `--max-budget-usd` is worse than a killed supervisor**, whose tree is at least
-clean: here the claim is held, the tree is dirty and the lock may be taken. That exit routes as an
-escalation and is **not read as a crash**. The escalation names **the claim token**, **the dirty
-paths** and **the lock state**, so nothing needed to recover it lives only in the dead stage's
-transcript, and it lands in the run log timestamped before it reaches the user. Then the supervisor
-**starts nothing further**. Releasing that claim, cleaning that tree and removing that lock are a
-human's, every one — recovery is not authority this loop was given.
+**A dead stage with a dirty tree is worse than a killed supervisor**, whose tree is at least clean:
+the claim is held, the tree is dirty and the lock may be taken. The session that holds them is the
+one that can finish them, so it is **resumed with the diagnosis** — its own claim and tree, no work
+taken over. Where it cannot be resumed, or a resume dies the same way, the run escalates naming **the
+claim token**, **the dirty paths** and **the lock state**, so nothing needed to recover it lives only
+in the dead stage's transcript, logged before it reaches the user, and dispatches nothing that touches
+them. Releasing that claim, cleaning that tree and removing that lock are a human's (Step 8).
 
-**The default cap is `stage_budget_usd` in `config.yml`, derived from `cost_tracking:` history and
-recorded with the derivation beside it**, never rounded later; a raise is the logged exception
-(`cap_raised`, Step 3), never a figure chosen silently. The cap is a runaway catch: a cap kill is
-still this escalation, and its remedy is the person's, never a raise-and-retry.
+**The default spend estimate is `stage_budget_usd` in `config.yml`, derived from `cost_tracking:`
+history and recorded with the derivation beside it**, never rounded later; a larger one for a
+dispatch is logged (Step 3), never chosen silently.
 
 ---
 
@@ -1050,7 +1069,7 @@ it makes itself; a change that is large, or would bloat its context, goes to a s
 - **It escalates a design question or a narrowed contract rather than answering it, and by default
   dispatches `queue` rather than writing a ticket.** It escalates only
   what needs a person's judgment — narrowing the outcome, a release action, a loop it cannot address
-  (Step 2), a cap kill — and routes every stage the confirmed outcome needs itself, because an
+  (Step 2), a dead stage it cannot resume — and routes every stage the confirmed outcome needs itself, because an
   unattended run stalls on every question until the person checks in and the goal is the confirmed
   outcome, not the least spend (Step 2). A `waiting` row with nothing else in scope takeable, a
   `next: queue` row no in-scope bounce or design hand-off sent there, a repair that would narrow the outcome, a stale FR

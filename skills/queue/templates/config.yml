@@ -91,12 +91,32 @@ stage_effort:
   design: medium
   retro: medium
 
-# Per-stage spend cap a driver passes as `--max-budget-usd`, in USD — a runaway catch for one
-# session, never a sprint budget: a driver may raise it for a dispatch, logging `cap_raised` first
-# (`sprint` Step 3), and no figure here stops a sprint. DELIBERATELY UNSET: this is
-# the one key a template must not fill in. A number shipped here is another project's derivation,
-# and a cap below a session's startup floor kills every stage identically while reading exactly
-# like a broken CLI.
+# Per-stage TIME estimate, in minutes of a stage's wall clock, for a `sprint` driver (0266): the
+# point at which the supervisor reads the stage's capture and judges it -- extend while it works,
+# diagnose and act on a real problem. Never a limit: nothing kills a stage at it. `per_extra_ticket`
+# is added once per ticket beyond the first in a develop or verify gate; `sprint` Step 6 scales the
+# retro and queue figures by the findings buffer.
+#
+# SEEDED 2026-12-10 from the ai-building-tools repo's own LEDGER.md WINDOWS (first-to-last turn per
+# stage session): each base the p75 rounded up and floored at 5, per_extra_ticket the median.
+# Another project's figures, shipped because a time estimate that is merely off costs one early
+# checkpoint, never a killed stage -- RE-SEED from this project's own run logs once it has some.
+stage_time_estimate_min:
+  develop: 23
+  verify: 15
+  retro: 10
+  queue: 5
+  design: 5
+  per_extra_ticket:
+    develop: 14
+    verify: 12
+
+# Per-stage spend ESTIMATE, in USD, for a `sprint` driver: the point at which the supervisor reads
+# the stage's spend (`tools/sprint-ledger.sh spend`) and judges it, exactly as for the time estimate
+# above. NOT A CAP: no driver passes it as `--max-budget-usd` and nothing stops a stage or a sprint at
+# it (0266). DELIBERATELY UNSET: this is the one key a template must not fill in. A number shipped
+# here is another project's derivation, and an estimate below a session's startup floor is crossed
+# by every stage at its first turn, so every checkpoint reads alike.
 #
 # Fill it from THIS project's own `cost_tracking:` history once there is some — the mean cost per
 # session for each stage, with headroom because the mean is not the maximum, plus that mean again

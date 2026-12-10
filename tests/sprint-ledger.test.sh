@@ -1827,12 +1827,9 @@ esac
 # Paused verify 0178 ran wholly unpriced: the harvest said 0.00 spent, and the supervisor
 # subtracted a 1.00 allowance it invented. Two claims, asserted separately: the cap, and the record.
 echo "0192 AC5 — sprint Step 7 names the resume cap for an unpriced session, and its run-log record"
-STEP7="Step 7 — A held lock, and a stage killed by its cap"
-if says "$SKILL" "$STEP7" "wholly or partly unpriced, nothing is subtracted: resume at the full stage cap"; then
-  ok "Step 7 resumes an unpriced session at the full stage cap"
-else
-  bad "0192 AC5 — Step 7 does not name the resume cap for a wholly or partly unpriced session"
-fi
+STEP7="Step 7 — A held lock, a stage checkpoint, and a dead stage"
+# 0266 deleted the "resume at the full stage cap" phrase guard rather than re-anchoring it: the
+# sentence now says estimate, and a stage has no cap (CLAUDE.md, Tests).
 if says "$SKILL" "$STEP7" '`cap_basis: "unpriced"`'; then
   ok "and the resumed event records that the subtraction could not be made"
 else

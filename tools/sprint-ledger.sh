@@ -46,6 +46,8 @@
 #                                   [--develop-gates N] [--verify-sessions N] [--retro] [--queue]
 #
 #   tools/sprint-ledger.sh tail-cap  --findings N --threshold N --base-cap X
+#              a tail stage's estimate (spend or time) scaled by the findings buffer; the name is
+#              historical -- the figure is an estimate the supervisor judges at, never a kill (0266)
 #
 #   tools/sprint-ledger.sh effort    --stage <stage> --config <config.yml>
 #              the stage's stage_effort: level, or `inherit` where the config has no such block
@@ -949,7 +951,8 @@ def parse(argv):
 
 mode = sys.argv[2]
 
-# tail-cap is ledger-free: it reads only config.yml's base cap and scales it.
+# tail-cap is ledger-free: it reads only config.yml's base estimate and scales it (an estimate the
+# supervisor judges at since 0266, never a kill; the mode keeps its name so callers need no change).
 if mode == "tail-cap":
     import math
     tc_args = sys.argv[3:]
@@ -1023,8 +1026,8 @@ if mode == "effort":
 
 # --- the headroom gate (0234 FR18, FR19) --------------------------------------------------------
 # 0231 FR13 built `envelope` as a STOP on the run's confirmed budget_usd and deadline. 0234 changed
-# that contract on the user's call: a budget is a runaway catch for ONE session, never a reason to
-# stop a sprint, unless it is tied to a hard constraint -- and the hard constraint is the account's
+# that contract on the user's call: a stage's spend figure is an estimate for ONE session (since 0266
+# a judgement point, never a kill), never a reason to stop a sprint, unless it is tied to a hard constraint -- and the hard constraint is the account's
 # own usage limit. So the gate reads the account's headroom, which `claude -p --output-format
 # stream-json --verbose` reports as a `rate_limit_event` per window: a FRACTION used and an epoch
 # reset, not tokens left. The gate therefore compares fractions, never dollars.

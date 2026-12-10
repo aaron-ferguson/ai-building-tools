@@ -517,13 +517,13 @@ else
   bad "AC19 — the skill does not state the permissions rule"
 fi
 
-echo "AC19 — a dispatch is capped and scoped"
+echo "AC19 — a dispatch is scoped"
 
 # ASSERTED PER DISPATCH BLOCK, for the reason the `< /dev/null` case below records: `fenced`
 # concatenates EVERY fenced block before grepping, so a flag present in one invocation satisfies
-# the check on another. Measured (2026-09-06 QA pass): deleting `--max-budget-usd` from the Step 3
-# dispatch left the suite at 97 passed / 0 failed, because Step 1's probe carries a cap of its
-# own. The other four reddened only by the accident of appearing in one block.
+# the check on another. Measured (2026-09-06 QA pass): deleting a flag from the Step 3 dispatch
+# left the suite green, because Step 1's probe carried the same flag. (`--max-budget-usd` was one
+# of these until 0266 removed it: no stage has a spend ceiling, so no dispatch passes it.)
 #
 # WHAT IDENTIFIES A DISPATCH, and why it is not any of the five flags. Anchoring the set on a flag
 # under test makes the check vacuous exactly when it should red: delete `--allowed-tools` and the
@@ -578,7 +578,7 @@ else
   bad "AC19 — $n_claude_blocks claude -p invocations but only $((n_dispatch + n_probe)) classified; one is under no flag rule"
 fi
 
-for want in -\-max-budget-usd -\-allowed-tools -\-add-dir -\-session-id -\-setting-sources; do
+for want in -\-allowed-tools -\-add-dir -\-session-id -\-setting-sources; do
   missing_flag="$(awk -v want="$want" '
     /^```/ { if (infence) { if (body ~ /claude -p/ && body ~ /'"'"'\/(ai-building-tools:)?(develop|verify|queue|design|prototype|retro)/ && index(body, want) == 0) print ++n
                             infence = 0; body = "" }
@@ -1380,16 +1380,8 @@ for phrase in 'the claim token' 'the dirty paths' 'the lock state'; do
     bad "AC26 — the escalation does not name $phrase; recovering it needs the dead stage's transcript"
   fi
 done
-if says "$SKILL" "$LOCKSTEP" 'not read as a crash'; then
-  ok "an over-budget exit is routed as an escalation rather than read as a crash"
-else
-  bad "AC26 — the skill does not route the over-budget exit; the cap's own kill reads as a broken CLI"
-fi
-if says "$SKILL" "$LOCKSTEP" 'starts nothing further'; then
-  ok "the supervisor starts nothing further after a budget kill"
-else
-  bad "AC26 — the skill does not stop the run after a budget kill; the next stage inherits a held claim and a dirty tree"
-fi
+# 0266: the cap-kill guards ('not read as a crash', 'starts nothing further') were deleted, not
+# re-anchored (CLAUDE.md, Tests): no stage is killed at a cap now, and a dead dirty stage is resumed.
 
 # THE DERIVATION, CROSS-READ AGAINST ITS SOURCE.
 #

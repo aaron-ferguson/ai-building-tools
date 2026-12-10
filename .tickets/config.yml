@@ -68,18 +68,23 @@ findings_max_sprints: 2
 # procedure, which is a different question.
 lock_stale_seconds: 900
 
-# Per-stage spend cap a driver passes as `--max-budget-usd`, in USD.
+# Per-stage spend ESTIMATE, in USD: the figure at which `sprint` Step 7 reads the stage's capture
+# (`tools/sprint-ledger.sh spend`) and judges it -- extend while it is working, diagnose and act on a
+# real problem. NOT A CAP: no driver passes it as `--max-budget-usd` and nothing kills a stage at it
+# (the person, 2026-12-03 and 2026-12-10, 0266). A kill mid-work is strictly worse than none -- it
+# leaves a held claim, a dirty tree and possibly a taken lock -- which is why the limit became a
+# judgement point. The key keeps its name so a consuming config needs no migration.
 #
 # DERIVED, NOT CHOSEN. Every figure is MEASUREMENT.md's "Per stage, which is what a reduction is
 # aimed at" table, `$/session` column, 30 sessions as at 2026-08-30: develop 4.03, verify 3.63,
 # retro 2.51 per session. Each base is that mean times 1.5, because the mean is not the maximum and
-# a cap that fires mid-work is strictly worse than no cap — it leaves a held claim, a dirty tree and
-# possibly a taken lock. `per_extra_ticket` is the same mean again, added once per ticket beyond the
-# first in a gate, since a gate's saving is the startup floor and not the work.
+# an estimate crossed by every ordinary stage spends a checkpoint on nothing. `per_extra_ticket` is
+# the same mean again, added once per ticket beyond the first in a gate, since a gate's saving is
+# the startup floor and not the work.
 #
 # RECOMPUTE from that table rather than rounding these; a quoted figure is a cache of another file,
-# and this repo has already shipped one that went stale. A cap below a session's ~20k-token startup
-# floor fails every stage identically and reads exactly like a broken CLI.
+# and this repo has already shipped one that went stale. An estimate below a session's ~20k-token
+# startup floor is crossed by every stage at its first turn, so every checkpoint reads alike.
 stage_budget_usd:
   develop: 6.05          # 4.03 x 1.5
   verify: 5.45           # 3.63 x 1.5
@@ -90,16 +95,38 @@ stage_budget_usd:
     develop: 4.03
     verify: 3.63
 #
-# TAIL SCALING. The base caps above are calibrated for a typical buffer. A buffer that has grown
-# far past the threshold will hold more entries per sweep, and a fixed cap fires mid-sweep on
-# exactly the runs that most need the tail. Scale the tail cap by:
+# TAIL SCALING. The base estimates above are calibrated for a typical buffer. A buffer that has
+# grown far past the threshold holds more entries per sweep, and an unscaled estimate is crossed
+# early on exactly the runs that most need the tail. Scale BOTH tail estimates, spend and time, by:
 #
 #   multiplier = max(1, ceil(findings_count / findings_threshold))
-#   cap = base_cap * multiplier
+#   estimate = base_estimate * multiplier
 #
 # Computed at dispatch time from ./next --findings and this file.
 # tools/sprint-ledger.sh tail-cap --findings N --threshold findings_threshold --base-cap base
-# returns the scaled figure.
+# returns the scaled figure (the mode's name is historical; the figure is an estimate).
+
+# Per-stage TIME estimate, in minutes of a stage's wall clock -- the time half of the spend estimate
+# above, and like it a judgement point, never a limit (0266 FR9): reaching it is a `sprint` Step 7
+# checkpoint, and nothing kills a stage at it. Same shape: one figure per stage, `per_extra_ticket`
+# added once per ticket beyond the first in a develop or verify gate, and Step 6's tail scaling.
+#
+# SEEDED 2026-12-10 from LEDGER.md's WINDOWS tables (first-to-last turn per stage session, as
+# harvested by tools/harvest-usage.sh --by-session): develop 73 sessions, median 13.7 min, p75 22.5;
+# verify 73, median 11.9, p75 14.1; design 23, median 2.4, p75 4.1; queue 22, median 1.2, p75 2.5;
+# retro 6, median 7.1, p75 9.5. Each base is the p75 rounded up, floored at 5 for start-up, which
+# WINDOWS excludes; per_extra_ticket is the median. Not the run logs' dispatch->outcome windows:
+# `.tickets/runs/` is gitignored, and on 2026-12-10 it held one run with no develop or retro window.
+# RECOMPUTE as the ledger grows rather than rounding these.
+stage_time_estimate_min:
+  develop: 23            # p75 22.5
+  verify: 15             # p75 14.1
+  retro: 10              # p75 9.5
+  queue: 5               # p75 2.5, floored
+  design: 5              # p75 4.1, floored
+  per_extra_ticket:
+    develop: 14          # median 13.7
+    verify: 12           # median 11.9
 
 # The effort level each stage is dispatched at, passed as `claude -p --effort <level>` (`sprint`
 # Step 3) and logged on every `dispatch` event (0240). Accepted: low, medium, high, xhigh, max.

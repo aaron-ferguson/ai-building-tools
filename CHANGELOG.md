@@ -14,6 +14,12 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- **`sprint` dispatches every stage with no spend or time ceiling**: no `--max-budget-usd` on any dispatch or the probe, and `stage_budget_usd` is a spend *estimate*. Reaching it, the new `stage_time_estimate_min`, or a waiter stopping is a Step 7 checkpoint where the supervisor extends or diagnoses and acts, logging one `checkpoint` event; `cap_raised` is gone (0266).
+- **`sprint` launches a stage with `setsid -f` and a pidfile beside its capture**, so it survives the launching Bash call (the `setsid nohup … &` form was reaped at ~25 s); a waiter that stops is re-armed on the pidfile and never kills the stage (0266).
+- **A stage that dies with a dirty tree is resumed with the diagnosis** rather than escalated outright; the run escalates only when it cannot be resumed (0266).
+- **`tools/sprint-ledger.sh spend <capture> --estimate <usd>`** prints a stage's live spend (exact from `result`, else deduped tokens at a rate calibrated from the project's completed captures), whether it crossed the estimate, `quiet_s` and the open tool call (0266).
+- **The queue template ships `stage_time_estimate_min`**, seeded from this repo's ledger; re-seed it from your own runs. Existing configs need no migration: without it, judge time from the run log (0266).
+
 - **`design` deletes an answered `## Waiting on` brief on a resumed row**, after moving the person's answer into *Notes & decisions* and anything the decision still needs into the FRs; a brief answered in part records that part and re-briefs only the rest (retro 2026-12-09).
 - **`verify`'s gap test applies to ACs over prose only**: over code, a green mutation that changes the outcome the AC names is a gap (retro 2026-12-09).
 - **`sprint`'s re-develop prompt after a bounce names verify's pointer as the spec** and no longer summarises the verdict (retro 2026-12-09).
