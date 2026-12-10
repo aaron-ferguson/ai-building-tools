@@ -2,8 +2,8 @@
 id: "0255"
 title: Decide suite-check dedup and which per-agent overhead a sprint may absorb
 type: chore
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 size: m
@@ -13,10 +13,11 @@ parent: "0128"
 blocked_by: []
 relates: ["0240", "0253", "0254", "0149", "0128"]
 expects:
-claimed_by: "c5a4"
-claimed_at: 2026-12-10T16:49:32Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=d8865ca0 AC2=4602372d AC3=886e909b
+closed: 2026-12-10
 ---
 
 ## Problem
@@ -83,19 +84,19 @@ Each AC reads this item's recorded decision, the `### Decision — ` subsection 
 and the `#### Q1`/`Q2`/`Q3` subsections under it. Each `$Qn` below is that subsection extracted with
 `awk '/^#### Qn /{f=1} /^#### /&&!/^#### Qn /{f=0} f' <this item> | tr '\n' ' '`.
 
-- [ ] AC1 — Given the design session completed, when `$Q1` is read, then its heading carries an
+- [x] AC1 — Given the design session completed, when `$Q1` is read, then its heading carries an
   explicit `GO` or `NO-GO` on suite-check dedup, and it states the mechanism (or, on a no-go, that
   there is none), the conditions under which the invariant fails, and the estimated suite-run saving
   per sprint in USD; checked by `grep -E 'GO'` on the `#### Q1` heading line and `grep -o`
   `Mechanism:`, `Conditions under which`, `saving` on `$Q1`. Red: the heading names neither GO nor
   NO-GO, or any of the three phrases is absent; deleting the Q1 *Mechanism* bullet reds it.
-- [ ] AC2 — Given the design session completed, when `$Q2`'s numbered list (`^[0-9]+\. `) is read,
+- [x] AC2 — Given the design session completed, when `$Q2`'s numbered list (`^[0-9]+\. `) is read,
   then it holds ≥ 3 candidates in ranked order, each line carrying a cost note (`USD` or
   `not measurable`) and a verdict on stage independence (`independence` or `weakens`,
   case-insensitive); checked by counting those lines and testing each with both greps. Red: fewer
   than 3 numbered lines, or one line matching neither cost pattern or neither verdict pattern;
   deleting candidates 4 and 5 leaves 3 and stays green, deleting 3–5 reds it.
-- [ ] AC3 — Given the design session completed, when `$Q3` is read, then it names (a) the candidate
+- [x] AC3 — Given the design session completed, when `$Q3` is read, then it names (a) the candidate
   tasks or stages, (b) the `--model` form for the `claude -p` dispatch, and (c) an estimated USD
   saving per sprint citing `MEASUREMENT.md`, and every `MEASUREMENT.md` input figure the saving
   uses (`4.03`, `3.63`, `106,139`) occurs in `MEASUREMENT.md`; checked by `grep -o` for
