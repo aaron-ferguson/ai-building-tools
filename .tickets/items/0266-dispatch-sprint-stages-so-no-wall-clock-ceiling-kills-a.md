@@ -31,6 +31,7 @@ touches:
   - tools/sprint-ledger.sh
   - tests/sprint-ledger.test.sh
   - CHANGELOG.md
+  - tests/skill-size.test.sh  # re-argued sprint size: Step 7 checkpoint judgement
 slice:
 ac_digest: AC1=cc6f2518 AC2=f2556007 AC3=2307a9d1 AC4=16e82dda AC5=e0d9e6d2 AC6=48bb2224 AC7=9a96d28e
 ---
@@ -234,3 +235,38 @@ so far" from the stream as it stands.
   **Criteria accounting:** FR1–FR4, FR6–FR8 and AC1–AC3 confirmed unchanged; FR5 changed (path and
   contract filled in); FR9, FR10, AC4–AC7 added. `qa_level: verify` kept: AC2 and AC7 are reviewer reads,
   and AC4–AC6 run in the suite AC3 requires green. `close_by: verify` kept. No sibling consequence.
+- 2026-12-10 — develop (sprint run-20261210T152138Z, token 1e40): **built** in `3168f68` (FR5 reader +
+  AC4–AC6 tests) and `14a455d` (skill, both configs, CHANGELOG, guards). What verify needs:
+  - **FR9 seed source substituted (run).** `.tickets/runs/` is gitignored; on 2026-12-10 it held one run
+    log (this run) with 2 design, 2 queue, 2 verify windows and no develop or retro. Seeded instead from
+    LEDGER.md's `WINDOWS` rows (harvest-usage `--by-session`, first-to-last turn): develop n=73 median
+    13.7 p75 22.5; verify 73, 11.9/14.1; design 23, 2.4/4.1; queue 22, 1.2/2.5; retro 6, 7.1/9.5.
+    Base = p75 rounded up, floored at 5 (WINDOWS excludes start-up); `per_extra_ticket` = median. The
+    comment in `.tickets/config.yml` says so, dated. AC7 names no source, so no criterion moves.
+  - **The template ships time figures** although it ships no `stage_budget_usd` figure: AC7 requires
+    "seeded figures" in both copies. Its comment labels them another project's and says re-seed. The
+    block sits *above* `stage_budget_usd` so sprint.test.sh's instruction-only guard (digits between
+    that key and the next top-level key) still reads the spend key alone.
+  - **Dispatch form.** `PIDFILE=… setsid -f sh -c 'echo $$ > "$PIDFILE"; exec "$@"' sh claude -p …`:
+    the inner shell writes its own PID then execs the CLI, so the pidfile names the stage. A `$1` form
+    was rejected by `tests/money-in-skill-prose.test.sh` (the harness substitutes `$<digit>`).
+    **AC1 run** with `sleep 120` in place of `claude -p`, from a returning Bash call: pid alive at 64 s;
+    the `setsid nohup … &` form, run beside it, was dead at the same check.
+  - **Probe flag removed too.** Step 1's probe no longer passes `--max-budget-usd 1.00`; the
+    startup-floor paragraph became a sentence on estimates under the floor.
+  - **Run-log names chosen:** `dispatch` carries `estimate_usd` and `estimate_min`; the checkpoint
+    event is `checkpoint` with `estimate` = `time|spend|waiter`, `from`/`to` or `action`, `reason`.
+    `resumed`'s existing `cap`/`cap_basis` fields and harvest-usage's `--stage-cap` flag keep their
+    names (interfaces outside touches); the prose calls the figure an estimate.
+  - **Dirty dead stage:** now resumed with the diagnosis (its own claim and tree, no takeover); escalates
+    naming the claim token, dirty paths and lock state only when it cannot be resumed (FR4's "resume").
+  - **Guards deleted, not re-anchored (AC3):** sprint.test.sh AC26 `not read as a crash`, `starts
+    nothing further`; sprint-ledger.test.sh 0192 AC5 `resume at the full stage cap`; `--max-budget-usd`
+    dropped from the AC19 per-dispatch flag loop. `STEP7` heading variable updated to the new heading.
+  - **Mutations (run, on committed `3168f68`):** per-event usage sum → AC4 both cases red (1.50/1.60);
+    `open_tool` never set → AC6 red; calibration ignoring model → FR5 other-model case red.
+  - **Size re-argued:** `skills/sprint/SKILL.md` 82396 bytes; `tests/skill-size.test.sh` argued-at and
+    reason updated (touches widened to it).
+  - FR6 grep after the build: remaining hits are the estimate's own description, the history of the
+    removal, and `tail-cap` (mode name kept; comment says the figure is an estimate).
+  - Suite: 52 files green at `14a455d`.
