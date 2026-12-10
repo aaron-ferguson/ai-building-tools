@@ -2,8 +2,8 @@
 id: "0266"
 title: Make the sprint supervisor judge each stage against time and spend estimates instead of killing it at fixed limits
 type: feature
-next: design
-status: in-progress
+next: develop
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -21,8 +21,8 @@ expects:
   - tools/sprint-ledger.sh  # reads stage_budget_usd (base/per_extra_ticket, tail-cap); likely home of a spend reader
   - tests/sprint-ledger.test.sh  # AC4–AC6 behaviour test for the spend reader
   - CHANGELOG.md
-claimed_by: "edba"
-claimed_at: 2026-12-10T16:19:57Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=cc6f2518 AC2=f2556007 AC3=2307a9d1 AC4=16e82dda AC5=e0d9e6d2 AC6=48bb2224 AC7=9a96d28e
