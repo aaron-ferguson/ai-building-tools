@@ -262,3 +262,31 @@ so far" from the stream as it stands.
   - FR6 grep after the build: remaining hits are the estimate's own description, the history of the
     removal, and `tail-cap` (mode name kept; comment says the figure is an estimate).
   - Suite: 52 files green at `14a455d`.
+
+## QA evidence
+
+verify (sprint run-20261210T152138Z, token ccc3), 2026-12-10 — **PASS**, at `14a455d` + build notes `454ea9d`.
+
+Conventions: ../ai-building-conventions
+Level: `qa_level: verify` (frontmatter; no prose disagreement). Commands as configured in `.tickets/config.yml`:
+`for t in tests/*.test.sh; do "$t" || exit 1; done` (output redirected to a file and polled). lint/typecheck: none configured.
+Copy executed: the **checkout** is the authority. `diff -rq skills/` against the installed 0.9.58 copy shows
+`skills/sprint/SKILL.md` and `skills/queue/templates/config.yml` differ, as expected for unreleased work.
+`./next --ac-digest 0266 --check`: `0266: ac_digest matches`.
+Dirty set at Step 2: empty. Fresh capture at verdict: empty. Intersection: empty, so the verdict is not advisory.
+
+| AC / NFR | How checked | Evidence paths | Result |
+|---|---|---|---|
+| AC1 | Ran Step 3's block as written with `sleep 120` in place of `claude -p`, from a Bash call that returned immediately; pidfile PID 10658 checked at 62 s. Red control: `setsid nohup sleep 121 &` with `$!` recorded, run beside it | `skills/sprint/SKILL.md` Step 3 block | **pass**: pidfile PID `ALIVE` at 62 s; the old form's `$!` (11405) was `DEAD` at the same check. Note: in this harness the old form's `sleep` itself survived (setsid forked away from `$!`), so the red reproduced as "the recorded PID is dead" rather than as the ~25 s reaping the item cites. Either way, the old form's recorded PID cannot name the stage |
+| AC2 | Read Steps 3, 6 and 7 and the proposal against FR2–FR4 and FR6–FR7, using the QA plan grep `setsid\|timeout\|ceiling\|re-arm\|estimate\|max-budget-usd\|cap` and a further grep for `retried\|kill\|ceiling\|hours\|minutes` | `skills/sprint/SKILL.md` (proposal "two estimates" bullet; Step 3 dispatch, *The waiter is not the stage*, *No stage has a hard ceiling*; Step 6 *Scale the tail estimates*; Step 7 checkpoint, extend/act, `checkpoint` event) | **pass**: names the re-arm, a time and a spend estimate per stage, extend and diagnose/act with the stalled signals (10 min quiet with `open_tool=-`, open tool judged by `pgrep -P`, dead PID with no outcome, spend climbing with no progress), and one `checkpoint` event before the action. No sentence sets a kill figure or says "never retried higher". The only remaining `ceiling` at line 178 is about the supervisor's own wrapper, not a stage. Reviewer read; no automated guard, per the QA plan |
+| AC3 | The full suite as configured | `tests/*.test.sh` | **pass**: `EXIT=0`, 52 files, each `passed, 0 failed`; `tests/sprint-ledger.test.sh` printed `381 passed, 0 failed`. The deleted guards (sprint.test.sh AC26 `not read as a crash` / `starts nothing further`, sprint-ledger.test.sh 0192 AC5 `full stage cap`, `--max-budget-usd` in the AC19 loop) were deleted, not re-anchored (`git show 14a455d -- tests/`) |
+| AC4 | `tests/sprint-ledger.test.sh` 0266 AC4 cases. Mutations on committed `tools/sprint-ledger.sh`, each restored by path, control green | `tools/sprint-ledger.sh` `spend`, `tests/sprint-ledger.test.sh` | **pass**. M1 drops the per-`message.id` dedupe: red, `378 passed, 3 failed` (below fixture `spent_usd=1.5000 … crossed=yes`). M2 inverts `crossed`: red, 3 failed. M3 changes the basis count to `calibrated:2`: red, 2 failed |
+| AC5 | 0266 AC5 cases plus mutations | same | **pass**. M4 ignores `result`: red (`basis=uncalibrated` on the final fixture). M5 makes uncalibrated exit 1: red, 2 failed. M6 makes a missing capture exit 1: red, `a missing capture exited 1` |
+| AC6 | 0266 AC6 cases plus mutations | same | **pass**. M7 never sets `open_tool`: red. M8 names the *first* unanswered tool: **green** (`381 passed, 0 failed`), because the fixture has one unanswered tool, so first and last coincide. AC6's literal outcome still holds on its fixture. Recorded as an **unguarded FR5 detail**, and no guard is invented for it. Probed the real code by hand: two unanswered tools (`Bash`, `Grep`) gives `open_tool=Grep`, the last |
+| AC7 | Read Step 3 and both `config.yml` copies | `skills/sprint/SKILL.md` Step 3 block, `.tickets/config.yml`, `skills/queue/templates/config.yml` | **pass**: the dispatch and Step 1 probe pass no `--max-budget-usd`. Both comments call `stage_budget_usd` an ESTIMATE, "NOT A CAP". `stage_time_estimate_min` is in both copies with seeded figures, "SEEDED 2026-12-10 from LEDGER.md's WINDOWS". No backstop multiple. Drift from FR9's wording: the seed source is the ledger's WINDOWS, not the run logs, as develop recorded (runs/ held no develop window). AC7 names no source, so this is not a fail |
+| FR5 weights | Probed by hand (not an AC) | `tools/sprint-ledger.sh` | holds: 1000 cache-read + 100 cache-creation at rate 0.001 gives `spent_usd=0.2250` (0.1×1000 + 1.25×100). **Unguarded**: the suite fixtures carry no cache tokens |
+| NFR Observability | Read Step 7: "Every checkpoint writes one `checkpoint` event before the action it records", with stage, ids, session_id, estimate, from/to or action, reason | `skills/sprint/SKILL.md` Step 7 | holds; **unguarded** (prose, reviewed under AC2 as the row says) |
+| NFR Documentation | Read `CHANGELOG.md` `## Unreleased` | `CHANGELOG.md` | holds: five 0266 entries (no ceiling, `setsid -f` + pidfile, dirty dead stage resumed, `spend` reader, template time estimate). Guarded only against an empty section, by `tools/release` |
+| Always-on | `CONVENTIONS_CORE.md` pass over the diff | diff `3168f68`, `14a455d` | no new egress or log field leaving the machine (the `spend` reader reads local captures). No secrets. Paths in the shipped copies are repo-relative |
+
+Release note: develop already wrote it under `## Unreleased`, so the close passes no `--note`.
