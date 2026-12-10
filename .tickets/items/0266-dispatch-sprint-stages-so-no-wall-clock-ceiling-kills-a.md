@@ -3,7 +3,7 @@ id: "0266"
 title: Dispatch sprint stages so no wall-clock ceiling kills a working stage, and judge stalled from still running
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -16,9 +16,11 @@ relates: []
 expects:
   - skills/sprint/SKILL.md  # Step 3 dispatch, Step 7 waiting
   - tests/sprint.test.sh  # may pin the old dispatch block
-claimed_by:
-claimed_at:
+claimed_by: "d5db"
+claimed_at: 2026-12-10T16:17:05Z
 touches:
+  - skills/sprint/SKILL.md
+  - tests/sprint.test.sh
 slice:
 ac_digest: AC1=cc6f2518 AC2=239aaf27 AC3=e9ad2bde
 ---
