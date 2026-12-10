@@ -124,8 +124,10 @@ scanned_misses() {
 echo "AC7 — every filled NFR row on an item at develop or verify names how it would red"
 checked=0
 pre0107=0
+inscope=0
 for item in "$ITEMS"/*.md; do
   [ -f "$item" ] || continue
+  nfr_scanned "$item" && inscope=$((inscope + 1))
   nfr_scanned "$item" || continue
   nfr_has_red_column "$item" || { pre0107=$((pre0107 + 1)); continue; }
   checked=$((checked + 1))
@@ -137,7 +139,11 @@ for item in "$ITEMS"/*.md; do
     IFS="$OLDIFS"
   fi
 done
-[ "$checked" -gt 0 ] || { echo "  FAIL no item at develop or verify matched the glob — this guard checked nothing" >&2; exit 2; }
+# A glob that matches no item at develop or verify is breakage and reds. Items in scope that all carry
+# the pre-0107 table are a backlog state, not breakage: the sprint that closes the last item with a
+# How it would red column would otherwise red main's release gate on a tree nothing was wrong with
+# (run-20261210T152138Z). The fixtures below still prove the matcher can red.
+[ "$inscope" -gt 0 ] || { echo "  FAIL no item at develop or verify matched the glob — this guard checked nothing" >&2; exit 2; }
 # Named rather than passed over: an item with no column has answered nothing, and a pass line hiding
 # the count reads as "every open row names how it would red".
 ok "$checked items at develop or verify scanned ($pre0107 more carry the pre-0107 table with no How it would red column)"
