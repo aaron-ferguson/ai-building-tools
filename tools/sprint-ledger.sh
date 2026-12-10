@@ -72,6 +72,11 @@
 #                                   --estimate-source <string>
 #                                   [--done <DONE.md>]   default: DONE.md beside --ledger
 #
+#   tools/sprint-ledger.sh spend     <capture> --estimate <usd> [--runs <dir>]
+#              one key=value line (0266 FR5): spent_usd, estimate_usd, crossed (yes/no/unknown),
+#              basis (final | calibrated:<n> | uncalibrated | no-usage), tokens, quiet_s, open_tool.
+#              Read at each sprint Step 7 checkpoint; exit 2 on a missing or unreadable capture.
+#
 #   tools/sprint-ledger.sh loops     --run <run-log.jsonl> [--repo <checkout>] [--config <config.yml>]
 #              the loop signals (0244 S1, 0248): per ticket, its re-entries in its window, the
 #              no-progress runs among them (LIKELY-LOOP), its last progress, the loop_addressed
@@ -85,7 +90,7 @@
 set -eu
 
 if [ $# -lt 1 ]; then
-  echo "usage: $0 estimate|record|tail-cap|effort|reading|outcome|envelope|loops ..." >&2
+  echo "usage: $0 estimate|record|tail-cap|effort|reading|outcome|envelope|loops|spend ..." >&2
   exit 2
 fi
 
@@ -1498,6 +1503,136 @@ def loops(argv):
     sys.exit(0)
 
 
+# spend (0266 FR5, FR10): what a stage has spent so far and whether it is still moving, read from its
+# stream-json capture at a sprint Step 7 checkpoint. A stage is never killed at a figure; reaching
+# its estimate is the point at which the supervisor judges it, and this is what it judges on.
+#
+# The stream carries USD only in its final `result` event. Before that, each assistant message
+# carries token `usage` -- repeated once per content block, so it is counted ONCE PER message.id --
+# and the live figure is those tokens, weighted by class, times a rate CALIBRATED from this
+# project's own completed captures for the same model. No price table is kept: a price is a fact
+# this repo would have to keep current, and calibration absorbs whatever the account is billed.
+SPEND_WEIGHTS = (("input_tokens", "inputTokens", 1.0),
+                 ("cache_read_input_tokens", "cacheReadInputTokens", 0.1),
+                 ("cache_creation_input_tokens", "cacheCreationInputTokens", 1.25),
+                 ("output_tokens", "outputTokens", 5.0))
+
+
+def spend_objs(path):
+    try:
+        with open(path, errors="replace") as fh:
+            lines = fh.read().splitlines()
+    except OSError as exc:
+        sys.stderr.write("sprint-ledger: spend: cannot read capture %s: %s\n" % (path, exc))
+        sys.exit(2)
+    out = []
+    for line in lines:
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(obj, dict):
+            out.append(obj)
+    return out
+
+
+def spend_rates(runs, skip):
+    """{model: (usd per weighted token, captures)} from every completed capture in `runs`."""
+    usd, weighted, count = {}, {}, {}
+    try:
+        names = sorted(os.listdir(runs))
+    except OSError:
+        names = []
+    for name in names:
+        path = os.path.join(runs, name)
+        if not name.endswith(".out") or os.path.abspath(path) == skip:
+            continue
+        try:
+            objs = spend_objs(path)
+        except SystemExit:
+            continue
+        results = [o for o in objs if o.get("type") == "result"]
+        if not results or not isinstance(results[-1].get("modelUsage"), dict):
+            continue
+        for model, mu in results[-1]["modelUsage"].items():
+            if not isinstance(mu, dict) or not isinstance(mu.get("costUSD"), (int, float)):
+                continue
+            w = sum(float(mu.get(k) or 0) * f for _, k, f in SPEND_WEIGHTS)
+            if w <= 0:
+                continue
+            usd[model] = usd.get(model, 0.0) + float(mu["costUSD"])
+            weighted[model] = weighted.get(model, 0.0) + w
+            count[model] = count.get(model, 0) + 1
+    return dict((m, (usd[m] / weighted[m], count[m])) for m in usd)
+
+
+def spend(argv):
+    o = flag_args("spend", argv[1:], ("estimate", "runs"), ("estimate",)) if argv else None
+    if not argv or argv[0].startswith("--"):
+        die("usage: spend <capture> --estimate <usd> [--runs <dir>]")
+    capture = argv[0]
+    try:
+        estimate = float(o["estimate"])
+    except ValueError:
+        die("spend: --estimate must be a figure in USD, got %s" % o["estimate"])
+    runs = o["runs"] or os.path.join(".tickets", "runs")
+    if not os.path.isfile(capture):
+        sys.stderr.write("sprint-ledger: spend: no capture at %s\n" % capture)
+        sys.exit(2)
+    objs = spend_objs(capture)
+
+    seen, per_model, tokens = set(), {}, 0
+    uses, answered = [], set()
+    for ob in objs:
+        msg = ob.get("message") if isinstance(ob.get("message"), dict) else {}
+        content = msg.get("content") if isinstance(msg.get("content"), list) else []
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use":
+                uses.append((block.get("id"), block.get("name") or "?"))
+            elif block.get("type") == "tool_result":
+                answered.add(block.get("tool_use_id"))
+        if ob.get("type") != "assistant" or not isinstance(msg.get("usage"), dict):
+            continue
+        mid = msg.get("id")
+        if mid in seen:
+            continue
+        seen.add(mid)
+        u = msg["usage"]
+        tokens += sum(int(u.get(k) or 0) for k, _, _ in SPEND_WEIGHTS)
+        model = msg.get("model") or "?"
+        per_model[model] = per_model.get(model, 0.0) + sum(
+            float(u.get(k) or 0) * f for k, _, f in SPEND_WEIGHTS)
+
+    results = [ob for ob in objs if ob.get("type") == "result"
+               and isinstance(ob.get("total_cost_usd"), (int, float))]
+    if results:
+        spent, basis = float(results[-1]["total_cost_usd"]), "final"
+    else:
+        rates = spend_rates(runs, os.path.abspath(capture))
+        if per_model and all(m in rates for m in per_model):
+            spent = sum(w * rates[m][0] for m, w in per_model.items())
+            basis = "calibrated:%d" % min(rates[m][1] for m in per_model)
+        elif not per_model:
+            spent, basis = 0.0, "no-usage"
+        else:
+            spent, basis = None, "uncalibrated"
+
+    open_tool = "-"
+    for uid, name in uses:
+        if uid not in answered:
+            open_tool = name
+    quiet = max(0, int(datetime.now(timezone.utc).timestamp() - os.path.getmtime(capture)))
+    print("spent_usd=%s estimate_usd=%.2f crossed=%s basis=%s tokens=%d quiet_s=%d open_tool=%s" % (
+        "unknown" if spent is None else "%.4f" % spent, estimate,
+        "unknown" if spent is None else ("yes" if spent >= estimate else "no"),
+        basis, tokens, quiet, open_tool))
+    sys.exit(0)
+
+
+if mode == "spend":
+    spend(sys.argv[3:])
 if mode == "loops":
     loops(sys.argv[3:])
 if mode == "reading":
@@ -1533,5 +1668,5 @@ elif mode == "record":
                 "would forge one" % flag)
     print(record(opts))
 else:
-    die("unknown mode: %s (expected estimate, record, tail-cap, effort, reading, outcome, envelope, or loops)" % mode)
+    die("unknown mode: %s (expected estimate, record, tail-cap, effort, reading, outcome, envelope, loops, or spend)" % mode)
 PY

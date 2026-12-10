@@ -2570,6 +2570,89 @@ case "$RC:$OUT" in
   *) bad "0253 FR6 -- the refusal does not name --estimate-wall: $(printf '%s' "$OUT" | cut -c1-160)" ;;
 esac
 
+# --- 0266 FR5/FR10 -- spend: live spend, crossing and liveness from a stage capture -------------
+# Fixtures are authored, so every figure is exact. Calibration: one completed capture for model M
+# whose modelUsage weighs 1000 (inputTokens x1) at costUSD 1.00 -- a rate of 0.001 per weighted
+# token. A message of 100 output tokens (x5) is then USD 0.50, wherever it is repeated.
+SP="$FIX/spend"; mkdir -p "$SP/runs" "$SP/empty" "$SP/other"
+asst() { # id model input output [content-json]
+  printf '{"type":"assistant","message":{"id":"%s","model":"%s","content":%s,"usage":{"input_tokens":%s,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"output_tokens":%s}}}\n' \
+    "$1" "$2" "${5:-[]}" "$3" "$4"
+}
+printf '{"type":"result","total_cost_usd":1.00,"modelUsage":{"M":{"inputTokens":1000,"outputTokens":0,"cacheReadInputTokens":0,"cacheCreationInputTokens":0,"costUSD":1.00}}}\n' > "$SP/runs/done.out"
+printf '{"type":"result","total_cost_usd":1.00,"modelUsage":{"N":{"inputTokens":1000,"outputTokens":0,"cacheReadInputTokens":0,"cacheCreationInputTokens":0,"costUSD":1.00}}}\n' > "$SP/other/done.out"
+# below: ONE message emitted three times, as the stream repeats usage per content block. Deduped it
+# is 0.50 against 1.00; summed per event it is 1.50 and crosses -- AC4's red.
+{ asst msg_a M 0 100; asst msg_a M 0 100; asst msg_a M 0 100; } > "$SP/below.out"
+# above: two distinct messages, 0.50 + 0.60.
+{ asst msg_a M 0 100; asst msg_a M 0 100; asst msg_b M 600 0; } > "$SP/above.out"
+
+echo "0266 AC4 -- spend dedupes usage per message.id and crosses only above the estimate"
+got="$("$TOOL" spend "$SP/below.out" --estimate 1.00 --runs "$SP/runs" 2>&1 || true)"
+case " $got " in
+  *"spent_usd=0.5000 "*"crossed=no "*"basis=calibrated:1 "*) ok "a message repeated three times is counted once: 0.50, crossed=no" ;;
+  *) bad "0266 AC4 -- below-estimate fixture read as: $got" ;;
+esac
+got="$("$TOOL" spend "$SP/above.out" --estimate 1.00 --runs "$SP/runs" 2>&1 || true)"
+case " $got " in
+  *"spent_usd=1.1000 "*"crossed=yes "*"basis=calibrated:1 "*) ok "two messages past the estimate read crossed=yes, basis=calibrated:1" ;;
+  *) bad "0266 AC4 -- above-estimate fixture read as: $got" ;;
+esac
+case " $got " in
+  *"tokens=700 "*) ok "tokens counts each message once (700)" ;;
+  *) bad "0266 FR5 -- tokens is not the deduped sum 700: $got" ;;
+esac
+
+echo "0266 AC5 -- a final result is exact; no calibration is unknown; no capture is exit 2"
+{ asst msg_a M 0 100; printf '{"type":"result","total_cost_usd":0.4321}\n'; } > "$SP/final.out"
+got="$("$TOOL" spend "$SP/final.out" --estimate 1.00 --runs "$SP/empty" 2>&1 || true)"
+case " $got " in
+  *"spent_usd=0.4321 "*"crossed=no "*"basis=final "*) ok "a capture holding a result reports its total_cost_usd, basis=final" ;;
+  *) bad "0266 AC5 -- final capture read as: $got" ;;
+esac
+got="$("$TOOL" spend "$SP/above.out" --estimate 1.00 --runs "$SP/empty" 2>&1)" && rc=0 || rc=$?
+case "$rc: $got " in
+  "0:"*"spent_usd=unknown "*"crossed=unknown "*"basis=uncalibrated "*) ok "no completed capture: crossed=unknown, basis=uncalibrated, exit 0" ;;
+  *) bad "0266 AC5 -- an empty runs directory read as rc=$rc: $got" ;;
+esac
+got="$("$TOOL" spend "$SP/above.out" --estimate 1.00 --runs "$SP/other" 2>&1)" && rc=0 || rc=$?
+case "$rc: $got " in
+  *"basis=uncalibrated "*) ok "a completed capture for another model does not calibrate this one" ;;
+  *) bad "0266 FR5 -- another model's capture calibrated model M: rc=$rc: $got" ;;
+esac
+got="$("$TOOL" spend "$SP/absent.out" --estimate 1.00 --runs "$SP/runs" 2>&1)" && rc=0 || rc=$?
+if [ "$rc" = 2 ]; then
+  ok "a missing capture exits 2"
+else
+  bad "0266 AC5 -- a missing capture exited $rc: $got"
+fi
+
+echo "0266 AC6 -- open_tool names the last tool_use with no tool_result"
+USE_BASH='[{"type":"tool_use","id":"t1","name":"Bash","input":{}}]'
+USE_READ='[{"type":"tool_use","id":"t2","name":"Read","input":{}}]'
+RES1='{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"x"}]}}'
+RES2='{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":"x"}]}}'
+{ asst m1 M 0 1 "$USE_BASH"; printf '%s\n' "$RES1"; asst m2 M 0 1 "$USE_READ"; } > "$SP/open.out"
+got="$("$TOOL" spend "$SP/open.out" --estimate 1.00 --runs "$SP/runs" 2>&1 || true)"
+case " $got " in
+  *"open_tool=Read "*) ok "an unanswered Read is the open tool" ;;
+  *) bad "0266 AC6 -- the unanswered tool_use is not named: $got" ;;
+esac
+{ asst m1 M 0 1 "$USE_BASH"; printf '%s\n' "$RES1"; asst m2 M 0 1 "$USE_READ"; printf '%s\n' "$RES2"; } > "$SP/closed.out"
+got="$("$TOOL" spend "$SP/closed.out" --estimate 1.00 --runs "$SP/runs" 2>&1 || true)"
+case " $got " in
+  *"open_tool=- "*) ok "every tool_use answered: open_tool=-" ;;
+  *) bad "0266 AC6 -- an all-answered capture reads: $got" ;;
+esac
+touch -d '@1' "$SP/closed.out" 2>/dev/null || touch -t 197001010000 "$SP/closed.out"
+got="$("$TOOL" spend "$SP/closed.out" --estimate 1.00 --runs "$SP/runs" 2>&1 || true)"
+q="$(printf '%s' "$got" | sed -n 's/.*quiet_s=\([0-9]*\).*/\1/p')"
+if [ -n "$q" ] && [ "$q" -gt 600 ]; then
+  ok "quiet_s is the capture's age by mtime ($q s)"
+else
+  bad "0266 FR5 -- quiet_s does not follow the capture's mtime: $got"
+fi
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 TALLIED=1
 [ "$FAIL" -eq 0 ]
