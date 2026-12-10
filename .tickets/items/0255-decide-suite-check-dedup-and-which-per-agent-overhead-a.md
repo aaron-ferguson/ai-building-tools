@@ -2,8 +2,8 @@
 id: "0255"
 title: Decide suite-check dedup and which per-agent overhead a sprint may absorb
 type: chore
-next: verify
-status: in-progress
+next: queue
+status: ready
 qa_level: review
 close_by: verify
 size: m
@@ -13,8 +13,8 @@ parent: "0128"
 blocked_by: []
 relates: ["0240", "0253", "0254", "0149", "0128"]
 expects:
-claimed_by: "b0c2"
-claimed_at: 2026-12-10T16:19:31Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=36388391 AC2=91e8b937 AC3=1147312f
 ---
@@ -116,6 +116,20 @@ inform whether any of those tickets need adjustment.
 
 ## QA evidence  *(written by `verify`, never by `queue` or `develop`)*
 
+verify [b0c2], 2026-12-10, HEAD dc4deeb (branch claude/wonderful-thompson-cjgdac), sprint run-20261210T152138Z. Not performed: no `review:` block configured.
+
+Conventions: ../ai-building-conventions
+Command line: none ran — `qa_level: review` resolves to `config.yml`'s `review: checklist:`, and `.tickets/config.yml` has none (`grep -n review .tickets/config.yml` → no output).
+
+| Check | How | Result |
+|---|---|---|
+| Step 2 tree | `git status --porcelain` at claim | clean; dirty set empty |
+| AC digest | `.tickets/next --ac-digest 0255 --check` | `0255: ac_digest matches` |
+| AC1 | review level, no `review:` checklist in `.tickets/config.yml` | not checked |
+| AC2 | same | not checked |
+| AC3 | same | not checked |
+| NFR Documentation | same | not checked |
+
 ## Notes & decisions
 
 - **2026-11-29 (queue) — split out of 0240, at the person's direction.** The person's rule, verbatim (2026-11-29): *"For 240, we will do all of the work for a parent ticket at once. If one of the children needs to be split, then it's just two different children under the same parent that reference each other. The sprint skill should be able to be between sprint and queue. It should be fairly easy to order them in a way that we preserve context, have the right pointers in place, and get everything done. Everything should happen within the same sprint anyway, so we should split the ticket and then just be intentional about where we put the pieces."* This was 0240's S4, FR19–FR21, unspecified, with the three criteria 0149 proposed (0240's AC22–AC24), which 0240 had absorbed from 0149; its text is carried verbatim, with this ticket's FR and AC numbers renumbered from 0240's (the `was NNNN` tags still give the original ticket's numbers). It is a sibling of 0240 under 0128, not a grandchild, and `relates:` names the other siblings. 0240's *Notes & decisions* records the mapping and why 0128's Progress orders the siblings as it does.
@@ -163,3 +177,5 @@ Per-session figures derived from `MEASUREMENT.md` (*What a turn of each category
 - **What would flip it:** a measured Haiku stage pass with no bounce and `conventions_resolved` non-null across a trial batch, scored on cost per closed ticket including reopens (the effort trial's method, 2026-11-26 note).
 
 **Rejected alternatives, recorded so they are not re-opened:** a supervisor-asserted green tree (Q1); supervisor-held claims or conventions digests (Q2 items 2-3); Haiku or Sonnet stages (Q3). **Follow-on tickets: none filed** — the only candidate (Q2 item 1) is already applied where it is evidenced, and the Haiku subagent trial is already queued behind 0240 and 0254 by the 2026-11-26 note.
+
+- 2026-12-10 — verify [b0c2] (run-20261210T152138Z): **not verified, handed to `queue`.** The frontmatter declares `qa_level: review`, and `.tickets/config.yml` has no `review:` block, so the level has no checklist to run. verify Step 2 says to stop rather than drop to a lower level, and it names `review` as not exempt. No AC was checked or ticked, and the design decision of 2026-12-02 is untouched. This is the constraint 0259 hit on 2026-12-01 and `FINDINGS-HELD.md` holds (2026-11-30): the declared `qa_level` must be one `.tickets/config.yml` configures. 0259's repair re-specified it at `qa_level: verify` with named QA-time checks. Which level a decision-only ticket uses here is `queue`'s call, not verify's. The AC digest matched at dc4deeb.
