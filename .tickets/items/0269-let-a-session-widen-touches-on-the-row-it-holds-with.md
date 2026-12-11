@@ -2,8 +2,8 @@
 id: "0269"
 title: Let a session widen touches: on the row it holds, with annotated paths kept whole
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -18,11 +18,12 @@ expects:
   - tests/claim.test.sh
   - references/CONCURRENCY.md  # Lock every write to the backlog directory
   - skills/develop/SKILL.md  # Step 1, widen touches:
-claimed_by: "67a0"
-claimed_at: 2026-12-11T05:50:11Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=8f6a6907 AC2=b8bc9676 AC3=d3a9011e AC4=d0cbf321 AC5=b9e3928a
+closed: 2026-12-11
 ---
 
 ## Problem
@@ -61,18 +62,18 @@ In `skills/queue/templates/claim`, `--touches` arguments are joined into one spa
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a row held by token `t1`, when `./claim <id> t1 --touches a b` runs, then `touches:` is
+- [x] AC1 — Given a row held by token `t1`, when `./claim <id> t1 --touches a b` runs, then `touches:` is
   exactly `a`, `b`, the status stays `in-progress`, and the one new commit touches only that item file
   (`tests/claim.test.sh`). Red: the `not ready` refusal left for the holder.
-- [ ] AC2 — Given the same row, when `./claim <id> t2 --touches a` runs, then it exits non-zero and nothing
+- [x] AC2 — Given the same row, when `./claim <id> t2 --touches a` runs, then it exits non-zero and nothing
   changes (`tests/claim.test.sh`). Red: the holder check removed.
-- [ ] AC3 — Given `./claim <id> --touches 'src/x.js  # transient' src/y.js` on a ready row, when it runs,
+- [x] AC3 — Given `./claim <id> --touches 'src/x.js  # transient' src/y.js` on a ready row, when it runs,
   then `touches:` holds exactly two entries, the first with its comment (`tests/claim.test.sh`). Red: the
   current space-joined `TOUCHES_ARGS` — it writes four or more.
-- [ ] AC4 — Given an item whose `touches:` holds `src/x.js  # transient`, when another row expecting
+- [x] AC4 — Given an item whose `touches:` holds `src/x.js  # transient`, when another row expecting
   `src/x.js` is claimed, then the overlap check names `src/x.js` (`tests/claim.test.sh` or
   `tests/next.test.sh`). Red: a reader taking the whole line as the path.
-- [ ] AC5 — Given the suite, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is green.
+- [x] AC5 — Given the suite, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is green.
 
 ## QA plan
 
