@@ -15,6 +15,7 @@ the release session, because only a whole-release view can say it.
 ## Unreleased
 
 - Sprint preflight, in a consuming project, compares the project's backlog scripts and item.md byte for byte with the installed release's queue templates, reports each file that differs or is missing, and under --repair re-copies and commits exactly those paths when the branch check allows it, or asks naming both branches (0268).
+- On a close_by: develop ticket, the build session cites the guard it wrote on a column-0 'Guard: `path`' line directly under the criterion, which leaves ac_digest unmoved; close reads that line as the criterion's citation, and its uncited refusal now points there instead of at the criterion's own line (0270).
 
 ## 0.9.59 — 2026-12-10
 

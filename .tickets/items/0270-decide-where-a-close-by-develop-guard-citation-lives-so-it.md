@@ -2,8 +2,8 @@
 id: "0270"
 title: Decide where a close_by: develop guard citation lives so it leaves ac_digest alone
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -19,11 +19,12 @@ expects:
   - skills/queue/SKILL.md  # close_by: develop
   - tests/close-by.test.sh
   - skills/develop/SKILL.md  # close_by: develop ending
-claimed_by: "5280"
-claimed_at: 2026-12-11T04:46:07Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=3c8dc7fc AC2=d879224c AC3=53f47ce5 AC4=c7f3298b
+closed: 2026-12-11
 ---
 
 ## Problem
@@ -60,18 +61,18 @@ Develop 0090 in a consuming project, 2026-12-08, from the retro hand-off `.ticke
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a `close_by: develop` fixture whose criteria carry no citation on the AC line,
+- [x] AC1 — Given a `close_by: develop` fixture whose criteria carry no citation on the AC line,
   stamped with `./next --ac-digest` at capture, and then given a column-0 ``Guard: `tests/<guard>` ``
   line directly under each criterion naming a committed executable guard, when `./close` runs, then
   it neither refuses for a missing citation nor for digest drift (`tests/close-by.test.sh`). Red: the
   citation moved onto the AC line after the stamp, which refuses for digest drift.
-- [ ] AC2 — Given the AC1 fixture with one `Guard:` line separated from its criterion by a blank
+- [x] AC2 — Given the AC1 fixture with one `Guard:` line separated from its criterion by a blank
   line, when `./close` runs, then it refuses, naming that criterion as citing no committed path
   (`tests/close-by.test.sh`). Red: `close` attaching a `Guard:` line across a blank line.
-- [ ] AC3 — Given a `close_by: develop` fixture whose criterion cites its guard on the AC line and
+- [x] AC3 — Given a `close_by: develop` fixture whose criterion cites its guard on the AC line and
   was stamped after the citation, when `./close` runs, then it closes with no drift
   (`tests/close-by.test.sh`). Red: `close` reading citations only from `Guard:` lines.
-- [ ] AC4 — Given a `close_by: develop` fixture with an uncited criterion, when `./close` refuses,
+- [x] AC4 — Given a `close_by: develop` fixture with an uncited criterion, when `./close` refuses,
   then its stderr names a `Guard:` line under the criterion as the place to cite
   (`tests/close-by.test.sh`). Red: the message still directing the citation onto the criterion's own
   line.
@@ -127,3 +128,34 @@ Develop 0090 in a consuming project, 2026-12-08, from the retro hand-off `.ticke
   carried by the code and its comment, not by a test. AC1's red (the citation moved onto the AC line
   after the stamp) is a fixture case of its own and refuses through `next --ac-digest --check`.
   Suite green at 7fecf05, clean tree.
+- 2026-12-11 — verify 5280: **PASS.** I re-ran develop's M4 as M5 below: removing the `Guard:` rule
+  survives, as develop reported. Every AC's named outcome still holds against that mutation, because
+  the fold still carries the line's tokens. So FR2's "by name" is a code-and-comment property with no
+  behavioural guard, and is recorded here as unguarded. No assertion was invented to cover it.
+
+## QA evidence
+
+Conventions: ../ai-building-conventions
+Command: `git status --porcelain; for t in tests/*.test.sh; do "$t" || true; done` (`commands.unit_by_file`)
+at 927770c, tree clean. All 52 files reported, and none had a nonzero failed count.
+`tests/close-by.test.sh`: `82 passed, 0 failed`. Copy executed: the template `skills/queue/templates/close`
+and `next`, which the fixture copies in. `.tickets/close` is kept byte-equal by
+`tests/backlog-scripts-installed.test.sh` (106/0). `ac_digest`: `0270: ac_digest matches`.
+
+Mutations, each applied to the committed `skills/queue/templates/close`, then `tests/close-by.test.sh`
+run, then the file restored by path (clean after each). Every fixture holds two criteria (AC1 wrapped, AC2 one line):
+
+| AC | Mutation | Result |
+|---|---|---|
+| AC1 Guard: lines close, no citation or drift refusal | M1 tokens from `cur` only (Guard: not read) | red, 77/5: "close exits 0", "no missing-citation refusal", "the item is done" … |
+| AC1 red: citation moved onto AC line → drift | M6 `--ac-digest --check` call → `false` | red, 80/2: "AC1-red close refuses", "AC1-red the item is not closed" |
+| AC2 Guard: across a blank line is no citation | M2 blank line no longer emits | red, 79/3: "close refuses", "names AC2 as citing no committed path", "not closed" |
+| AC3 citation on the AC line still closes | M3 tokens from `guard` only | red, 80/2: "close exits 0", "no digest-drift refusal" |
+| AC4 refusal names a Guard: line | M4 old "on the criterion's own line" message | red, 80/2: both AC4 checks |
+| FR2 Guard: read by name | M5 the `/^Guard:/` rule deleted | **green, 82/0: unguarded** (see Notes) |
+| FR4 prose | read `skills/queue/templates/item.md`, `skills/queue/SKILL.md` (`close_by: develop`), `skills/develop/SKILL.md` (`close_by: develop` ending): each states the two placements and the Guard: line | pass (prose, unguarded by design) |
+| NFRs | none declared. Always-on: no new reachable state. The reader accepts a citation in one more place, and still requires a committed assertion | pass |
+
+Evidence set: `skills/queue/templates/close`, `skills/queue/templates/next`, `tests/close-by.test.sh`,
+`skills/queue/templates/item.md`, `skills/queue/SKILL.md`, `skills/develop/SKILL.md`. Dirty set at
+Step 2: empty. Final capture: empty. Intersection: empty, so not advisory.

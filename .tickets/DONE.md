@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0270 | Decide where a close_by: develop guard citation lives so it leaves ac_digest alone | feature | unit | 2026-12-11 | [items/0270-decide-where-a-close-by-develop-guard-citation-lives-so-it.md](items/0270-decide-where-a-close-by-develop-guard-citation-lives-so-it.md) |
 | 0268 | Have sprint preflight compare a consuming project's backlog scripts with the installed release | feature | unit | 2026-12-11 | [items/0268-have-sprint-preflight-compare-a-consuming-project-s-backlog.md](items/0268-have-sprint-preflight-compare-a-consuming-project-s-backlog.md) |
 | 0266 | Make the sprint supervisor judge each stage against time and spend estimates instead of killing it at fixed limits | feature | verify | 2026-12-10 | [items/0266-dispatch-sprint-stages-so-no-wall-clock-ceiling-kills-a.md](items/0266-dispatch-sprint-stages-so-no-wall-clock-ceiling-kills-a.md) |
 | 0128 | Reshape orchestrate into a sprint that plans, works and closes a slice | feature | verify | 2026-12-10 | [items/0128-reshape-orchestrate-into-a-sprint.md](items/0128-reshape-orchestrate-into-a-sprint.md) |
