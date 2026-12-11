@@ -2,8 +2,8 @@
 id: "0271"
 title: Decide how a row records being gated on both a person's act and an open ticket
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -19,11 +19,12 @@ expects:
   - skills/queue/templates/item.md
   - tests/next.test.sh
   - tests/close.test.sh
-claimed_by: "8644"
-claimed_at: 2026-12-11T04:46:07Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=1cdb4281 AC2=8df17636 AC3=9e5b6892 AC4=8e18adc9
+closed: 2026-12-11
 ---
 
 ## Problem
@@ -67,19 +68,19 @@ as a complete `## Waiting on` brief that lies dormant until the blockers close**
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture row gated on an open ticket and a person, recorded as the decision says, when
+- [x] AC1 — Given a fixture row gated on an open ticket and a person, recorded as the decision says, when
   `./next --drift` runs, then it reports no drift, and when the blocker closes, `./next` does not offer the
   row until the person's gate is answered (`tests/next.test.sh`, `tests/close.test.sh`). Red: the row
   offered as takeable on the blocker's close.
-- [ ] AC2 — Given a fixture item written `status: blocked` with a `## Waiting on` brief and a
+- [x] AC2 — Given a fixture item written `status: blocked` with a `## Waiting on` brief and a
   `blocked_by` entry naming a ticket, when `./close` closes that ticket, then the dependent's item and
   QUEUE.md row both read `waiting` and `./next --waiting` lists it (`tests/close.test.sh`). Red: either
   reads `ready`.
-- [ ] AC3 — Given a fixture item written `status: blocked`, carrying `## Waiting on`, whose every
+- [x] AC3 — Given a fixture item written `status: blocked`, carrying `## Waiting on`, whose every
   `blocked_by` entry is done and whose reconcile never ran, when `./next <stage>` runs at its stage then
   the row is not offered, and `./next --drift` prints `written blocked, derived waiting` for it
   (`tests/next.test.sh`). Red: the row offered, or the drift line reading `derived ready`.
-- [ ] AC4 — Given a fixture item written `status: ready` with no open blocker and a `## Waiting on`
+- [x] AC4 — Given a fixture item written `status: ready` with no open blocker and a `## Waiting on`
   section kept as the record (as `./reopen --resume` leaves it), when `./next <stage>` runs at its stage
   then the row is offered (`tests/next.test.sh`). Red: the row skipped as waiting.
 
@@ -145,3 +146,34 @@ as a complete `## Waiting on` brief that lies dormant until the blockers close**
   absence. **Guard surprise:** `tests/backlog-scripts-installed.test.sh`'s quote-defect scan reads a
   ` ##` inside any single-quoted shell string as an awk comment, so the new messages say "Waiting on
   brief" rather than `## Waiting on`. Suite green at 1eb820c, clean tree.
+- 2026-12-11 — verify 8644: **PASS.** Develop's "not observable, reasoned" branches (`--drive`'s
+  `rstatus=waiting`, `depth_stopper`, `plan_head`, `lane_holder`) are not named by any AC. They stay
+  unguarded, as develop recorded. AC3's `--drive` check does red-test the escalation, through the drift
+  pre-check.
+
+## QA evidence
+
+Conventions: ../ai-building-conventions
+Command: `git status --porcelain; for t in tests/*.test.sh; do "$t" || true; done` (`commands.unit_by_file`)
+at 927770c, tree clean. All 52 files reported, and none had a nonzero failed count.
+`tests/next.test.sh`: `893 passed, 0 failed`. `tests/close.test.sh`: `359 passed, 0 failed`. Copy executed:
+the templates `skills/queue/templates/next` and `close`. The backlog copies are byte-equal per
+`tests/backlog-scripts-installed.test.sh` (106/0). `ac_digest`: `0271: ac_digest matches`.
+
+Mutations, each applied to a committed template, then the named file run, then the file restored by path (clean after each):
+
+| AC | Mutation | Result |
+|---|---|---|
+| AC1 no drift while the blocker is open | M6 `derived_of` checks dormant before open blockers (`next`; `tests/next.test.sh`) | red, 891/2: "AC1 --drift exits 0", "AC1 --drift names no drift for 0001" |
+| AC1 not offered after the blocker closes | M3 `close`'s `new_status` → `ready` (`tests/close.test.sh`) | red, 354/5: "AC1 ./next develop does not offer it after the blocker's close" |
+| AC2 item and row read `waiting`, `--waiting` lists it | M3, as above | red: "row reads waiting", "item reads waiting", "item does not read ready", "--waiting lists it" |
+| AC3 not offered, drift `derived waiting` | M1 `dormant_waiting` → `return 1` (FR3 reverted) | red, 887/6: "does not offer 0001", "skipped as waiting", "skip names the person gate", "--drift reads written blocked, derived waiting", "does not read derived ready", "why-not reads waiting on" |
+| AC3 drift line | M4 new drift branch → `false` | red, 891/2: "--drift exits non-zero", "--drift reads written blocked, derived waiting" |
+| AC3 not offered (take loop) | M5 take-loop SKIP → `false` | red, 890/3: "does not offer 0001", "skipped as waiting", "names the person gate" |
+| AC4 written `ready` with a kept brief is offered | M2 item `status: blocked` test dropped | red, 892/1: "AC4 ./next develop offers 0001" |
+| FR1/FR2 prose | read `skills/queue/SKILL.md` Step 1 (the non-ticket bullet and the "X is blocked on Y" table row) and `skills/queue/templates/item.md` (`status:` comment, `## Waiting on` qualifier) | pass (prose, unguarded by design) |
+| NFRs | none declared. Newly reachable: none, because the change withholds a row from takers and offers none | pass |
+
+Evidence set: `skills/queue/templates/next`, `skills/queue/templates/close`, `tests/next.test.sh`,
+`tests/close.test.sh`, `skills/queue/SKILL.md`, `skills/queue/templates/item.md`. Dirty set at Step 2:
+empty. Final capture: empty. Intersection: empty, so not advisory.

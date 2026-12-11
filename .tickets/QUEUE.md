@@ -32,7 +32,6 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
 | 0267 | Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for | develop | ready |  |
 | 0269 | Let a session widen touches: on the row it holds, with annotated paths kept whole | develop | ready |  |
-| 0271 | Decide how a row records being gated on both a person's act and an open ticket | verify | in-progress |  |
 | 0272 | Stop handoff counting a gate's other claim commits as the first ticket's undeclared scope | develop | ready |  |
 | 0273 | Decide how an unattended design session treats an external fact it cannot check | develop | ready |  |
 
