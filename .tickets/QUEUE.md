@@ -30,7 +30,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0070 | Add a structured, feedback-loop-first debugging discipline | design | ready |  |
 | 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | design | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
-| 0267 | Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for | develop | in-progress |  |
+| 0267 | Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for | verify | ready |  |
 | 0269 | Let a session widen touches: on the row it holds, with annotated paths kept whole | develop | ready |  |
 | 0272 | Stop handoff counting a gate's other claim commits as the first ticket's undeclared scope | develop | ready |  |
 | 0273 | Decide how an unattended design session treats an external fact it cannot check | develop | ready |  |

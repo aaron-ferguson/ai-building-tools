@@ -2,8 +2,8 @@
 id: "0267"
 title: Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for
 type: feature
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,11 +17,9 @@ expects:
   - skills/verify/SKILL.md  # Step 3, Step 5
   - skills/queue/SKILL.md  # qa_manual
   - skills/sprint/SKILL.md
-claimed_by: "5d6c"
-claimed_at: 2026-12-11T05:09:45Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/SKILL.md
-  - skills/sprint/SKILL.md
 slice:
 ac_digest: AC1=d4a24504 AC2=a4e81466 AC3=81003585 AC4=5c5bfa19 AC5=86b38dc8
 ---
@@ -159,6 +157,17 @@ Three verify passes in a consuming project's sprint, 2026-12-08 (verify 0070: 5c
   changes. The QA plan's "sprint needs no change" was about the push rule (FR1), and that still holds.
   Not part of the verdict: `skills/queue/templates/item.md:53`'s `qa_manual:` example still has no
   environment. Develop recorded this, and AC5 names only the queue skill.
+- 2026-12-11 — develop 5d6c: **re-built to verify c474 in 9ec20a8**. Both sentences it named now admit
+  the case: `skills/queue/SKILL.md` Step 1's *Re-specify* headline reads "Unattended, it writes a
+  repair, and a narrowing only when the person has already made it explicitly and dated it in the
+  item", and the sprint bounce `queue` prompt (`skills/sprint/SKILL.md`, the "A dispatch after a
+  bounce" bullet) says the session writes that narrowing when it is recorded and dated in the item,
+  and otherwise hands off `waiting` as before. Grepped `skills/queue/`, `skills/sprint/` and
+  `references/` for every other "narrow" sentence (run): the rest are the supervisor's own escalation
+  rule (`skills/sprint/SKILL.md`, *It escalates a design question or a narrowed contract*), which is
+  read by the supervisor, not by the queue session, and defers to `queue`'s *Re-specify* for where
+  repair ends and narrowing starts. It is left unchanged, per c474's "nothing else changes". No
+  guard matched either old phrase (grep of `tests/`, run). Suite green at 9ec20a8, tree clean.
 
 ## QA evidence
 
