@@ -17,7 +17,9 @@ next: queue | design | develop | verify
 # different things clear them: a person answering, versus another ticket closing. Merged,
 # telling which would mean opening the ticket. Two values sit off the stack rank and so out of
 # this list: an epic is `active` (see `parent:` below — its `next:` stays empty), and a dormant
-# ticket in `SCHEDULED.md` is `scheduled` with a `wake:` date.
+# ticket in `SCHEDULED.md` is `scheduled` with a `wake:` date. The double gate (0271): a row
+# blocked on a ticket AND a person stays `blocked` and carries its `## Waiting on` brief already,
+# dormant until `close` frees it, which writes `waiting` rather than `ready`.
 status: ready | waiting | blocked | in-progress | done | withdrawn
 # What is checked, and by which runner. `unit`/`integration`/`e2e` are `testing-conventions.md`'s
 # pyramid and are CUMULATIVE. The two below it are not on the pyramid and imply nothing else:
@@ -172,7 +174,7 @@ The always-on rules in `CONVENTIONS_CORE.md` apply to every item and get no row 
 never optional, so a row would only invite treating them as a choice. `verify` reads them from source
 on every run.
 
-## Waiting on  *(only while `status: waiting`)*
+## Waiting on  *(only while `status: waiting`, or `blocked` on a ticket and a person — dormant until `close` frees it to `waiting`)*
 
 A **decision brief**, written by whoever sets the status: a person reading it cold, away from the
 session that wrote it, decides from it and nothing else. `./next --waiting` and every `--drive`

@@ -4686,6 +4686,73 @@ assert_rc           "exits 0 — a dispatch"                          "$rc" 0 "$
 assert_contains     "develop on the new sibling"                    "$out" 'DISPATCH  develop 0012'
 assert_not_contains "and not the out-of-scope row"                  "$out" 'DISPATCH  develop 0020'
 
+# --- 0271 — the double gate: blocked on a ticket AND a person ----------------------------------
+# The representation the design chose: `status: blocked`, the ticket in `blocked_by`, and a complete
+# `## Waiting on` brief written now, dormant until the blocker closes. `close`'s reconcile writes
+# `waiting` when it frees such a row; these cases are the reads, including a reconcile that never ran.
+DOUBLE_GATE='## Waiting on
+
+### What needs you
+The owner merges and smoke-tests the deploy.'
+
+echo "0271 AC1 — a blocked row with an open blocker and a Waiting on brief is no drift"
+scaffold
+add_row 0001 'Double gated' develop blocked 0000
+add_item 0001 blocked '["0002"]'
+append_section 0001 "$DOUBLE_GATE"
+add_row 0002 'The blocker' develop ready 0000
+add_item 0002 ready '[]'
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_rc           "0271 AC1 --drift exits 0" "$rc" 0 "$out"
+assert_not_contains "0271 AC1 --drift names no drift for 0001" "$out" 'DRIFT     0001'
+out="$(run_next develop)" && rc=0 || rc=$?
+assert_not_contains "0271 AC1 while 0002 is open, 0001 is not offered" "$out" 'TAKE      0001'
+
+echo "0271 AC3 — blocker done, reconcile never ran: not offered, and drift says derived waiting"
+scaffold
+add_row 0001 'Double gated' develop blocked 0000
+add_item 0001 blocked '["0002"]'
+append_section 0001 "$DOUBLE_GATE"
+add_item 0002 done '[]'
+add_done 0002
+seal
+out="$(run_next develop)" && rc=0 || rc=$?
+assert_not_contains "0271 AC3 ./next develop does not offer 0001" "$out" 'TAKE      0001'
+assert_contains     "0271 AC3 it is skipped as waiting on a person" "$out" 'SKIP      0001 | waiting on'
+assert_contains     "0271 AC3 the skip names the person gate" "$out" 'The owner merges and smoke-tests the deploy.'
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_rc_nonzero   "0271 AC3 --drift exits non-zero" "$rc" "$out"
+assert_contains     "0271 AC3 --drift reads written blocked, derived waiting" "$out" 'DRIFT     0001 | written blocked, derived waiting'
+assert_not_contains "0271 AC3 --drift does not read derived ready" "$out" 'derived ready'
+out="$(run_next)" && rc=0 || rc=$?
+assert_contains     "0271 AC3 bare ./next's why-not reads waiting on" "$out" 'waiting on: The owner merges and smoke-tests the deploy.'
+out="$(run_next --drive)" && rc=0 || rc=$?
+# --drive escalates on any drift before its walk (0142), and this state is drift by FR4, so the walk's
+# own waiting branch is not reachable here; what is observable is that nothing is dispatched for it.
+assert_contains     "0271 AC3 --drive escalates on it" "$out" 'ESCALATE'
+assert_not_contains "0271 AC3 --drive dispatches nothing for 0001" "$out" 'DISPATCH  develop 0001'
+
+echo "0271 AC4 — a ready row keeping its answered Waiting on as the record is still offered"
+scaffold
+add_row 0001 'Resumed' develop ready 0000
+add_item 0001 ready '[]'
+append_section 0001 "$DOUBLE_GATE"
+seal
+out="$(run_next develop)" && rc=0 || rc=$?
+assert_contains     "0271 AC4 ./next develop offers 0001" "$out" 'TAKE      0001'
+
+echo "0271 FR4 — a row written waiting with an open blocker is still drift"
+scaffold
+add_row 0001 'Wrong pair' develop waiting 0000
+add_item 0001 waiting '["0002"]'
+append_section 0001 "$DOUBLE_GATE"
+add_row 0002 'The blocker' develop ready 0000
+add_item 0002 ready '[]'
+seal
+out="$(run_next --drift)" && rc=0 || rc=$?
+assert_contains     "0271 FR4 written waiting, derived blocked" "$out" 'DRIFT     0001 | written waiting, derived blocked'
+
 echo
 echo "$PASS passed, $FAIL failed"
 TALLIED=1

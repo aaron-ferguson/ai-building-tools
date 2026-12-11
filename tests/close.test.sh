@@ -1756,6 +1756,29 @@ grep -q '^| 0010 | Outcome |' "$FIX/.tickets/DONE.md" && ok "and is in DONE.md" 
 sl_is "all in one commit" "$(sl_commits)" "$((sl_n + 1))"
 sl_is "which carries the epic, the slice and both tables" "$(git -C "$FIX" show --name-only --format= HEAD | sort | tr '\n' ' ')" ".tickets/DONE.md .tickets/QUEUE.md .tickets/items/0010-outcome.md .tickets/items/0012-slice.md "
 
+# --- 0271 AC1/AC2 — the double gate: a freed dependent carrying ## Waiting on goes waiting -------
+# The representation 0271 chose for a row gated on a ticket AND a person: `status: blocked`, the
+# ticket in `blocked_by`, and a `## Waiting on` brief written up front and dormant until the close.
+# The reconcile's `new_status` line writes `waiting` for it; until this case nothing exercised it.
+echo "0271 AC2 — closing a blocker writes waiting to a dependent that carries ## Waiting on"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" \
+  '| 0007 | The blocker | verify | in-progress | 0000 |' \
+  '| 0011 | Double gated | develop | blocked | 0000 |'
+mkitem 0007 verify in-progress '"ab12"' '[]'
+mkitem 0011 develop blocked '' '["0007"]'
+printf '\n## Waiting on\n\n### What needs you\nThe owner merges and smoke-tests the deploy.\n' >> "$FIX/$BL/items/0011-fixture.md"
+cp "$ROOT/skills/queue/templates/next" "$FIX/$BL/next"; chmod +x "$FIX/$BL/next"
+commit_fixture
+out="$(run_close 0007 ab12)" && rc=0 || rc=$?
+assert_rc "0271 AC2 exits 0" "$rc" 0 "$out"
+assert_line "0271 AC2 the dependent's row reads waiting" '| 0011 | Double gated | develop | waiting | 0000 |' QUEUE.md
+assert_contains "0271 AC2 the dependent's item reads waiting" "$(cat "$FIX/$BL/items/0011-fixture.md")" 'status: waiting'
+refute_contains "0271 AC2 the dependent's item does not read ready" "$(cat "$FIX/$BL/items/0011-fixture.md")" 'status: ready'
+out="$(cd "$FIX" && "$BL/next" --waiting 2>&1)" || true
+assert_contains "0271 AC2 ./next --waiting lists it" "$out" 'WAITING   0011'
+out="$(cd "$FIX" && "$BL/next" develop 2>&1)" || true
+refute_contains "0271 AC1 ./next develop does not offer it after the blocker's close" "$out" 'TAKE      0011'
+
 echo "$PASS passed, $FAIL failed"
 TALLIED=1
 [ "$FAIL" -eq 0 ] || exit 1

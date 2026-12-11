@@ -985,8 +985,25 @@ open_blockers_of() {
 # one ticket that is not done. The Status column caches that answer and nothing kept the cache in
 # step — a ticket closed and four rows naming it stayed `blocked` for the rest of a session. So
 # every read here asks the graph, and `--drift` reports the cache lines that have gone stale.
+#
+# THE DOUBLE GATE (0271) is the third value. A row gated on a ticket AND a person is written
+# `status: blocked`, the ticket in `blocked_by`, with the person's gate already written as a full
+# `## Waiting on` brief that lies dormant until the blockers close; `close`'s reconcile then writes
+# `waiting`. Where that reconcile never ran (the dependent was held at the close, or the blocker
+# was closed by hand), the graph alone would derive `ready` and offer a row only a person can free,
+# so a row whose ITEM reads `blocked`, with nothing open, carrying the section derives `waiting`.
+# A row written `ready` over a kept brief (`./reopen --resume`) is not dormant, and is offered.
+dormant_waiting() {
+  dw_it="$(item_for "$1")"
+  [ -n "$dw_it" ] || return 1
+  [ "$(fm "$dw_it" status)" = blocked ] || return 1
+  grep -q '^## Waiting on' "$dw_it"
+}
+
 derived_of() {
-  if [ -n "$(open_blockers_of "$1")" ]; then printf 'blocked'; else printf 'ready'; fi
+  if [ -n "$(open_blockers_of "$1")" ]; then printf 'blocked'
+  elif dormant_waiting "$1"; then printf 'waiting'
+  else printf 'ready'; fi
 }
 
 # Who holds a ticket. `references/CONCURRENCY.md`, *A stage writes only the ticket it holds*, owns
@@ -1100,6 +1117,7 @@ lane_holder() {
       ready|blocked)
         [ "$lh_before" = 1 ] || continue
         [ -z "$(open_blockers_of "$lh_sib")" ] || continue
+        if dormant_waiting "$lh_sib"; then continue; fi
         printf '%s' "$lh_sib"; return 0 ;;
     esac
   done
@@ -1178,6 +1196,10 @@ not_takeable_because() {
   if [ -n "$nt_ob" ]; then printf 'blocked by %s' "${nt_ob% }"; return 0; fi
   if nt_tok="$(held_by "$1")"; then printf 'held by [%s]' "$nt_tok"; return 0; fi
   if nt_lane="$(lane_holder "$1")"; then printf 'one build leg per outcome, and %s holds it' "$nt_lane"; return 0; fi
+  if dormant_waiting "$1"; then
+    nt_q="$(waiting_on "$(item_for "$1")")"
+    printf 'waiting on: %s' "${nt_q:-no ## Waiting on section says what}"; return 0
+  fi
   nt_written="$(cand_status "$1")"
   case "$nt_written" in
     ready|blocked) : ;;
@@ -1453,6 +1475,9 @@ drift_report() {
     # still a lie about takeability, and that direction is reported.
     if [ -z "$item" ]; then
       printf 'DRIFT     %s | row present, no item file — items/%s-*.md resolves to nothing\n' "$id" "$id"
+      dr_drifted=1
+    elif [ "$written" = "blocked" ] && [ "$derived" = "waiting" ]; then
+      printf 'DRIFT     %s | written blocked, derived waiting — no blocked_by entry is still open and the item carries a Waiting on brief; the reconcile never wrote waiting (0271)\n' "$id"
       dr_drifted=1
     elif [ "$written" = "blocked" ] && [ "$derived" = "ready" ]; then
       printf 'DRIFT     %s | written blocked, derived ready — no blocked_by entry is still open\n' "$id"
@@ -1754,7 +1779,7 @@ if [ "${1:-}" = "--drive" ]; then
       if [ "$sstatus" = "in-progress" ]; then continue; fi
       if [ -n "$(open_blockers_of "$sid")" ]; then continue; fi
       if held_by "$sid" >/dev/null; then continue; fi
-      if [ "$sstatus" = "waiting" ]; then printf '%s (waiting on a person)' "$sid"; return 0; fi
+      if [ "$sstatus" = "waiting" ] || dormant_waiting "$sid"; then printf '%s (waiting on a person)' "$sid"; return 0; fi
       case "$snext" in
         queue)                 printf '%s (next: %s — a person decides)' "$sid" "$snext"; return 0 ;;
         design|develop|verify) continue ;;
@@ -1969,6 +1994,7 @@ if [ "${1:-}" = "--drive" ]; then
       if held_by "$ph_id" >/dev/null; then continue; fi
       if takeable_design "$ph_id"; then continue; fi
       [ "$(field "$ph_row" "$STATUS")" != waiting ] || return 1
+      if dormant_waiting "$ph_id"; then return 1; fi
       [ "$(field "$ph_row" "$NEXT")" = develop ] || return 1
       printf '%s' "$ph_id"
       return 0
@@ -2364,6 +2390,7 @@ if [ "${1:-}" = "--drive" ]; then
         lnext="$(field "$lrow" "$NEXT")"
         lstatus="$(field "$lrow" "$STATUS")"
         lblockers="$(open_blockers_of "$lid")"
+        if [ -z "$lblockers" ] && dormant_waiting "$lid"; then lstatus=waiting; fi   # 0271
         if [ "$lstatus" = "waiting" ] && { [ -n "$SCOPE" ] || [ -n "$(epic_of_child "$lid")" ]; }; then
           # 0231 FR9 (0226): given a confirmed scope, a row left waiting halts the run only when
           # nothing else in scope is takeable. The rank walk decides that, and escalates if so.
@@ -2495,6 +2522,9 @@ if [ "${1:-}" = "--drive" ]; then
       printf 'NOTE      %s is held by %s — another session holds it; stepping over it\n' "$id" "$rhold"
       continue
     fi
+    # 0271: a double-gated row whose blockers have closed is waiting on its person, whatever the
+    # column caches, so every waiting branch below applies to it.
+    if dormant_waiting "$id"; then rstatus=waiting; fi
     # 0231 FR9 (absorbing 0226). Given --scope, a waiting row the scope does not name is stepped
     # over, as an out-of-scope design row is; an in-scope one is stepped over while other in-scope
     # work is takeable, and remembered so the walk escalates on it if nothing is dispatched. With
@@ -2682,6 +2712,13 @@ if [ -n "${1:-}" ]; then
     # holds the outcome's lane, so legs advance it in slice order.
     if lane="$(lane_holder "$id")"; then
       printf 'SKIP      %s | one build leg per outcome, and %s holds it (0243 FR23)\n' "$id" "$lane"
+      continue
+    fi
+    # 0271: blocked_by is done, and the item still reads blocked over a `## Waiting on` brief — the
+    # person's gate is live, so the row is waiting whether or not `close`'s reconcile wrote it.
+    if dormant_waiting "$id"; then
+      printf 'SKIP      %s | waiting on a person: %s — blocked_by is done, and the Waiting on brief is the gate left\n' \
+        "$id" "$(waiting_on "$(item_for "$id")")"
       continue
     fi
     if [ "$written" = "blocked" ]; then

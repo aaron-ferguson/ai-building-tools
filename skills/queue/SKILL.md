@@ -83,7 +83,12 @@ Each of these is a plausible-looking change away, and the header no longer carri
   it once left four rows unavailable for a whole session.
 - **Something blocked by a non-ticket is not `blocked`.** If a person clears it the row is `waiting` with
   the question in its `## Waiting on` section; if an external event does, capture that event as a ticket
-  and name it in `blocked_by`. There is no third case — a `blocked` the column cannot derive is a
+  and name it in `blocked_by`. **The one third case is the double gate** (0271): a row gated on an
+  open ticket *and* a person is `blocked`, the ticket in `blocked_by` (which derives it), and carries
+  the person's gate now, as the full `## Waiting on` brief `templates/item.md` lays out, dormant until
+  the blockers close; `close` then frees it to `waiting`, and `./next` reads it as `waiting` if that
+  reconcile never ran. Not a claim-time FR telling `develop` to hand back: `./next` offers that row
+  and a session spends a claim learning it. Beyond that — a `blocked` the column cannot derive is a
   `blocked` nothing can ever clear.
 - **A `design` row keeps its rank.** The work is worth what it was worth; sinking it means rediscovering
   why it mattered later.
@@ -144,7 +149,7 @@ report the missing wiring and stop. A backlog whose tickets cite no standard can
 | describes a bug / feature / annoyance | **Add** (Step 2) |
 | "what's next", "show the queue" | `./next <stage>`, print it, stop |
 | "move X up", "do Y first", "reprioritise" | **Rerank** (Step 4) |
-| "X is blocked on Y" | Record `blocked_by:` in the item file; set the column to `blocked` **because** that derives it, never as a judgement of your own |
+| "X is blocked on Y" | Record `blocked_by:` in the item file; set the column to `blocked` **because** that derives it, never as a judgement of your own. Blocked on Y **and** a person: the double gate (0271) — `blocked` as above, plus the person's `## Waiting on` brief written now |
 | "X needs an answer from someone" | Set `status: waiting` **and write the `## Waiting on` section** — the decision brief `templates/item.md` lays out, which `./handoff … waiting` refuses incomplete. A `waiting` row with no such section is a defect `./next --waiting` reports, being indistinguishable from a forgotten one |
 | "sweep the findings", "import the reported feedback" | **Surface parked work** (Step 5) |
 | a ticket sits at `next: queue` — bare `/queue`, or an ID | **Re-specify** it (Step 2), then **skip Step 3**: it already has a rank and keeps it |
