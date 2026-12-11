@@ -34,7 +34,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0268 | Have sprint preflight compare a consuming project's backlog scripts with the installed release | develop | ready |  |
 | 0269 | Let a session widen touches: on the row it holds, with annotated paths kept whole | develop | ready |  |
 | 0270 | Decide where a close_by: develop guard citation lives so it leaves ac_digest alone | design | in-progress |  |
-| 0271 | Decide how a row records being gated on both a person's act and an open ticket | design | ready |  |
+| 0271 | Decide how a row records being gated on both a person's act and an open ticket | design | in-progress |  |
 | 0272 | Stop handoff counting a gate's other claim commits as the first ticket's undeclared scope | develop | ready |  |
 | 0273 | Decide how an unattended design session treats an external fact it cannot check | design | ready |  |
 
