@@ -2,8 +2,8 @@
 id: "0270"
 title: Decide where a close_by: develop guard citation lives so it leaves ac_digest alone
 type: feature
-next: design
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -18,11 +18,12 @@ expects:
   - skills/queue/templates/item.md
   - skills/queue/SKILL.md  # close_by: develop
   - tests/close-by.test.sh
-claimed_by: "9191"
-claimed_at: 2026-12-11T03:49:17Z
+  - skills/develop/SKILL.md  # close_by: develop ending
+claimed_by:
+claimed_at:
 touches:
 slice:
-ac_digest: AC1=f49c2cc9
+ac_digest: AC1=3c8dc7fc AC2=d879224c AC3=53f47ce5 AC4=c7f3298b
 ---
 
 ## Problem
@@ -35,28 +36,49 @@ Develop 0090 in a consuming project, 2026-12-08, from the retro hand-off `.ticke
 > excludes. Either the capture template requires the citation, or `close` reads a `Guard:` line by
 > design.
 
-## Open design question
-
-Which is the contract: (a) `queue` must write each light ticket's guard citation on the AC line at capture,
-so the digest covers it from the start and develop never edits criteria; or (b) `close` reads a
-column-0 `Guard:` line under an AC by design, documented in `templates/item.md`, so develop may add it
-without touching the digest. Today (b) works by accident and nothing states it.
-
 ## Functional requirements
 
-- FR1 — The chosen placement is stated in `templates/item.md` and `queue` Step 2's `close_by: develop`
-  paragraph, and `close` reads it by design. (Design writes the concrete FRs.)
+- FR1 — **The contract is both placements, with one owner each.** A criterion's guard citation is
+  read from (i) the criterion's own text — its AC line or its indented continuation, which the digest
+  covers — or (ii) one or more column-0 lines beginning `Guard:` placed directly below the criterion's
+  last line, with no blank line between, which the digest excludes. `queue` cites on the AC line when
+  it knows the guard's path at capture; a build session that writes or names the guard adds a
+  `Guard:` line and never edits the criterion's text to cite it.
+- FR2 — `close` reads the `Guard:` line by design: its criterion reader (`skills/queue/templates/close`,
+  the fifth refusal's awk) recognises a column-0 `^Guard:` line following a criterion as that
+  criterion's citation by name, with a comment stating the FR1 contract, instead of absorbing it as
+  incidental wrapping. Its handling of other lines is unchanged.
+- FR3 — `close`'s refusal for an uncited criterion says where to cite: on a `Guard:` line directly
+  under the criterion (backticked path), so that the digest is not moved. Today it says "on the
+  criterion's own line" (`skills/queue/templates/close`, the uncited message), which is the edit
+  `--ac-digest --check` then refuses as drift.
+- FR4 — `templates/item.md` (its `## Acceptance criteria` guidance) and `queue` Step 2's
+  `close_by: develop` paragraph (`skills/queue/SKILL.md`, "named on the AC line") state FR1, and
+  `develop`'s `close_by: develop` ending (`skills/develop/SKILL.md`, "refuses a criterion citing no
+  committed guard") names the `Guard:` line as where it adds a citation. Prose, unguarded (CLAUDE.md,
+  *Tests*).
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a `close_by: develop` fixture whose guard citations sit where the decision places them,
-  when `./close` runs after `./next --ac-digest` was stamped at capture, then it neither refuses for a
-  missing citation nor for digest drift (`tests/close-by.test.sh`). Red: the citation moved to the other
-  placement.
+- [ ] AC1 — Given a `close_by: develop` fixture whose criteria carry no citation on the AC line,
+  stamped with `./next --ac-digest` at capture, and then given a column-0 ``Guard: `tests/<guard>` ``
+  line directly under each criterion naming a committed executable guard, when `./close` runs, then
+  it neither refuses for a missing citation nor for digest drift (`tests/close-by.test.sh`). Red: the
+  citation moved onto the AC line after the stamp, which refuses for digest drift.
+- [ ] AC2 — Given the AC1 fixture with one `Guard:` line separated from its criterion by a blank
+  line, when `./close` runs, then it refuses, naming that criterion as citing no committed path
+  (`tests/close-by.test.sh`). Red: `close` attaching a `Guard:` line across a blank line.
+- [ ] AC3 — Given a `close_by: develop` fixture whose criterion cites its guard on the AC line and
+  was stamped after the citation, when `./close` runs, then it closes with no drift
+  (`tests/close-by.test.sh`). Red: `close` reading citations only from `Guard:` lines.
+- [ ] AC4 — Given a `close_by: develop` fixture with an uncited criterion, when `./close` refuses,
+  then its stderr names a `Guard:` line under the criterion as the place to cite
+  (`tests/close-by.test.sh`). Red: the message still directing the citation onto the criterion's own
+  line.
 
 ## QA plan
 
-- **Specific checks:** the suite; AC1's red.
+- **Specific checks:** the suite; each AC's named red, mutated by hand against `close`'s awk and message.
 
 ## Out of scope
 
@@ -67,3 +89,21 @@ without touching the digest. Today (b) works by accident and nothing states it.
 - 2026-12-09 — queue: **minted, `next: design`** — the finding names two contracts and no basis to pick;
   choosing is trigger 1. Filed, not held: observed in a consuming project. Amend-first: no open row names
   `close_by` or `ac_digest`.
+- 2026-12-11 — design 9191: **decided (b), with (a) kept readable — FR1.** The guard citation is
+  build evidence, not part of the contract, and on a light ticket the guard is usually written by
+  the build session (TDD), so requiring it on the AC line at capture (option a alone) means `queue`
+  predicts a path `develop` must honour or else edit the criterion, which moves `ac_digest` and is
+  refused at close. Worse, `close`'s own refusal text today directs exactly that edit (FR3). Rejected:
+  **(a) only**, for that reason; **an indented citation line**, because indented lines are inside the
+  digest (0242 FR50) and would drift it. Cost accepted: a guard named on a `Guard:` line is outside
+  the digest, so a build session can swap which guard discharges a criterion without drift — `close`
+  still requires the swap to name a committed assertion, which is the property the tier rests on.
+  Observed 2026-12-11 with `skills/queue/templates/next` on a scratch item: a column-0 `Guard:` line
+  under a wrapped criterion left `AC1=fb5c3496` unchanged; the same path on the criterion's line moved
+  it to `AC1=464c227b`. `close`'s fifth-refusal awk folds every non-blank line after a bullet until a
+  blank line or heading, so a `Guard:` line is read today only as wrapping (FR2 makes it by design).
+  Accounting against the arrival shape: FR1 replaced by FR1–FR4; AC1 kept and sharpened to the
+  stamp-then-add order; AC2–AC4 added. `qa_level: unit` and `close_by: verify` re-read and kept — the
+  change is to `close` itself, so an independent pass closes it. `expects:` gains
+  `skills/develop/SKILL.md` (FR4). `skills/queue/SKILL.md` is held by 0267 [db37] as an expects
+  collision at claim time — a `develop` concern, not a sibling consequence.
