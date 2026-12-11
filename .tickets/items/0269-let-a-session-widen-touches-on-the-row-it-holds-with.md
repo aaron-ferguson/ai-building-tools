@@ -3,7 +3,7 @@ id: "0269"
 title: Let a session widen touches: on the row it holds, with annotated paths kept whole
 type: feature
 next: verify
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -18,8 +18,8 @@ expects:
   - tests/claim.test.sh
   - references/CONCURRENCY.md  # Lock every write to the backlog directory
   - skills/develop/SKILL.md  # Step 1, widen touches:
-claimed_by:
-claimed_at:
+claimed_by: "67a0"
+claimed_at: 2026-12-11T05:50:11Z
 touches:
 slice:
 ac_digest: AC1=8f6a6907 AC2=b8bc9676 AC3=d3a9011e AC4=d0cbf321 AC5=b9e3928a
