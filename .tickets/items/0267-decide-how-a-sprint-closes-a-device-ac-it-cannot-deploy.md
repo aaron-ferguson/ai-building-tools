@@ -130,3 +130,18 @@ Three verify passes in a consuming project's sprint, 2026-12-08 (verify 0070: 5c
   - **Depends on:** the reading that a preview deploy is "a deploy" under *Pushing*. Both
     `environment-conventions.md` (ephemeral preview environments) and `deployment-conventions.md` call a
     preview a deploy.
+- 2026-12-11 — develop 7483: **built in f885223**. `skills/verify/SKILL.md` Step 3 gains *A device AC
+  is verified where it was observed* (FR2, FR4's verify half); Step 5 gains *A deploy that is a push is
+  not this branch's* after the deploy paragraph (FR1); `skills/queue/SKILL.md` Step 1's narrowing rule
+  writes an explicit, dated narrowing unattended (FR3), and `qa_manual:` requires the surface to name
+  its environment matching the Given (FR4, AC5). Walk-through, reasoned from the text, for verify to
+  re-walk: (a) → `waiting`, no push, brief names person/branch/SHA/surface/check (AC1); (b) with
+  recorded acceptance → `queue`, `ready`, AC unticked; without → `waiting` (AC2); the re-spec at an
+  unattended `queue` writes the narrowing (AC3); (c) → `waiting` naming person and production, staging
+  evidence recorded as not closing (AC4). The new Step 3 paragraph says outright that the "cannot verify
+  is a fail" sentence above it does not apply, so AC4's "never a fail" has no competing reading.
+  `skills/sprint/SKILL.md` untouched, per the QA plan. Not changed, outside FR4's named file:
+  `skills/queue/templates/item.md`'s `qa_manual:` comment still shows the environment-less example
+  `AC1-AC3 — iPhone Safari, the author`. No guard added: every AC is prose a reviewer walks, and the
+  repo forbids new prose greps. Suite green at f885223 (clean tree). Size: verify 48851 and queue 56252
+  bytes, both inside their argued-at + margin bounds.
