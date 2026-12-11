@@ -27,6 +27,8 @@ touches:
   - skills/queue/SKILL.md
   - tests/close-by.test.sh
   - skills/develop/SKILL.md
+  - .tickets/close  # re-copied from the template
+  - .tickets/item.md  # re-copied from the template
 slice:
 ac_digest: AC1=3c8dc7fc AC2=d879224c AC3=53f47ce5 AC4=c7f3298b
 ---
