@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0267 | Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for | feature | verify | 2026-12-11 | [items/0267-decide-how-a-sprint-closes-a-device-ac-it-cannot-deploy.md](items/0267-decide-how-a-sprint-closes-a-device-ac-it-cannot-deploy.md) |
 | 0271 | Decide how a row records being gated on both a person's act and an open ticket | feature | unit | 2026-12-11 | [items/0271-decide-how-a-row-records-being-gated-on-both-a-person-s-act.md](items/0271-decide-how-a-row-records-being-gated-on-both-a-person-s-act.md) |
 | 0270 | Decide where a close_by: develop guard citation lives so it leaves ac_digest alone | feature | unit | 2026-12-11 | [items/0270-decide-where-a-close-by-develop-guard-citation-lives-so-it.md](items/0270-decide-where-a-close-by-develop-guard-citation-lives-so-it.md) |
 | 0268 | Have sprint preflight compare a consuming project's backlog scripts with the installed release | feature | unit | 2026-12-11 | [items/0268-have-sprint-preflight-compare-a-consuming-project-s-backlog.md](items/0268-have-sprint-preflight-compare-a-consuming-project-s-backlog.md) |

@@ -2,8 +2,8 @@
 id: "0267"
 title: Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,11 +17,12 @@ expects:
   - skills/verify/SKILL.md  # Step 3, Step 5
   - skills/queue/SKILL.md  # qa_manual
   - skills/sprint/SKILL.md
-claimed_by: "f896"
-claimed_at: 2026-12-11T05:15:53Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=d4a24504 AC2=a4e81466 AC3=81003585 AC4=5c5bfa19 AC5=86b38dc8
+closed: 2026-12-11
 ---
 
 ## Problem
@@ -64,23 +65,23 @@ Three verify passes in a consuming project's sprint, 2026-12-08 (verify 0070: 5c
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given (a), a `qa_manual` device AC whose preview is built only by pushing the branch, in a
+- [x] AC1 — Given (a), a `qa_manual` device AC whose preview is built only by pushing the branch, in a
   driven `verify`, when a reviewer follows the changed `skills/verify/SKILL.md`, then the one outcome is
   `waiting`, with `## Waiting on` naming the person, the branch, the verified SHA, the surface and the
   check, and no push. Red: the text permits a push, or leaves it unclear whether a push is permitted.
-- [ ] AC2 — Given (b), a `qa_manual` AC naming four platforms with one observed and the owner's explicit
+- [x] AC2 — Given (b), a `qa_manual` AC naming four platforms with one observed and the owner's explicit
   acceptance of the rest recorded in the item, when a reviewer follows the changed
   `skills/verify/SKILL.md`, then the one outcome is `queue`, `ready` (re-spec), and the AC is not
   ticked. With no acceptance recorded, the one outcome is `waiting`. Red: either reading allows a close.
-- [ ] AC3 — Given the re-spec from AC2 arriving at `queue` in a session with no person, when a reviewer
+- [x] AC3 — Given the re-spec from AC2 arriving at `queue` in a session with no person, when a reviewer
   follows the changed `skills/queue/SKILL.md` Step 1, then `queue` writes the narrowing (the AC rewritten
   to the observed platform, the rest in *Out of scope* citing the dated acceptance) rather than
   re-parking it `waiting`. Red: the text leaves both readings open.
-- [ ] AC4 — Given (c), an AC whose Given names production, checked only on a staging preview in a
+- [x] AC4 — Given (c), an AC whose Given names production, checked only on a staging preview in a
   sprint confined to a shared branch, when a reviewer follows the changed `skills/verify/SKILL.md`, then
   the one outcome is `waiting`, naming the person and production, and the staging check is recorded as
   not closing evidence. Red: a close on the staging evidence, or a fail.
-- [ ] AC5 — Given the changed `skills/queue/SKILL.md`, when a reviewer reads the `qa_manual:` rule, then
+- [x] AC5 — Given the changed `skills/queue/SKILL.md`, when a reviewer reads the `qa_manual:` rule, then
   it requires the surface for each AC to name its environment (branch preview, staging or production),
   matching the AC's Given.
 
@@ -168,26 +169,34 @@ Three verify passes in a consuming project's sprint, 2026-12-08 (verify 0070: 5c
   read by the supervisor, not by the queue session, and defers to `queue`'s *Re-specify* for where
   repair ends and narrowing starts. It is left unchanged, per c474's "nothing else changes". No
   guard matched either old phrase (grep of `tests/`, run). Suite green at 9ec20a8, tree clean.
+- 2026-12-11 — verify f896: **PASS, all five ACs**, re-walked from the text at fd40f76 (ticks from
+  c474 not reused). AC3 now holds: `skills/queue/SKILL.md` Step 1's *Re-specify* headline, its detail
+  sentence and the sprint bounce `queue` prompt all say an unattended session writes a narrowing the
+  person already recorded and dated, and hands off `waiting` otherwise; no sentence an unattended
+  `queue` session reads forbids it. Not part of the verdict: the supervisor's own escalation list
+  (`skills/sprint/SKILL.md`, *It escalates a design question or a narrowed contract*) still names "a
+  repair that would narrow the outcome" as an escalation without the recorded-acceptance exception, so
+  a supervisor could stop before dispatching the `queue` session AC3 describes; parked as a finding.
+  `skills/queue/templates/item.md`'s environment-less `qa_manual:` example likewise remains (c474).
 
 ## QA evidence
 
 Conventions: ../ai-building-conventions
-Command: `git status --porcelain; for t in tests/*.test.sh; do "$t" || true; done` (`commands.unit_by_file`)
-at 927770c, tree clean. `qa_level: verify`: the scripted assertion the QA plan names is
-`tests/item-ac-form.test.sh` (8 passed, 0 failed) plus the suite. All 52 files reported, and none had
-a nonzero failed count. Copy executed: the repo copy was walked. The installed 0.9.59 `verify` skill
-loaded this session does not hold the 0267 text, so the install predates f885223.
+Command: `git status --porcelain; for t in tests/*.test.sh; do "$t" || true; done` (`commands.unit_by_file`, each file's rc and tally captured)
+at fd40f76, tree clean. `qa_level: verify`: the scripted assertion the QA plan names,
+`tests/item-ac-form.test.sh`, printed `8 passed, 0 failed`; all 52 files exited 0. Copy executed: the
+repo copy was walked; the installed 0.9.59 skill loaded this session predates f885223.
 `ac_digest`: `./next --ac-digest 0267 --check` → `0267: ac_digest matches`.
 
 | AC | How checked | Result |
 |---|---|---|
-| AC1 (a) push-built preview | Walked `skills/verify/SKILL.md` Step 5, *A deploy that is a push is not this branch's*. It says `verify` does not push, the AC goes `waiting`, and `## Waiting on` names the person, the branch, the SHA, the surface and the check. It says outright that "the deploy belongs to this branch" does not cover a push. Step 5's *Do not push* line and `skills/sprint/SKILL.md:705-711` (gated push → push nothing) agree. | pass — one outcome, `waiting`, no push |
-| AC2 (b) four platforms, one observed | Walked Step 3, *A device AC is verified where it was observed*. Recorded, dated acceptance → `queue`, `ready`. None → `waiting` naming the unobserved surfaces. "ticks nothing and is never closed on". | pass — no reading closes |
-| AC3 (b) re-spec at an unattended queue | Walked `skills/queue/SKILL.md` Step 1, *Re-specify*, `:180-191`, and the sprint bounce prompt `skills/sprint/SKILL.md:614-618`. Line 180 says "only a repair may be written unattended". Lines 185-188 say a person-made narrowing is written unattended. The sprint prompt says a narrowing hands off `waiting`. | **FAIL** — both readings open (Notes & decisions, verify c474) |
-| AC4 (c) production Given, staging evidence | Walked Step 3, same paragraph. Staging evidence "is not closing evidence … you record it as not closing". Production out of reach → `waiting` naming person and environment, "never a close and never a fail". It also overrides the "cannot verify is a fail" sentence by name. | pass |
-| AC5 `qa_manual:` names the environment | Read `skills/queue/SKILL.md:336-339`. "The surface names the environment the check runs in (branch preview, staging or production), and it is the one the AC's Given names". | pass |
-| Mutation | None possible. Every AC is prose a reviewer walks, and the repo forbids new prose guards (CLAUDE.md, *Tests*). The walk above is the evidence. | n/a |
-| NFRs | None declared. Always-on pass: prose-only change, no company material, repo-relative paths. | pass |
+| AC1 (a) push-built preview | Walked `skills/verify/SKILL.md` Step 5, *A deploy that is a push is not this branch's*: `verify` does not push; the AC goes `waiting`; `## Waiting on` names person, branch, verified SHA, surface, check; "the deploy belongs to this branch" excluded by name. Step 5 *Do not push* and the sprint push rule agree. | pass — one outcome, `waiting`, no push |
+| AC2 (b) four platforms, one observed | Walked Step 3, *A device AC is verified where it was observed*: acceptance "ticks nothing and is never closed on"; recorded dated acceptance → `queue`, `ready`; none → `waiting` naming unobserved surfaces. | pass — no reading closes |
+| AC3 (b) re-spec at unattended queue | Walked `skills/queue/SKILL.md` Step 1 *Re-specify* (headline now "Unattended, it writes a repair, and a narrowing only when the person has already made it explicitly and dated it in the item", detail sentence writes AC to observed surface + remainder to *Out of scope* citing dated acceptance) and the sprint bounce `queue` prompt (writes that narrowing if recorded and dated, else `waiting`). Grepped `narrow` across `skills/queue`, `skills/sprint`, `skills/verify`, `references/`: no sentence read by the `queue` session forbids it. | pass — one reading (c474's two contradictions gone) |
+| AC4 (c) production Given, staging evidence | Walked Step 3, same paragraph: staging evidence "not closing evidence", recorded as such; out-of-reach production → `waiting` naming person and environment, "never a close and never a fail", overriding the cannot-verify-is-fail sentence. | pass |
+| AC5 `qa_manual:` environment | Read `skills/queue/SKILL.md` `qa_manual:` rule: "The surface names the environment the check runs in (branch preview, staging or production), and it is the one the AC's Given names"; example names "on the branch preview". | pass |
+| Clause table / mutation | Every AC is prose a reviewer walks; no automated check exists and the repo forbids new prose guards (CLAUDE.md, *Tests*). No mutation possible; the walk is the evidence. | n/a — unguarded by design |
+| NFRs | None declared. Always-on pass (`CONVENTIONS_CORE.md`): prose-only change, no company material, repo-relative paths. | pass |
 
-Evidence set: `skills/verify/SKILL.md`, `skills/queue/SKILL.md`, `skills/sprint/SKILL.md`, `tests/item-ac-form.test.sh`.
+Evidence set: `skills/verify/SKILL.md`, `skills/queue/SKILL.md`, `skills/sprint/SKILL.md`, `references/`, `tests/item-ac-form.test.sh`.
 Dirty set at Step 2: empty. Final capture: empty. Intersection: empty, so not advisory.
