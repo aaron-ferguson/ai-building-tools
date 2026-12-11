@@ -68,3 +68,14 @@ Develop gate 0074/0071 in a consuming project, 2026-12-02, from the retro hand-o
 
 - 2026-12-09 — queue: **minted.** Filed, not held: observed in a consuming project. Amend-first: no open
   row names `handoff`'s scope note. **`next: develop`** — a script fix with a right answer; `size: s`.
+- 2026-12-11 — develop (37a6): **built in `b772f5c`.** `scope_note` now recognises a backlog script's
+  commit by the subject each script writes (`Claim`, `Re-scope`, `Hand off`, `Close`, `Resume`, `Reopen`,
+  `Rank`, `Withdraw`, `Capture`, `Split`, `Restamp`, `Park finding`, `Drain finding`) and leaves that
+  commit's backlog-directory paths out; its other paths, and every path of a hand-written commit, are
+  still compared (FR2). The block is a declared copy, so `skills/queue/templates/close` carries the same
+  change (`tests/declared-copies.test.sh` green), and the installed `.tickets/{handoff,close}` were
+  synced to the templates. Mutations, **run** against `skills/queue/templates/handoff` (the file the test
+  copies into its fixture): the old rule (no exclusion) reds AC1 at "touches: and the commits agree";
+  excluding every path in the window reds AC2 at "names src/z.js as undeclared". Whole suite green.
+  `CHANGELOG.md` was declared in `touches:` but not written: per its header, `verify` writes the entry
+  through `./close --note`.
