@@ -253,7 +253,7 @@ check "AC9 missing record: no OK for the install" '[ "$(after install-record)" !
 
 # consumer_backlog -> a consuming project's .tickets holding byte copies of this checkout's templates
 # (every executable plus item.md, and the project-owned config.yml/QUEUE.md), committed and pushed;
-# then `reopen` gains one byte and `rank` is deleted, both committed. TPL is the template dir.
+# then `reopen` gains one byte and loses its executable bit, and `rank` is deleted, both committed. TPL is the template dir.
 TPL="$ROOT/skills/queue/templates"
 consumer_backlog() {
   mkdir -p "$C/.tickets"
@@ -262,7 +262,7 @@ consumer_backlog() {
     if [ -x "$f" ] || [ "$n" = item.md ] || [ "$n" = config.yml ] || [ "$n" = QUEUE.md ]; then cp -p "$f" "$C/.tickets/$n"; fi
   done
   git -C "$C" add -A && git -C "$C" commit -qm backlog && git -C "$C" push -q origin main
-  printf '#\n' >> "$C/.tickets/reopen"
+  printf '#\n' >> "$C/.tickets/reopen"; chmod -x "$C/.tickets/reopen"   # cp keeps an existing file's mode
   git -C "$C" rm -q .tickets/rank
   git -C "$C" add -A && git -C "$C" commit -qm drift && git -C "$C" push -q origin main
 }
