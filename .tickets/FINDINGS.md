@@ -53,4 +53,3 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
-- 2026-12-09 — retro (consuming project, sprint run-20261202T013757Z): the dispatch told retro to hand units of work to queue in .tickets/runs/retro-to-queue-<date>.md instead of ./capture, and that project gitignores .tickets/runs/. So every drained work entry's only copy is an untracked file until queue files it; a lost checkout loses eight project rows and nine tools rows with nothing in git but the drain commits. retro Step 4 has no case for a person-directed hand-off file; it should say the file is committed (or the work filed) before the entries drain.
