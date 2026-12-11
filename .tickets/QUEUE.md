@@ -30,7 +30,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0070 | Add a structured, feedback-loop-first debugging discipline | design | ready |  |
 | 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | design | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
-| 0272 | Stop handoff counting a gate's other claim commits as the first ticket's undeclared scope | develop | in-progress |  |
+| 0272 | Stop handoff counting a gate's other claim commits as the first ticket's undeclared scope | verify | ready |  |
 | 0273 | Decide how an unattended design session treats an external fact it cannot check | develop | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
