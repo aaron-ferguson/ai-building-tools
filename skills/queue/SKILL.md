@@ -177,10 +177,13 @@ change, and neither is optional:
   ticket keeps — a wrong path, a fixture that cannot reproduce the case, two ACs that contradict,
   figures that cannot discriminate — and records one line in *Notes & decisions* saying what was
   corrected. It **narrows** when it removes an AC, weakens what an AC's outcome asserts, or moves an
-  FR's scope to *Out of scope*. A narrowing in a session with no person in it (a sprint's `claude -p`
-  dispatch) is not written: set `status: waiting`, leave `next: queue`, write `## Waiting on` naming
-  the AC and the narrowing a person must choose between, and report the same sentence in the
-  outcome's `escalation`.
+  FR's scope to *Out of scope*. **A narrowing the person has already made explicitly in the item** (a
+  dated acceptance in *Notes & decisions* or an answered `## Waiting on`) **is written even when no
+  person is in the session**: the AC rewritten to what was observed, the accepted remainder moved to
+  *Out of scope* citing that dated acceptance (0267). A narrowing nobody has made yet, in a session
+  with no person in it (a sprint's `claude -p` dispatch), is not written: set `status: waiting`, leave
+  `next: queue`, write `## Waiting on` naming the AC and the narrowing a person must choose between,
+  and report the same sentence in the outcome's `escalation`.
 - **Amend** (a new FR on an unclaimed, fully-specified ticket): widening the scope invalidates whatever
   was sized *against* the old scope, so re-check **`size`, the ACs, the QA plan's named checks and
   *Out of scope*** against the new shape, and record the reason in *Notes & decisions*. That re-check
@@ -331,7 +334,9 @@ matches nothing, and it reads as the text being absent rather than split across 
 one line, or anchor on a line you have just read.
 
 **Write `qa_manual:` where some ACs can be observed by no runner** — a physical device, a person's eye
-— naming which ACs, on what surface and who: `AC1-AC3 — iPhone Safari, the author`. **An AC discharged
+— naming which ACs, on what surface and who: `AC1-AC3 — iPhone Safari on the branch preview, the
+author`. **The surface names the environment the check runs in (branch preview, staging or
+production), and it is the one the AC's Given names** (0267). **An AC discharged
 only by an action reserved to a person — a push, a deploy, a release — goes there too, naming that
 person, or is phrased so a stage that may take the action owns it**; a consumer's AC needing CI on a
 pushed branch was dischargeable by neither develop nor verify (0263). It does not replace

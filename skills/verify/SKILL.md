@@ -221,6 +221,19 @@ script run. Those paths are the run's **evidence set**, and Step 7 derives the a
 them; **a path in doubt is in the set**, because a missed one costs a re-run and the other direction is
 a wrong close. "Looks right" is not a verification, and an AC you cannot verify is a **fail**.
 
+**A device AC is verified where it was observed, and nowhere else** (0267). An AC naming several
+surfaces (platforms, devices) is verified on the surfaces actually observed and on no others. A
+person's acceptance of a surface nobody observed is not evidence: it ticks nothing and is never closed
+on. Where the item records that acceptance explicitly (dated, in *Notes & decisions* or an answered
+`## Waiting on`), the contract the person now wants is narrower than the written one → `queue`,
+`ready`; with none recorded → `waiting`, its `## Waiting on` naming the surfaces nobody observed.
+Evidence observed in a different environment from the one the AC's Given names (a staging preview,
+for a Given naming production) is not closing evidence for that AC, and you record it as not closing.
+Where that environment is out of this session's reach (production, from a sprint confined to a shared
+branch), the outcome is `waiting`, naming the person and the environment: never a close and never a
+fail. In each case what is missing is a person's action, not the behaviour, so the fail above does
+not apply.
+
 **Never trust a tick you did not write.** A ticket that has been round the loop arrives with ACs
 already ticked by an earlier pass — but a tick is evidence about the contract *as it then stood*, and
 anything that sent the ticket back changed either the contract or the code under it. Re-check every AC
@@ -511,6 +524,13 @@ from there, then confirm by **content rather than status code**, since a protect
 the live alias serves is the cheap check that works: a content-hashed filename is a fingerprint of the
 input, so a match is real evidence the alias carries that commit. Record the SHA and that evidence in
 `## Waiting on` beside the person and the check.
+
+**A deploy that is a push is not this branch's** (0267). Where the surface a `qa_manual` AC names is
+built only by pushing a branch, `verify` does not push it: a push that builds a preview is a push that
+can trigger a deploy, which `git-conventions.md` *Pushing* gates on the person's approval every time,
+attended or not. "The deploy belongs to this branch" does not cover a deploy that is a push. The AC
+goes `waiting`, and `## Waiting on` names the person, the push (the branch and the verified SHA), the
+surface it builds and the check to make there.
 
 **On a red whose cause is another ticket's landed change, `next: develop` — and say so in as many
 words.** The fifth shape, and the one that reads as each of the other four in turn. The mechanism under
