@@ -25,8 +25,7 @@ touches:
   - .tickets/claim
   - tests/claim.test.sh
   - references/CONCURRENCY.md
-  - skills/develop/SKILL.md
-  - CHANGELOG.md
+  - skills/develop/SKILL.md  # Step 1, widen touches:
 slice:
 ac_digest: AC1=8f6a6907 AC2=b8bc9676 AC3=d3a9011e AC4=d0cbf321 AC5=b9e3928a
 ---
