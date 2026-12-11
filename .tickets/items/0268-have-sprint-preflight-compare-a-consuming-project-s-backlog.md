@@ -3,7 +3,7 @@ id: "0268"
 title: Have sprint preflight compare a consuming project's backlog scripts with the installed release
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -17,9 +17,12 @@ expects:
   - skills/sprint/preflight
   - tests/sprint-preflight.test.sh
   - skills/sprint/SKILL.md  # Step 1 check 1's description
-claimed_by:
-claimed_at:
+claimed_by: "7483"
+claimed_at: 2026-12-11T03:57:48Z
 touches:
+  - skills/sprint/preflight
+  - tests/sprint-preflight.test.sh
+  - skills/sprint/SKILL.md
 slice:
 ac_digest: AC1=d0fad0e1 AC2=2e97d034 AC3=24e496e2 AC4=1a75391d
 ---
