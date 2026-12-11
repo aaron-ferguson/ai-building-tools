@@ -245,7 +245,9 @@ downstream reads it.
 
 **Amend first: before minting, ask which open ticket's outcome this serves.** Search the open
 tickets' outcomes; where one is served, **Amend** it (Step 1) rather than minting. Mint only for work
-with an outcome of its own, and record in *Notes & decisions* which test you applied. A new ticket
+with an outcome of its own, and record in *Notes & decisions* which test you applied. **A served row
+inside a confirmed sprint scope is amended only with the person's say**, since amending it widens the
+sprint silently; otherwise mint a sibling that cross-references it (2026-12-09). A new ticket
 states its outcome first and is one outcome ticket even across many sessions: give it ordered slices
 in `## Progress` (`templates/item.md`), each about one develop session's work, folding adjacent small
 slices that touch the same files into one, and split off a ticket only where a part has an outcome

@@ -311,7 +311,9 @@ inside it too and has no script: the forms its by-hand lock may take are
   **A pure unit of work is filed, not handed back**: you have paid to understand it and `queue` would
   pay again. Beyond what this pass can specify, defer it per Step 1 rather than leave it unmarked.
   **File it with `./capture`** (`queue` Step 2), never an id read off `next_id` — one written from the
-  counter collided with a row created the same day.
+  counter collided with a row created the same day. Where the person directs a hand-off file in
+  place of `./capture`, **commit that file before draining the entries it carries**: under a
+  gitignored `.tickets/runs/` it was the only copy of seventeen rows (2026-12-09).
 - **Held** — real work, unconfirmed. `./drain <date> held` moves the entry unchanged to
   `.tickets/FINDINGS-HELD.md`, creating it if absent. A separate file and not a section, because sessions
   append to both ends of `FINDINGS.md`. Nothing reviews, counts or expires it; a pass greps it only
