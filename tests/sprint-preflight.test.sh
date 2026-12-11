@@ -178,7 +178,9 @@ push_from_second b.txt b
 run --repair
 check "AC5 in-progress row is a FINDING naming 0007" 'printf "%s\n" "$OUT" | grep "^FINDING in-progress " | grep -q 0007'
 check "AC5 in-progress: checkout line is ASK" 'after checkout | grep -q "^ASK "'
-check "AC5 in-progress: main unchanged" '[ "$(git -C "$C" rev-parse main)" = "$OLD" ]'
+# Not fast-forwarded, rather than unchanged: --repair may now commit a scripts re-sync on main here,
+# since this backlog has none of the templates (0268 FR2 gates that on the branch check alone).
+check "AC5 in-progress: main not fast-forwarded" '! git -C "$C" merge-base --is-ancestor origin/main main'
 
 echo "AC6 — an install older than the release is ASK, and --repair leaves it alone"
 fixture plugin
@@ -248,6 +250,63 @@ fixture plugin
 run --record "$WORK/no-such-record.json"
 check "AC9 missing record: FINDING names it" 'printf "%s\n" "$OUT" | grep "^FINDING install-record " | grep -q "no-such-record.json"'
 check "AC9 missing record: no OK for the install" '[ "$(after install-record)" != OK ] && ! printf "%s\n" "$OUT" | grep -q "^FINDING install-version \|^FINDING install-bytes "'
+
+# consumer_backlog -> a consuming project's .tickets holding byte copies of this checkout's templates
+# (every executable plus item.md, and the project-owned config.yml/QUEUE.md), committed and pushed;
+# then `reopen` gains one byte and `rank` is deleted, both committed. TPL is the template dir.
+TPL="$ROOT/skills/queue/templates"
+consumer_backlog() {
+  mkdir -p "$C/.tickets"
+  for f in "$TPL"/*; do
+    n="$(basename "$f")"
+    if [ -x "$f" ] || [ "$n" = item.md ] || [ "$n" = config.yml ] || [ "$n" = QUEUE.md ]; then cp -p "$f" "$C/.tickets/$n"; fi
+  done
+  git -C "$C" add -A && git -C "$C" commit -qm backlog && git -C "$C" push -q origin main
+  printf '#\n' >> "$C/.tickets/reopen"
+  git -C "$C" rm -q .tickets/rank
+  git -C "$C" add -A && git -C "$C" commit -qm drift && git -C "$C" push -q origin main
+}
+
+echo "0268 AC1 — a differing reopen and a missing rank are one FINDING scripts line; nothing changes"
+fixture
+consumer_backlog
+HEAD_BEFORE="$(git -C "$C" rev-parse HEAD)"
+run
+check "0268 AC1 exits 0" '[ "$RC" -eq 0 ]'
+check "0268 AC1 exactly one FINDING scripts line" '[ "$(printf "%s\n" "$OUT" | grep -c "^FINDING scripts ")" -eq 1 ]'
+check "0268 AC1 it names reopen as differing" 'printf "%s\n" "$OUT" | grep "^FINDING scripts " | grep -q "differs: reopen;"'
+check "0268 AC1 it names rank as missing" 'printf "%s\n" "$OUT" | grep "^FINDING scripts " | grep -q "missing: rank$"'
+check "0268 AC1 it names no matching script" '! printf "%s\n" "$OUT" | grep "^FINDING scripts " | grep -q "claim\|next\|item.md"'
+check "0268 AC1 the next line is REPAIR" 'after scripts | grep -q "^REPAIR re-copy reopen rank"'
+check "0268 AC1 nothing changed: HEAD, clean tree, reopen still differs, rank still absent" '[ "$(git -C "$C" rev-parse HEAD)" = "$HEAD_BEFORE" ] && [ -z "$(git -C "$C" status --porcelain)" ] && ! cmp -s "$TPL/reopen" "$C/.tickets/reopen" && [ ! -e "$C/.tickets/rank" ]'
+
+echo "0268 AC2 — --repair on an accepted branch re-copies both and commits exactly those two paths"
+printf 'project change\n' >> "$C/.tickets/config.yml"
+printf 'stray\n' > "$C/.tickets/untracked.txt"
+run --repair
+check "0268 AC2 exits 0" '[ "$RC" -eq 0 ]'
+check "0268 AC2 prints APPLIED" 'printf "%s\n" "$OUT" | grep -q "^APPLIED re-copy reopen rank"'
+check "0268 AC2 both files equal the template" 'cmp -s "$TPL/reopen" "$C/.tickets/reopen" && cmp -s "$TPL/rank" "$C/.tickets/rank"'
+check "0268 AC2 both are executable" '[ -x "$C/.tickets/reopen" ] && [ -x "$C/.tickets/rank" ]'
+check "0268 AC2 exactly one new commit" '[ "$(git -C "$C" rev-list --count "$HEAD_BEFORE..HEAD")" -eq 1 ]'
+check "0268 AC2 it touches exactly .tickets/rank and .tickets/reopen" '[ "$(git -C "$C" show --name-only --format= HEAD | sort | tr "\n" " ")" = ".tickets/rank .tickets/reopen " ]'
+check "0268 AC2 the project's own edit and untracked file stay out of it" '[ "$(git -C "$C" status --porcelain | sort | tr "\n" " ")" = " M .tickets/config.yml ?? .tickets/untracked.txt " ]'
+check "0268 AC2 the RECHECK finds every script matching" 'printf "%s\n" "$OUT" | sed -n "/^RECHECK$/,\$p" | grep "^FINDING scripts " | grep -q "matches"'
+
+echo "0268 AC3 — the shared branch carrying a backlog commit HEAD lacks is ASK naming both; nothing copied"
+fixture
+consumer_backlog
+git -C "$C" switch -q -c claude/x
+git -C "$C" switch -q main
+printf '| 0001 | x | develop | ready |  |\n' >> "$C/.tickets/QUEUE.md"
+git -C "$C" commit -qam "backlog row"
+git -C "$C" switch -q claude/x
+HEAD_BEFORE="$(git -C "$C" rev-parse HEAD)"
+run --repair
+check "0268 AC3 exits 0" '[ "$RC" -eq 0 ]'
+check "0268 AC3 ASK names claude/x and main" 'after scripts | grep "^ASK " | grep -q "claude/x" && after scripts | grep "^ASK " | grep -q "'"'"'main'"'"'"'
+check "0268 AC3 no REPAIR or APPLIED for the scripts" '! printf "%s\n" "$OUT" | grep -q "^REPAIR re-copy\|^APPLIED re-copy"'
+check "0268 AC3 nothing copied: reopen still differs, rank absent, HEAD unchanged" '! cmp -s "$TPL/reopen" "$C/.tickets/reopen" && [ ! -e "$C/.tickets/rank" ] && [ "$(git -C "$C" rev-parse HEAD)" = "$HEAD_BEFORE" ]'
 
 echo "FR1 — usage and a non-checkout are the only non-zero exits"
 OUT="$("$TOOL" --bogus 2>&1)" && RC=0 || RC=$?

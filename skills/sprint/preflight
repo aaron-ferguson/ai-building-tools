@@ -3,7 +3,8 @@
 #
 # Is this checkout the current shared branch, is the installed plugin the latest release and does
 # it hold that release's bytes, is there a REASON either is behind, and what does that mean for the
-# confirmed scope? It REPORTS AND NEVER REFUSES: a stale checkout or install is a finding for the
+# confirmed scope? In a consuming project, do its backlog scripts match this install's (0268)?
+# It REPORTS AND NEVER REFUSES: a stale checkout or install is a finding for the
 # proposal to reason about, not a stop (the person's direction, 2026-11-29).
 #
 # Output, one block per finding:
@@ -23,8 +24,9 @@
 # NETWORK: one `git fetch` of the shared branch from origin, and nothing else. A re-check after
 # --repair re-reads the refs that fetch wrote rather than fetching again.
 #
-# --repair applies only REPAIR lines, which are only ever `git merge --ff-only origin/<shared>`. It
-# never switches branch (0258: a claude/* branch is the session's own, 0257), and never pushes,
+# --repair applies only REPAIR lines, which are only ever `git merge --ff-only origin/<shared>` and,
+# in a consuming project, re-copying the backlog scripts that differ from this install's templates
+# and committing exactly those paths (0268). It never switches branch (0258: a claude/* branch is the session's own, 0257), and never pushes,
 # resets, bumps, installs or releases: each of those is an ASK, and Step 8 of
 # skills/sprint/SKILL.md forbids them without approval.
 
@@ -77,6 +79,62 @@ FETCH_OK=1
 FETCH_ERR="$(git fetch -q origin "$SB" 2>&1)" || FETCH_OK=0
 
 line() { printf '%s\n' "$*" >> "$TMP/out"; }
+
+# --- a consuming project's backlog scripts against the installed release's templates (0268) ---
+# queue Step 0's re-sync, run where a sprint is about to dispatch: every executable in this
+# install's skills/queue/templates/ plus item.md, compared by BYTES (never a version string), and
+# re-copied under --repair only where Step 0's branch check accepts — no detached HEAD, and no
+# backlog commit on the shared branch (local or origin/) that HEAD lacks, the test the copied
+# scripts' own refuse_off_shared_branch applies. The project-owned files (config.yml, QUEUE.md,
+# DONE.md, FINDINGS.md, RANKING.md) are not in the list, so nothing here can touch them.
+TEMPLATES="$PLUGIN_ROOT/skills/queue/templates"
+SYNC_FILES=""
+scripts_check() {
+  SYNC_FILES=""
+  if [ ! -d "$BACKLOG" ]; then
+    line "FINDING scripts no $BACKLOG directory here, so there are no backlog scripts to compare"; line "OK"; return 0
+  fi
+  _differs=""; _missing=""
+  for _t in "$TEMPLATES"/*; do
+    [ -f "$_t" ] || continue
+    _n="$(basename "$_t")"
+    [ -x "$_t" ] || [ "$_n" = item.md ] || continue
+    if [ ! -f "$BACKLOG/$_n" ]; then _missing="$_missing $_n"
+    elif ! cmp -s "$_t" "$BACKLOG/$_n"; then _differs="$_differs $_n"; fi
+  done
+  if [ -z "$_differs$_missing" ]; then
+    line "FINDING scripts every backlog script and item.md in $BACKLOG matches the installed release's templates"; line "OK"; return 0
+  fi
+  SYNC_FILES="$_differs$_missing"
+  line "FINDING scripts $BACKLOG differs from the installed release's templates: differs:${_differs:- none}; missing:${_missing:- none}"
+  _cur="$(git symbolic-ref --short -q HEAD 2>/dev/null)" || _cur=""
+  if [ -z "$_cur" ]; then
+    line "ASK HEAD is detached and the shared branch is '$SB'; check out a branch before re-copying the scripts"; return 0
+  fi
+  for _ref in "refs/heads/$SB" "refs/remotes/origin/$SB"; do
+    git rev-parse -q --verify "$_ref^{commit}" >/dev/null 2>&1 || continue
+    _k="$(git rev-list --count "HEAD..$_ref" -- "$BACKLOG" 2>/dev/null)" || _k=0
+    if [ "${_k:-0}" -gt 0 ]; then
+      _r="${_ref#refs/heads/}"; _r="${_r#refs/remotes/}"
+      line "ASK on '$_cur', the shared branch is '$SB': '$_r' has $_k backlog commit(s) HEAD lacks, so the copied scripts would refuse; git merge $_r, then re-run --repair; nothing copied"
+      return 0
+    fi
+  done
+  line "REPAIR re-copy$SYNC_FILES from $TEMPLATES into $BACKLOG and commit those paths"
+  printf 'sync-scripts\n' >> "$TMP/repairs"
+}
+
+sync_scripts() { # copies SYNC_FILES, sets the template's mode, commits exactly those paths
+  _paths=""
+  for _n in $SYNC_FILES; do
+    cp "$TEMPLATES/$_n" "$BACKLOG/$_n"
+    if [ -x "$TEMPLATES/$_n" ]; then chmod +x "$BACKLOG/$_n"; fi
+    _paths="$_paths $BACKLOG/$_n"
+  done
+  _v="$(json_field version < "$PLUGIN_ROOT/.claude-plugin/plugin.json")"
+  # shellcheck disable=SC2086 # _paths is a list of backlog filenames, none with spaces
+  git add -- $_paths && git commit -q -m "Sync backlog scripts from ${THIS_PLUGIN:-the plugin} ${_v:-install} (preflight)" -- $_paths
+}
 
 checks() {
   : > "$TMP/out"; : > "$TMP/repairs"
@@ -175,6 +233,7 @@ checks() {
   # --- the install and unreleased work: only in this plugin's own source checkout (FR5/FR6/FR8) ---
   _pj="$(json_field name < .claude-plugin/plugin.json 2>/dev/null || true)"
   if [ -z "$THIS_PLUGIN" ] || [ "$_pj" != "$THIS_PLUGIN" ]; then
+    scripts_check
     line "SKIPPED install this is not the ${THIS_PLUGIN:-plugin}'s source checkout, so there is no release to compare against"
     line "SKIPPED unreleased this is not the ${THIS_PLUGIN:-plugin}'s source checkout, so it has no CHANGELOG to release"
     return 0
@@ -260,6 +319,9 @@ if [ "$REPAIR" -eq 1 ] && [ -s "$TMP/repairs" ]; then
     # Only the one command checks() writes; anything else in the file is refused, not run.
     case "$_cmd" in
       "git merge --ff-only $UP") ;;
+      sync-scripts)
+        if (sync_scripts) >/dev/null 2>"$TMP/err"; then echo "APPLIED re-copy$SYNC_FILES and commit"; continue
+        else echo "FAILED re-copy$SYNC_FILES: $(tr '\n' ' ' < "$TMP/err")"; break; fi ;;
       *) echo "FAILED $_cmd (not a permitted repair)"; break ;;
     esac
     if $_cmd >/dev/null 2>"$TMP/err"; then echo "APPLIED $_cmd"
