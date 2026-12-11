@@ -2,8 +2,8 @@
 id: "0267"
 title: Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for
 type: feature
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,11 +17,9 @@ expects:
   - skills/verify/SKILL.md  # Step 3, Step 5
   - skills/queue/SKILL.md  # qa_manual
   - skills/sprint/SKILL.md
-claimed_by: "7483"
-claimed_at: 2026-12-11T03:51:51Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/verify/SKILL.md
-  - skills/queue/SKILL.md
 slice:
 ac_digest: AC1=d4a24504 AC2=a4e81466 AC3=81003585 AC4=5c5bfa19 AC5=86b38dc8
 ---
