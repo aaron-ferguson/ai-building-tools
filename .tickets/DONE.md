@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0272 | Stop handoff counting a gate's other claim commits as the first ticket's undeclared scope | bug | unit | 2026-12-11 | [items/0272-stop-handoff-counting-a-gate-s-other-claim-commits-as-the.md](items/0272-stop-handoff-counting-a-gate-s-other-claim-commits-as-the.md) |
 | 0269 | Let a session widen touches: on the row it holds, with annotated paths kept whole | feature | unit | 2026-12-11 | [items/0269-let-a-session-widen-touches-on-the-row-it-holds-with.md](items/0269-let-a-session-widen-touches-on-the-row-it-holds-with.md) |
 | 0267 | Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for | feature | verify | 2026-12-11 | [items/0267-decide-how-a-sprint-closes-a-device-ac-it-cannot-deploy.md](items/0267-decide-how-a-sprint-closes-a-device-ac-it-cannot-deploy.md) |
 | 0271 | Decide how a row records being gated on both a person's act and an open ticket | feature | unit | 2026-12-11 | [items/0271-decide-how-a-row-records-being-gated-on-both-a-person-s-act.md](items/0271-decide-how-a-row-records-being-gated-on-both-a-person-s-act.md) |

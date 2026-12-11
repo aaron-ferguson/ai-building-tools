@@ -19,6 +19,7 @@ the release session, because only a whole-release view can say it.
 - A row gated on both an open ticket and a person is written blocked, with blocked_by and its Waiting on brief already in place; ./next reads such a row as waiting once its blockers are done, even if close's reconcile never ran, so it is not offered, and --drift reports it as 'written blocked, derived waiting' (0271).
 - Device and environment ACs now route by what was observed: `verify` never pushes to build a preview and leaves such an AC `waiting` naming the push; a person's acceptance of an unobserved platform sends the ticket to `queue` to narrow (an unattended `queue` writes a narrowing the person already recorded and dated); evidence from an environment other than the one the AC's Given names, such as staging for production, is never closing evidence; `qa_manual:` names each AC's environment (0267).
 - A session holding a row now widens or narrows its touches: with ./claim <id> <token> --touches <path>... instead of a hand edit, and each --touches argument is one entry, so 'path  # note' keeps its note and the note is never read as a path (0269).
+- A develop gate's hand-off no longer names the next row's item file as undeclared scope: `handoff` and `close` leave a backlog script's own commits' backlog paths out of the scope note, while still naming an undeclared source path (0272).
 
 ## 0.9.59 — 2026-12-10
 
