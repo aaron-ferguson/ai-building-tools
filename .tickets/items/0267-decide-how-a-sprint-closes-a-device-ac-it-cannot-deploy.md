@@ -2,8 +2,8 @@
 id: "0267"
 title: Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for
 type: feature
-next: design
-status: in-progress
+next: develop
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,11 +17,11 @@ expects:
   - skills/verify/SKILL.md  # Step 3, Step 5
   - skills/queue/SKILL.md  # qa_manual
   - skills/sprint/SKILL.md
-claimed_by: "db37"
-claimed_at: 2026-12-11T03:48:56Z
+claimed_by:
+claimed_at:
 touches:
 slice:
-ac_digest: AC1=d9d8fe48
+ac_digest: AC1=d4a24504 AC2=a4e81466 AC3=81003585 AC4=5c5bfa19 AC5=86b38dc8
 ---
 
 ## Problem
@@ -37,40 +37,94 @@ Three verify passes in a consuming project's sprint, 2026-12-08 (verify 0070: 5c
 > confined to a `shared_branch`; the device check landed on the staging preview and was read as
 > closing evidence.
 
-## Open design question
-
-The retro marked this the person's call, not a write:
-
-1. Is "one platform observed plus the owner's explicit acceptance of the rest" a legitimate close for a
-   `qa_manual` AC, or does it owe a re-spec narrowing the AC first (`queue` Step 1, narrowing)?
-2. Should `queue` state, per device AC, the environment it can be checked in during a sprint (branch
-   preview, staging, production), so an AC whose Given names production is not written into a sprint
-   that cannot reach it?
-3. Where a preview exists only after a push, may a driven `verify` push the branch to build it (a sync
-   push under `git-conventions.md` *Pushing*), or does the dispatch hand the AC off as `waiting`?
-
 ## Functional requirements
 
-- FR1 — The skills say what `verify` does in each of (a), (b) and (c), per the decision recorded in
-  *Notes & decisions*. (Design writes the concrete FRs.)
+- FR1 — (a) `skills/verify/SKILL.md` Step 5: where the surface a `qa_manual` AC names is built only by
+  pushing a branch, `verify` does not push it. A push that builds a preview is a push that can trigger a
+  deploy, which `git-conventions.md` *Pushing* gates on the person's approval every time, attended or
+  not. The AC goes `waiting`, and `## Waiting on` names the person, the push (the branch and the verified
+  SHA), the surface it builds and the check to make there. The text says that "the deploy belongs to
+  this branch" does not cover a deploy that is a push.
+- FR2 — (b) `skills/verify/SKILL.md` Step 3: an AC naming several surfaces (platforms, devices) is
+  verified on the surfaces actually observed and on no others. A person's acceptance of a surface nobody
+  observed is not evidence. It does not tick the AC, and `verify` does not close on it. If the item
+  records that acceptance explicitly (dated, in *Notes & decisions* or an answered `## Waiting on`), the
+  route is `queue`, `ready`: the contract the person now wants is narrower than the written one. If no
+  acceptance is recorded, the route is `waiting`, and `## Waiting on` names the surfaces nobody observed.
+- FR3 — (b) `skills/queue/SKILL.md` Step 1 (narrowing): a narrowing the person has already made
+  explicitly in the item is written even when no person is in the session. The AC is rewritten to the
+  observed surfaces, and the accepted remainder moves to *Out of scope*, citing the person's dated
+  acceptance. A narrowing nobody has made yet still goes `waiting`, as now.
+- FR4 — (c) `skills/queue/SKILL.md`, `qa_manual:`: the surface named for each AC is the environment
+  the check runs in (branch preview, staging or production), and it is the one the AC's Given names.
+  `skills/verify/SKILL.md` Step 3: evidence observed in a different environment from the one the AC's
+  Given names is not closing evidence for that AC. Where that environment is out of the session's reach
+  (production, from a sprint confined to a shared branch), the route is `waiting`, naming the person
+  and the environment. It is never a close and never a fail.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a device AC in each of situations (a), (b) and (c), when a reviewer follows the changed
-  skills, then each reaches exactly one outcome — close, fail, waiting, or re-spec — and it is the one the
-  recorded decision names. Red: any situation with two readings, or none.
+- [ ] AC1 — Given (a), a `qa_manual` device AC whose preview is built only by pushing the branch, in a
+  driven `verify`, when a reviewer follows the changed `skills/verify/SKILL.md`, then the one outcome is
+  `waiting`, with `## Waiting on` naming the person, the branch, the verified SHA, the surface and the
+  check, and no push. Red: the text permits a push, or leaves it unclear whether a push is permitted.
+- [ ] AC2 — Given (b), a `qa_manual` AC naming four platforms with one observed and the owner's explicit
+  acceptance of the rest recorded in the item, when a reviewer follows the changed
+  `skills/verify/SKILL.md`, then the one outcome is `queue`, `ready` (re-spec), and the AC is not
+  ticked. With no acceptance recorded, the one outcome is `waiting`. Red: either reading allows a close.
+- [ ] AC3 — Given the re-spec from AC2 arriving at `queue` in a session with no person, when a reviewer
+  follows the changed `skills/queue/SKILL.md` Step 1, then `queue` writes the narrowing (the AC rewritten
+  to the observed platform, the rest in *Out of scope* citing the dated acceptance) rather than
+  re-parking it `waiting`. Red: the text leaves both readings open.
+- [ ] AC4 — Given (c), an AC whose Given names production, checked only on a staging preview in a
+  sprint confined to a shared branch, when a reviewer follows the changed `skills/verify/SKILL.md`, then
+  the one outcome is `waiting`, naming the person and production, and the staging check is recorded as
+  not closing evidence. Red: a close on the staging evidence, or a fail.
+- [ ] AC5 — Given the changed `skills/queue/SKILL.md`, when a reviewer reads the `qa_manual:` rule, then
+  it requires the surface for each AC to name its environment (branch preview, staging or production),
+  matching the AC's Given.
 
 ## QA plan
 
-- **Specific checks:** design replaces AC1 with per-situation criteria; verify then walks each situation
-  through the changed text.
+- **Specific checks:** walk situations (a), (b) with and without recorded acceptance, and (c) through
+  the changed text, and record the single outcome each one reaches. Confirm that
+  `skills/sprint/SKILL.md` needs no change: its push rule already grades a branch push under
+  `git-conventions.md` *Pushing*, and FR1 adds no push.
+- Run `tests/item-ac-form.test.sh` and the suite green.
 
 ## Out of scope
 
 - Building any deploy or preview mechanism; this is about what a stage may conclude.
+- Whether verify Step 5's existing CLI deploy (no push) needs the person's approval under
+  `deployment-conventions.md`. That question is adjacent, and this ticket does not settle it.
 
 ## Notes & decisions
 
 - 2026-12-09 — queue: **minted, `next: design`** — the retro marked it a decision for the person, and
   trigger 1 applies (a decision blocks writing the criteria). Filed, not held: observed in three passes in
   a consuming project. Amend-first: no open row covers device ACs or `qa_manual` close rules.
+- 2026-12-11 — design db37: **decided on fact, not taste**. Each of the three questions is settled by a
+  rule already written, so nothing waits on a person. A person may reopen any of them.
+  1. **Partial observation plus acceptance (b) is a narrowing, not a close.** `queue` Step 1 defines a
+     narrowing as weakening what an AC's outcome asserts, and verify Step 3 ticks only on evidence. So
+     the owner's acceptance is a person's narrowing, and it goes through `queue` (FR2, FR3).
+     *Rejected:* "close with the acceptance recorded beside the tick". It would make a tick mean
+     "accepted" in one item and "observed" in another, and verify closes on ticks.
+     *Cost accepted:* one extra queue and verify round trip per narrowed AC. FR3 keeps that round trip
+     unattended, because the person's decision is already on the record.
+  2. **Name the environment per device AC (c): yes, through the existing `qa_manual:` surface field**
+     (FR4), not a new field. An AC whose Given names production is still written. It routes to
+     `waiting`, which is the 0263 rule (an action reserved to a person goes in `qa_manual`).
+     *Rejected:* refusing to write such an AC into a sprint. The AC is correct, and the sprint just
+     cannot discharge it.
+  3. **Push to build a preview (a): no.** `git-conventions.md` *Pushing* gates a push that can trigger a
+     deploy on approval every time, and a preview build is a deploy. So the AC goes `waiting` and names
+     the push (FR1). *Rejected:* treating the push as a sync push. That holds only where the push
+     triggers nothing, and this one does. `skills/sprint/SKILL.md` needs no change, because its push rule
+     already defers to *Pushing*.
+  - **Criteria:** the original AC1 is replaced by AC1–AC5, one or more per situation, as the QA plan
+    asked. FR1 is replaced by FR1–FR4. `qa_level: verify` and `close_by: verify` still fit: the
+    deliverable is skill prose that a reviewer walks.
+  - **Depends on:** the reading that a preview deploy is "a deploy" under *Pushing*. Both
+    `environment-conventions.md` (ephemeral preview environments) and `deployment-conventions.md` call a
+    preview a deploy.
