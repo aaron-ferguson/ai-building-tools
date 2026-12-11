@@ -95,6 +95,11 @@ In this order, because each can make the next unnecessary.
    agent shell; it is true, the `read` beneath it then fails, and `set -e` exits with no message —
    which changed which fix was correct. Where the answer turns on a conditional's *result*, record
    the result you observed, never the conditional you read.
+   **An external fact** — platform behaviour, a vendor's price or fee, a store or API policy, a
+   library's current interface: outside the repo, changeable without it — is checked with a tool you
+   have. One you cannot check is **unverified**, never cited as settled, and marked once, one line per
+   fact, dated with this pass's date: `unverified — <fact> — model knowledge, not checked <YYYY-MM-DD>;
+   <changes the answer | does not change the answer, because <reason>>`.
 
 **If the question touches user-facing UI, accessibility is not optional** and does not wait to be asked
 about. Check contrast on any colored-text pairing you propose, and confirm the interaction works from the
@@ -111,7 +116,10 @@ The recommendation first, then the reasoning. Not a survey — a decision.
 - **Name the trade-off you are accepting.** An answer with no stated cost has not been thought about hard
   enough.
 - **Say what it depends on.** If the answer flips on a fact you do not have, name that fact rather than
-  assuming it quietly.
+  assuming it quietly. **An unverified fact (Step 2) the choice turns on** — a different value would
+  change it — is one you do not have: attended, ask; unattended, the brief below, each such fact under
+  `### What to do` in its marker form plus where to check it. **One it does not turn on** blocks
+  nothing: record the decision, and list the fact in *Notes & decisions* in its marker form.
 
 **When the answer cannot be settled on paper**, say so and stop, then state what a prototype would have
 to settle — the specific thing that must be *seen* — which fidelity level settles it, and why a cheaper
@@ -137,7 +145,7 @@ that would change it.
 
 **Unattended — no one can be asked — you prepare a person's decision and never make it.** Where the
 answer turns on taste, or is an architecture or security choice (`coding-conventions.md` → *What Not to
-Delegate to AI*), and a `/sprint` dispatched you or the session is otherwise unwatched: run the spikes,
+Delegate to AI*) or turns on an unverified fact, and a `/sprint` dispatched you or the session is otherwise unwatched: run the spikes,
 read the code, lay out the options and recommend one — most of a decision's cost needs no person — then
 write it as the decision brief `templates/item.md` lays out in `## Waiting on` (Outcome, Where it
 stands, What needs you, two or more Options with pros, cons and what would have to be true, the
