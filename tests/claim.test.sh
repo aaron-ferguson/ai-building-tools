@@ -534,8 +534,8 @@ out="$(run_claim 0031)" && rc=0 || rc=$?
 assert_rc "exits 0" "$rc" 0 "$out"
 assert_eq "the report is byte-for-byte what it was before this ticket" "$out" \
 "claimed 0031 with token tok0
-touches: is set provisionally from expects: (2 paths) — NARROW it in $FIX/.tickets/items/0031-fixture.md to
-what you will actually open, and widen it the moment the work reaches further"
+touches: is set provisionally from expects: (2 paths) — NARROW it to what you will
+actually open, and widen it the moment the work reaches further: ./claim 0031 tok0 --touches <path>..."
 
 # `-f` reports every directory as absent, which is the mutation AC3 names. A directory is a
 # perfectly ordinary thing for a ticket to declare — `tests/`, `items/` — and reporting one as
@@ -806,9 +806,11 @@ scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0262 | Build it | develop | ready | 0000 |'
   - src/alpha.ts'
 out="$(run_claim 0262)" && rc=0 || rc=$?
 assert_contains "seeded: told to narrow it" "$out" 'NARROW it'
+assert_contains "by command, not by a file to edit" "$out" './claim 0262 tok0 --touches <path>...'
+assert_not_contains "no hand edit is named" "$out" '.tickets/items/'
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0263 | Build it | develop | ready | 0000 |' 0263
 out="$(run_claim 0263)" && rc=0 || rc=$?
-assert_contains "nothing to seed: told to set it" "$out" 'set it in'
+assert_contains "nothing to seed: told to set it, by command" "$out" 'set it before you open anything: ./claim 0263 tok0 --touches'
 assert_not_contains "and not told it holds no scope" "$out" 'holds no file scope'
 
 echo "0242 AC33 — ./claim --help prints usage and exits zero"
@@ -835,7 +837,7 @@ assert_eq "that commit is the claim" "$(git -C "$FIX" log -1 --format=%s)" 'Clai
 assert_eq "and carries both files" "$(git -C "$FIX" show --name-only --format= HEAD | sort | tr '\n' ' ')" '.tickets/QUEUE.md .tickets/items/0265-fixture.md '
 assert_eq "the tree is clean" "$(git -C "$FIX" status --porcelain)" ''
 assert_contains "the report says the scope was declared" "$out" 'touches: is set from --touches (2 paths)'
-assert_not_contains "and does not ask for it to be set" "$out" 'set it in'
+assert_not_contains "and does not ask for it to be set" "$out" 'set it before'
 
 echo "0242 AC39 — --touches never takes expects:'s paths"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0266 | Build it | develop | ready | 0000 |' 0266 'expects:
@@ -1159,6 +1161,101 @@ sl_run claim 0011
 sl_run claim 0020 && sl_rc=0 || sl_rc=$?
 sl_is "a develop claim on another row refuses while a develop slice is held" "$sl_rc" "1"
 case "$(sl_out)" in *"0011 ["*) ok "and names the slice holding it" ;; *) bad "and names the slice holding it"; sl_out | sed 's/^/         /' ;; esac
+
+# --- 0269 — the holder re-scopes touches: by script; one --touches argument is one entry -------
+# U1: `develop` Step 1 says to widen `touches:` the moment the work reaches further, and the holder's
+# own `./claim <id> <token> --touches` was refused "not ready", so every widening was a hand edit.
+# U2: the arguments were space-joined, so `'path  # note'` became four entries, `#` among them.
+echo "0269 AC1 — the holder's ./claim <id> <token> --touches rewrites touches: and nothing else"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0280 | Build it | develop | ready | 0000 |' 0280 'expects:
+  - src/alpha.ts'
+(cd "$FIX" && .tickets/claim 0280 t1 >/dev/null 2>&1)
+before_queue="$(cat "$FIX/.tickets/QUEUE.md")"
+before_rest="$(grep -v '^  - ' "$FIX/.tickets/items/0280-fixture.md")"
+before_n="$(git -C "$FIX" log --oneline | wc -l | tr -d ' ')"
+out="$(cd "$FIX" && .tickets/claim 0280 t1 --touches a b 2>&1)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_eq "touches: is exactly a, b" "$(touches_block 0280)" 'touches:
+  - a
+  - b'
+assert_contains "the status stays in-progress" "$(cat "$FIX/.tickets/items/0280-fixture.md")" 'status: in-progress'
+assert_contains "the claim keeps its token" "$(cat "$FIX/.tickets/items/0280-fixture.md")" 'claimed_by: "t1"'
+assert_eq "nothing else in the item changed" "$(grep -v '^  - ' "$FIX/.tickets/items/0280-fixture.md")" "$before_rest"
+assert_eq "QUEUE.md is unchanged" "$(cat "$FIX/.tickets/QUEUE.md")" "$before_queue"
+assert_eq "one new commit" "$(git -C "$FIX" log --oneline | wc -l | tr -d ' ')" "$((before_n + 1))"
+assert_eq "it touches only the item file" "$(git -C "$FIX" show --name-only --format= HEAD)" '.tickets/items/0280-fixture.md'
+assert_eq "the tree is clean" "$(git -C "$FIX" status --porcelain)" ''
+assert_eq "the lock is released" "$([ -d "$FIX/.tickets/.lock" ] && echo held || echo free)" free
+assert_contains "the report says the scope was re-set" "$out" 'touches: of 0280 is now these 2 paths'
+
+echo "0269 AC1 — the holder may annotate an entry when widening"
+out="$(cd "$FIX" && .tickets/claim 0280 t1 --touches a 'tests/b.test.sh  # mutated and restored, transient' 2>&1)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_eq "touches: holds the annotated entry whole" "$(touches_block 0280)" 'touches:
+  - a
+  - tests/b.test.sh  # mutated and restored, transient'
+
+echo "0269 AC1 — a holder whose item file is dirty is refused before anything is written"
+printf '\nan uncommitted note\n' >> "$FIX/.tickets/items/0280-fixture.md"
+before_item="$(cat "$FIX/.tickets/items/0280-fixture.md")"
+before_n="$(git -C "$FIX" log --oneline | wc -l | tr -d ' ')"
+out="$(cd "$FIX" && .tickets/claim 0280 t1 --touches c 2>&1)" && rc=0 || rc=$?
+assert_rc_nonzero "exits non-zero" "$rc" "$out"
+assert_contains "names the fix" "$out" 'commit them by pathspec first'
+assert_eq "the item is unchanged" "$(cat "$FIX/.tickets/items/0280-fixture.md")" "$before_item"
+assert_eq "no commit" "$(git -C "$FIX" log --oneline | wc -l | tr -d ' ')" "$before_n"
+assert_eq "the lock is released" "$([ -d "$FIX/.tickets/.lock" ] && echo held || echo free)" free
+
+echo "0269 AC2 — any other token is refused and nothing changes"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0281 | Build it | develop | ready | 0000 |' 0281 'expects:
+  - src/alpha.ts'
+(cd "$FIX" && .tickets/claim 0281 t1 >/dev/null 2>&1)
+before_queue="$(cat "$FIX/.tickets/QUEUE.md")"
+before_item="$(cat "$FIX/.tickets/items/0281-fixture.md")"
+before_n="$(git -C "$FIX" log --oneline | wc -l | tr -d ' ')"
+out="$(cd "$FIX" && .tickets/claim 0281 t2 --touches a 2>&1)" && rc=0 || rc=$?
+assert_rc_nonzero "t2 exits non-zero" "$rc" "$out"
+assert_eq "the item is unchanged" "$(cat "$FIX/.tickets/items/0281-fixture.md")" "$before_item"
+assert_eq "QUEUE.md is unchanged" "$(cat "$FIX/.tickets/QUEUE.md")" "$before_queue"
+assert_eq "no commit" "$(git -C "$FIX" log --oneline | wc -l | tr -d ' ')" "$before_n"
+assert_eq "the lock is released" "$([ -d "$FIX/.tickets/.lock" ] && echo held || echo free)" free
+out="$(cd "$FIX" && .tickets/claim 0281 --touches a 2>&1)" && rc=0 || rc=$?
+assert_rc_nonzero "a minted token is refused too" "$rc" "$out"
+assert_eq "the item is still unchanged" "$(cat "$FIX/.tickets/items/0281-fixture.md")" "$before_item"
+
+echo "0269 AC3 — each --touches argument is one entry, its comment kept"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0282 | Build it | develop | ready | 0000 |' 0282
+out="$(cd "$FIX" && .tickets/claim 0282 --touches 'src/x.js  # transient' src/y.js 2>&1)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_eq "touches: holds exactly two entries, the first with its comment" "$(touches_block 0282)" 'touches:
+  - src/x.js  # transient
+  - src/y.js'
+assert_contains "the report counts two" "$out" 'touches: is set from --touches (2 paths)'
+
+echo "0269 AC4 — an annotated touches: entry collides on its path, never on its comment"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0283 | Held for QA | verify | ready | 0000 |' 0283
+(cd "$FIX" && .tickets/claim 0283 hh11 --touches 'src/x.js  # transient' >/dev/null 2>&1)
+printf '| 0284 | Wants x | develop | ready | 0000 |\n' >> "$FIX/.tickets/QUEUE.md"
+cat > "$FIX/.tickets/items/0284-fixture.md" <<'ITEM'
+---
+id: "0284"
+title: Wants x
+status: ready
+expects:
+  - src/x.js
+  - transient
+claimed_by:
+claimed_at:
+touches:
+---
+
+## Problem
+ITEM
+git -C "$FIX" add -A && git -C "$FIX" commit -q -m "second row"
+out="$(run_claim 0284)" && rc=0 || rc=$?
+assert_rc "exits 0 — a report, not a refusal" "$rc" 0 "$out"
+assert_contains "the overlap names src/x.js and its holder" "$out" 'COLLIDES  0284 | src/x.js — held by 0283 [hh11]'
+assert_not_contains "the comment's words are not read as a path" "$out" 'src/x.js transient'
 
 echo "$PASS passed, $FAIL failed"
 TALLIED=1

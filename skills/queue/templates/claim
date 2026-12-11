@@ -11,6 +11,7 @@
 # The only fix is upstream — never leave the claim uncommitted — and a script cannot forget.
 #
 # Usage:  .tickets/claim <id> [token] [--touches <path>...]
+#         .tickets/claim <id> <your token> --touches <path>...   (re-scope the row you hold)
 #         .tickets/claim --help
 #
 # **`--touches` writes the scope the session declares, inside this claim's lock and commit** (0242
@@ -19,6 +20,18 @@
 # and the two must never be copied from one another. It replaces whatever `touches:` held. Without
 # it, the provisional seed below applies exactly as before. The paths are recorded, not validated —
 # the flag says what the session declares, not what it verified.
+#
+# **Each `--touches` argument is one entry, verbatim** (0269 FR2): `'src/x.js  # transient'` is one
+# list item carrying the inline note `develop` Step 1 asks for. The arguments used to be joined with
+# spaces and re-split, so that one argument became four entries, `#` and `transient` among them.
+# Readers take an entry's path as the text before ` #` (the shared `decomment`), so the note is
+# never read as a path.
+#
+# **The holder re-scopes with the same flag** (0269 FR1): `./claim <id> <token> --touches <path>...`
+# on an `in-progress` row whose `claimed_by:` is `<token>` rewrites `touches:` to exactly those
+# entries, under the lock, in one commit of the item file alone, and changes nothing else. It used
+# to refuse the holder "not ready", which left a hand edit as the only way to widen the scope
+# `develop` Step 1 says to widen. Any other token is refused as before.
 #
 # **`touches:` is written here, provisionally, from the item's `expects:` — but only on a FRESH
 # `develop` claim.** It used to be printed as an instruction, which made the one field the other
@@ -111,7 +124,9 @@ usage: claim <id> [token] [--touches <path>...]
   <id>                 the QUEUE.md row to claim; it must read ready
   [token]              the claim token, minted when absent; a gate's later rows pass the first's
   --touches <path>...  write touches: as exactly these paths, in this claim's own lock and commit,
-                       replacing what it held; never taken from expects:
+                       replacing what it held; never taken from expects:. Each argument is one
+                       entry, verbatim, so 'path  # note' keeps its note. On a row you hold, pass
+                       your token to re-scope it: only the item's touches: changes
   -h, --help           print this and exit
 Without --touches, a fresh develop claim seeds touches: provisionally from expects:, and a stage
 that does not build (verify, design, queue) gets an empty touches: key.
@@ -128,6 +143,9 @@ shift
 TOKEN=""
 case "${1:-}" in ""|-*) : ;; *) TOKEN="$1"; shift ;; esac
 TOUCHES_GIVEN=""
+# Newline-separated, one argument per line, so an argument with a space in it stays one entry (0269).
+NL='
+'
 TOUCHES_ARGS=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -139,7 +157,8 @@ while [ $# -gt 0 ]; do
       TOUCHES_GIVEN=1
       while [ $# -gt 0 ]; do
         case "$1" in -*) break ;; esac
-        TOUCHES_ARGS="$TOUCHES_ARGS $1"; shift
+        case "$1" in *"$NL"*) echo "usage: claim — a --touches entry cannot span lines: $1" >&2; exit 2 ;; esac
+        TOUCHES_ARGS="$TOUCHES_ARGS$1$NL"; shift
       done ;;
     *) echo "usage: claim <id> [token] [--touches <path>...] — unknown argument: $1" >&2; exit 2 ;;
   esac
@@ -451,10 +470,50 @@ else
     [ "$status" != active ] || status=ready
   fi
 fi
+# --- the holder re-scopes touches: (0269 FR1) -------------------------------------------------
+# Only with `--touches`, only on an in-progress item, and only for the token its `claimed_by:` holds.
+# The row, the status and every other key are left exactly as they are, and the commit carries the
+# item file alone. A dirty item is refused rather than swept into the commit: the edit there is the
+# session's own notes, and they belong in a commit that says so (`CONCURRENCY.md`, *The git index is
+# shared*). Under the lock, refusing before anything is written; the trap releases the lock.
+if [ -n "$TOUCHES_GIVEN" ] && [ "$(fm_value "$item" status)" = in-progress ] &&
+   [ "$(fm_value "$item" claimed_by)" = "$TOKEN" ]; then
+  item_rel="items/$(basename "$item")"
+  if git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 && ! git -C "$DIR" diff --quiet -- "$item_rel"; then
+    echo "refusing to re-scope $ID: $item_rel holds uncommitted changes this commit would carry" >&2
+    echo "commit them by pathspec first, then re-run: ./claim $ID $TOKEN --touches <path>..." >&2
+    echo "nothing was changed and the lock is released" >&2
+    exit 1
+  fi
+  tmp="$(mktemp)"
+  awk -v list="$TOUCHES_ARGS" '
+    BEGIN { n = split(list, want, "\n"); m = 0; for (i = 1; i <= n; i++) if (want[i] != "") want[++m] = want[i]; n = m }
+    NR == 1 && /^---$/ { fm = 1; print; next }
+    fm && /^---$/      { fm = 0; intou = 0; print; next }
+    fm && /^touches:/  { print "touches:"; for (i = 1; i <= n; i++) print "  - " want[i]; intou = 1; next }
+    fm && intou && /^[ \t]+(-|#)/ { next }
+    fm && intou        { intou = 0 }
+    { print }
+  ' "$item" > "$tmp"
+  mv "$tmp" "$item"
+  if git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1; then
+    n=0
+    until git -C "$DIR" commit -q -m "Re-scope $ID [$TOKEN]" -m "$COAUTHOR" -- "$item" 2>/dev/null; do
+      n=$((n + 1))
+      [ "$n" -lt 30 ] || { echo "could not commit the re-scope (git busy); $item_rel is edited but uncommitted" >&2; exit 1; }
+    done
+  fi
+  echo "touches: of $ID is now these $(printf '%s' "$TOUCHES_ARGS" | grep -c .) paths, exactly as named:"
+  printf '%s' "$TOUCHES_ARGS" | sed 's/^/  /'
+  echo "re-run ./claim $ID $TOKEN --touches <path>... the moment the work reaches further"
+  exit 0
+fi
+
 [ "$status" = "ready" ] || {
   echo "$ID is '$status', not ready — pick another row" >&2
   if [ "$status" = "in-progress" ]; then
     echo "who holds it is the item's claimed_by:, in items/$ID-*.md — not a queue column" >&2
+    echo "its holder re-scopes touches: with ./claim $ID <their token> --touches <path>..." >&2
   fi
   exit 1
 }
@@ -660,7 +719,9 @@ case "$stage" in
 esac
 # `--touches` overrides both conditions: it is the session declaring its scope, not a prediction
 # that could overwrite a verified one, so it is written whatever the stage and whatever was there.
-SEED_LIST="$EXPECTS_LIST"
+# One entry per line (0269 FR2): `expects:` entries hold no whitespace once read, `--touches`
+# arguments may.
+SEED_LIST="$(set -f; for p in $EXPECTS_LIST; do printf '%s\n' "$p"; done)"
 if [ -n "$TOUCHES_GIVEN" ]; then SEED=1; SEED_LIST="$TOUCHES_ARGS"; fi
 
 tmp="$(mktemp)"
@@ -685,7 +746,7 @@ paths="$(mktemp)"
 # frontmatter can see.
 set -f
 awk -v tok="$TOKEN" -v now="$now" -v cf="$count" -v pf="$paths" -v seed="$SEED" -v list="$SEED_LIST" '
-  BEGIN { n = split(list, want, /[ \t]+/); m = 0; for (i = 1; i <= n; i++) if (want[i] != "") want[++m] = want[i]; n = m }
+  BEGIN { n = split(list, want, "\n"); m = 0; for (i = 1; i <= n; i++) if (want[i] != "") want[++m] = want[i]; n = m }
   NR == 1 && /^---$/ { fm = 1; print; next }
   fm && /^---$/      {
     if (!by)  { print "claimed_by: \"" tok "\""; added = 1 }
@@ -786,7 +847,7 @@ if [ -n "$TOUCHES_GIVEN" ]; then
   # The write happens at any stage (FR29); only the instruction is gated, as the branch below is.
   echo "touches: is set from --touches ($N_EXPECTS paths) — exactly the paths named, never expects:'s;"
   if [ "$BUILDS" -eq 1 ]; then
-    echo "widen it in $item the moment the work reaches further"
+    echo "widen it with ./claim $ID $TOKEN --touches <path>... the moment the work reaches further"
   else
     echo "$stage holds no file scope, so nothing here asks you to change it"
   fi
@@ -795,7 +856,7 @@ elif [ -n "$existing_touches" ]; then
   echo "verified and a prediction from expects: never overwrites one. It keeps:"
   printf '  %s\n' $existing_touches
   if [ "$BUILDS" -eq 1 ]; then
-    echo "widen it in $item the moment your work reaches further"
+    echo "widen it with ./claim $ID $TOKEN --touches <path>... the moment your work reaches further"
   else
     echo "$stage holds no file scope, so nothing here asks you to change it"
   fi
@@ -805,11 +866,11 @@ elif [ "$SEED" -eq 0 ]; then
   echo "row, which this claim already holds, so touches: stays empty — the release will report any other"
   echo "path the pass's commits change (0145)"
 elif [ "${N_EXPECTS:-0}" -gt 0 ]; then
-  echo "touches: is set provisionally from expects: ($N_EXPECTS paths) — NARROW it in $item to"
-  echo "what you will actually open, and widen it the moment the work reaches further"
+  echo "touches: is set provisionally from expects: ($N_EXPECTS paths) — NARROW it to what you will"
+  echo "actually open, and widen it the moment the work reaches further: ./claim $ID $TOKEN --touches <path>..."
 else
   echo "touches: is unset: $ID declares no expects:, and a scope invented from nothing would be"
-  echo "worse than none — set it in $item before you open anything"
+  echo "worse than none — set it before you open anything: ./claim $ID $TOKEN --touches <path>..."
 fi
 
 # Printed after the four outcomes rather than inside the seeded one, so the scope report reads the
