@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- Sprint preflight, in a consuming project, compares the project's backlog scripts and item.md byte for byte with the installed release's queue templates, reports each file that differs or is missing, and under --repair re-copies and commits exactly those paths when the branch check allows it, or asks naming both branches (0268).
+
 ## 0.9.59 — 2026-12-10
 
 - **`sprint` dispatches every stage with no spend or time ceiling**: no `--max-budget-usd` on any dispatch or the probe, and `stage_budget_usd` is a spend *estimate*. Reaching it, the new `stage_time_estimate_min`, or a waiter stopping is a Step 7 checkpoint where the supervisor extends or diagnoses and acts, logging one `checkpoint` event; `cap_raised` is gone (0266).

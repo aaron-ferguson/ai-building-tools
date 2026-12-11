@@ -31,7 +31,6 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | design | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
 | 0267 | Decide how a sprint closes a device AC it cannot deploy, observe whole, or reach production for | develop | ready |  |
-| 0268 | Have sprint preflight compare a consuming project's backlog scripts with the installed release | verify | in-progress |  |
 | 0269 | Let a session widen touches: on the row it holds, with annotated paths kept whole | develop | ready |  |
 | 0270 | Decide where a close_by: develop guard citation lives so it leaves ac_digest alone | verify | in-progress |  |
 | 0271 | Decide how a row records being gated on both a person's act and an open ticket | verify | in-progress |  |

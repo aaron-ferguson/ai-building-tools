@@ -2,8 +2,8 @@
 id: "0268"
 title: Have sprint preflight compare a consuming project's backlog scripts with the installed release
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -17,11 +17,12 @@ expects:
   - skills/sprint/preflight
   - tests/sprint-preflight.test.sh
   - skills/sprint/SKILL.md  # Step 1 check 1's description
-claimed_by: "5c8a"
-claimed_at: 2026-12-11T04:46:06Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=d0fad0e1 AC2=2e97d034 AC3=24e496e2 AC4=1a75391d
+closed: 2026-12-11
 ---
 
 ## Problem
@@ -52,16 +53,16 @@ Two design resumes in a consuming project's sprint, 2026-12-02 (0072 and 0061), 
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture project whose backlog `reopen` differs from the template by one byte and whose
+- [x] AC1 — Given a fixture project whose backlog `reopen` differs from the template by one byte and whose
   `rank` is missing, when `preflight` runs without `--repair`, then it prints a `FINDING scripts` line naming
   both and changes nothing (`tests/sprint-preflight.test.sh`). Red: comparing a version string instead of bytes.
-- [ ] AC2 — Given the same fixture, when `preflight --repair` runs on an accepted branch, then both files
+- [x] AC2 — Given the same fixture, when `preflight --repair` runs on an accepted branch, then both files
   equal the template, are executable, and one new commit touches exactly those two paths
   (`tests/sprint-preflight.test.sh`). Red: a `git add -A` commit, or a project-owned file in it.
-- [ ] AC3 — Given the fixture with the shared branch carrying a backlog commit `HEAD` lacks, when
+- [x] AC3 — Given the fixture with the shared branch carrying a backlog commit `HEAD` lacks, when
   `preflight --repair` runs, then it prints `ASK` naming both branches and copies nothing
   (`tests/sprint-preflight.test.sh`). Red: the branch check removed.
-- [ ] AC4 — Given the suite, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is green.
+- [x] AC4 — Given the suite, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is green.
 
 ## QA plan
 
@@ -100,3 +101,36 @@ Two design resumes in a consuming project's sprint, 2026-12-02 (0072 and 0061), 
   **Left as written, for verify to weigh:** FR1 is bytes only, so a mode-only drift (same bytes, no
   `+x`) is not reported; and the re-copy overwrites an uncommitted local edit to a backlog script, the
   same as `queue` Step 0's (the templates are the source). Suite green at 9d65e29, clean tree.
+- 2026-12-11 — verify 5c8a: **PASS.** Develop raised two points for verify to weigh. Neither is a
+  defect against this contract. FR1 compares bytes, so a mode-only drift going unreported is within
+  FR1 as written. The re-copy overwriting an uncommitted local edit to a backlog script matches `queue`
+  Step 0's re-sync, and the templates are the source. The re-anchored 0246 AC5 check (`main not
+  fast-forwarded`, in place of `main unchanged`) asserts what that AC meant, now that FR2 permits a
+  scripts commit on main there.
+
+## QA evidence
+
+Conventions: ../ai-building-conventions
+Command: `git status --porcelain; for t in tests/*.test.sh; do "$t" || true; done` (`commands.unit_by_file`)
+at 927770c, tree clean. All 52 files reported, and none had a nonzero failed count.
+`tests/sprint-preflight.test.sh`: `76 passed, 0 failed`. Copy executed: the repo's `skills/sprint/preflight`,
+which the test runs. `ac_digest`: `0268: ac_digest matches`.
+
+Mutations, each applied to the committed `skills/sprint/preflight`, then `tests/sprint-preflight.test.sh`
+run, then the file restored by path (`git diff --quiet` clean after each):
+
+| AC | Mutation | Result |
+|---|---|---|
+| AC1 bytes compared, not a version | M1 `cmp -s` → `false` | red, 70/6: "names reopen as differing", "next line is REPAIR" + 4 AC2 |
+| AC1 missing file named | M2 `[ ! -f ]` → `false` | red, 72/4: "names rank as missing", "names reopen", "REPAIR", "APPLIED" |
+| AC1 changes nothing without `--repair` | M7 repairs applied without `--repair` | red, 70/6: "nothing changed: HEAD, clean tree…", "exactly one FINDING scripts line" |
+| AC2 one commit of exactly the two paths | M3 `git add -A && git commit` | red, 74/2: "touches exactly .tickets/rank and .tickets/reopen", "project's own edit and untracked file stay out" |
+| AC2 executable | M4 `chmod` removed | red, 75/1: "both are executable" |
+| AC2 equal the template | M5 `cp` removed | red, 70/6: "both files equal the template" … |
+| AC3 shared branch ahead → ASK, nothing copied | M6 branch test → `false` | red, 73/3: "ASK names claude/x and main", "no REPAIR or APPLIED", "nothing copied" |
+| AC4 suite green | the command above | pass, 52 files, 0 failed |
+| FR3 sprint Step 1 check 1 | read `skills/sprint/SKILL.md:74-80`: it names the backlog scripts and `item.md` against the install's `queue` templates, by bytes | pass (prose, unguarded by design) |
+| NFRs | none declared. Always-on: `--repair` commits by pathspec on the session's own branch and never pushes, so it creates no new route to a push or deploy (`skills/sprint/preflight` header) | pass |
+
+Evidence set: `skills/sprint/preflight`, `tests/sprint-preflight.test.sh`, `skills/sprint/SKILL.md`,
+`skills/queue/templates/`. Dirty set at Step 2: empty. Final capture: empty. Intersection: empty, so not advisory.
