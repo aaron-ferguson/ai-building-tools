@@ -3,7 +3,7 @@ id: "0272"
 title: Stop handoff counting a gate's other claim commits as the first ticket's undeclared scope
 type: bug
 next: verify
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -16,8 +16,8 @@ relates: []
 expects:
   - skills/queue/templates/handoff
   - tests/handoff.test.sh
-claimed_by:
-claimed_at:
+claimed_by: "e8db"
+claimed_at: 2026-12-11T06:18:28Z
 touches:
 slice:
 ac_digest: AC1=f92f60d6 AC2=41152f5e AC3=7dd74d21
