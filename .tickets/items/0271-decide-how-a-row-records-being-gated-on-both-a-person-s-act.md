@@ -124,3 +124,31 @@ as a complete `## Waiting on` brief that lies dormant until the blockers close**
   unclaimable while `blocked`). Neither is in scope.
   Criteria: AC1 confirmed unchanged; AC2–AC4 added. `qa_level: unit` and `close_by: verify` re-read
   against them and kept. `expects:` gains `tests/close.test.sh`.
+- 2026-12-11 — develop 7483: **built in 1eb820c.** `next` gains `dormant_waiting <id>` (item
+  `status: blocked` and a `^## Waiting on` heading; callers have already ruled out an open blocker),
+  and `derived_of` returns `blocked` / `waiting` / `ready` in that order. Readers: the take loop
+  prints `SKIP <id> | waiting on a person: <first line> — …` before its stale-`blocked` DRIFT line;
+  `not_takeable_because` prints `waiting on: <first line>` (bare `./next`); `--drift` gains
+  `written blocked, derived waiting` ahead of the `derived ready` branch; the `--drive` walk sets
+  `rstatus=waiting` (and the `--completed` arm `lstatus=waiting`) so every waiting branch applies;
+  `depth_stopper`, `plan_head` and `lane_holder` treat it as waiting too. Prose: `queue`'s
+  "Something blocked by a non-ticket" bullet replaces "There is no third case" with the double gate
+  and names the claim-time-FR shape as the one not to use; the Step 1 table's "X is blocked on Y"
+  row names it; `item.md`'s `status:` comment and the `## Waiting on` qualifier admit it. Backlog
+  copies `.tickets/next` and `.tickets/item.md` re-synced. `close` unchanged (FR5).
+  **Tests:** `tests/next.test.sh` 0271 AC1 (no drift while open; not offered), AC3 (blocker done,
+  no reconcile: not offered, SKIP names the gate, drift `derived waiting` and not `derived ready`,
+  bare why-not, `--drive` escalates), AC4 (ready + kept brief is offered), FR4 (written waiting with
+  an open blocker still drifts); `tests/close.test.sh` 0271 AC2 (row and item `waiting`, listed by
+  `--waiting`) and AC1's close half (not offered after the close). AC1's no-drift check and FR4's
+  case were green before the change: that is existing behaviour the ticket keeps.
+  **Mutations, run** (all restored): M1 `dormant_waiting` → `return 1` reds AC3's six checks;
+  M2 the item-status test dropped reds AC4; M3 `close`'s `new_status` stubbed to `ready` reds AC2's
+  four and AC1's close half; M4 the new drift branch removed reds AC3's two drift checks.
+  **Not observable, reasoned:** the `--drive` walk's `rstatus=waiting`, and the `depth_stopper`,
+  `plan_head` and `lane_holder` changes. This state is drift by FR4, and `--drive` escalates on any
+  drift before it walks (0142), so no fixture reaches those branches with the state intact; they are
+  there for consistency with FR3's "every reader", and no assertion tells their presence from their
+  absence. **Guard surprise:** `tests/backlog-scripts-installed.test.sh`'s quote-defect scan reads a
+  ` ##` inside any single-quoted shell string as an awk comment, so the new messages say "Waiting on
+  brief" rather than `## Waiting on`. Suite green at 1eb820c, clean tree.
