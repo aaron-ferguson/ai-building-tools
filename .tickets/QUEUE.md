@@ -30,7 +30,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0070 | Add a structured, feedback-loop-first debugging discipline | design | ready |  |
 | 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | design | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
-| 0273 | Decide how an unattended design session treats an external fact it cannot check | develop | ready |  |
+| 0273 | Decide how an unattended design session treats an external fact it cannot check | develop | in-progress |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
 the graph rather than this cache. Everything that *writes* it is governed by `CONCURRENCY.md` in
