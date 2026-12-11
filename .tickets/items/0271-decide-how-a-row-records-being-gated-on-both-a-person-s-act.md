@@ -3,7 +3,7 @@ id: "0271"
 title: Decide how a row records being gated on both a person's act and an open ticket
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -19,9 +19,16 @@ expects:
   - skills/queue/templates/item.md
   - tests/next.test.sh
   - tests/close.test.sh
-claimed_by:
-claimed_at:
+claimed_by: "7483"
+claimed_at: 2026-12-11T04:17:53Z
 touches:
+  - skills/queue/SKILL.md
+  - skills/queue/templates/next
+  - skills/queue/templates/item.md
+  - tests/next.test.sh
+  - tests/close.test.sh
+  - .tickets/next
+  - .tickets/item.md
 slice:
 ac_digest: AC1=1cdb4281 AC2=8df17636 AC3=9e5b6892 AC4=8e18adc9
 ---
