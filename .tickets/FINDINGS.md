@@ -53,3 +53,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
+- 2026-12-11 — sprint run-20261211T030439Z (supervisor): **preflight's install ASK names only --scope user.** This repo also had a project-scope install pinned at 0.9.58, which the stages would load; tools/release verify caught it and a second 'claude plugin update --scope project' fixed it. The ASK should name every scope installed_plugins.json records for the project (pointer: skills/sprint/preflight).
