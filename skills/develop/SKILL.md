@@ -636,7 +636,9 @@ an unknown slice and an `unspecified` one.
 → this session closes it**: run steps 1-3, then tick each AC against the assertion you just proved
 red-then-green, and call `./close <id> <token>` in place of `./handoff`. Report the close, not
 `/ai-building-tools:verify <id>`. `close` re-checks the eligibility itself and refuses a criterion citing no committed
-guard, so a close that goes through is the gate agreeing with you rather than trusting you.
+guard, so a close that goes through is the gate agreeing with you rather than trusting you. **Cite a
+guard you wrote or named on a column-0 ``Guard: `path` `` line directly under the criterion**, never
+in the criterion's text, which `ac_digest` covers (0270).
 **The gate is the same one every ticket gets, never a lower one**: the project's whole suite green
 and the review checklist below, both of them, before the close. A cheap tier is cheap because it
 uses fewer sessions, not because it tests less (`docs/decisions/002-matching-rigour-to-stakes.md`,

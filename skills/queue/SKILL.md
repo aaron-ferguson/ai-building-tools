@@ -354,7 +354,12 @@ light tier: the session that built the ticket closes it, paying no second sessio
 worth about **−26%** against the measured cost per ticket (`docs/decisions/003-who-may-close-a-ticket.md`).
 
 **Write `close_by: develop` only where every acceptance criterion is discharged by a committed
-automated assertion, named on the AC line, which the build session will prove red before green.** No
+automated assertion, named on the AC line, which the build session will prove red before green.**
+**A citation sits in one of two places, one owner each** (0270): on the criterion's own text, which
+`ac_digest` covers, where `queue` cites a guard whose path it knows at capture; or on column-0
+``Guard: `path` `` lines directly under the criterion's last line, no blank line between, which the
+digest excludes, where the build session cites the guard it wrote or named — never by editing the
+criterion, which moves the digest and is refused as drift. No
 criterion whose verdict is a reading, a judgement or an eyeball — this is the *"name what would make
 each AC red"* rule promoted from advice to a precondition, and `close` enforces it mechanically:
 a criterion citing no committed guard refuses the close by name. **The path has to name an

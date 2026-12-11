@@ -405,6 +405,99 @@ case "$R" in
   *) bad "FR — the row reader found no row in a file that has one: $R" ;;
 esac
 
+# ---------------------------------------------------------------------------
+# 0270 — where a light ticket's guard citation lives. BEHAVIOUR, not prose: each case runs the
+# TEMPLATE `close` (with the template `next` beside it, which `close` calls for the digest check)
+# on a fixture backlog. The criteria are stamped with `next --ac-digest` FIRST and the citation
+# added after, because that order is the whole point: a build session names the guard after
+# capture, and a citation that moves the digest is refused as drift.
+# ---------------------------------------------------------------------------
+TPL="$ROOT/skills/queue/templates"
+LF=""
+lf_cleanup() { [ -n "$LF" ] && rm -rf "$LF"; LF=""; return 0; }
+trap 'announce_abort cleanup; lf_cleanup' EXIT
+# light_fixture <criteria-section-body> — a repo with a committed executable tests/guard.test.sh,
+# a `close_by: develop` item 0090 at develop/in-progress held by ab12, its criteria as given.
+light_fixture() {
+  lf_cleanup
+  LF="$(mktemp -d)"
+  mkdir -p "$LF/.tickets/items" "$LF/tests"
+  git -C "$LF" init -q -b main
+  git -C "$LF" config user.email t@example.invalid; git -C "$LF" config user.name t
+  printf '# Backlog\n\n| ID | Title | Next | Status | Parent |\n|------|-------|------|--------|--------|\n| 0090 | Light | develop | in-progress | 0000 |\n' > "$LF/.tickets/QUEUE.md"
+  printf '# Done\n\n| ID | Title | Type | QA | Closed | Item |\n|------|-------|------|----|--------|------|\n' > "$LF/.tickets/DONE.md"
+  cp "$TPL/close" "$TPL/next" "$LF/.tickets/"; chmod +x "$LF/.tickets/close" "$LF/.tickets/next"
+  printf '#!/bin/sh\necho "1 passed, 0 failed"\n' > "$LF/tests/guard.test.sh"; chmod +x "$LF/tests/guard.test.sh"
+  LI="$LF/.tickets/items/0090-light.md"
+  { printf -- '---\nid: "0090"\ntitle: Light\ntype: chore\nnext: develop\nstatus: in-progress\nqa_level: unit\nclose_by: develop\ncreated: 2026-12-11\nblocked_by: []\nclaimed_by: "ab12"\nclaimed_at: 2026-12-11T00:00:00Z\ntouches:\nac_digest:\n---\n\n## Acceptance criteria\n\n'
+    printf '%s\n' "$1"
+    printf '\n## Notes & decisions\n\n## QA evidence\n\nConventions: ../conventions\n'; } > "$LI"
+}
+# stamp — writes `next --ac-digest`'s line over the item's ac_digest: line (the capture-time stamp)
+stamp() {
+  d="$(cd "$LF" && .tickets/next --ac-digest 0090)"
+  awk -v d="$d" '/^ac_digest:/ { print d; next } { print }' "$LI" > "$LI.t" && mv "$LI.t" "$LI"
+}
+# cite <ACn> <line-to-insert-after-the-criterion> — inserts it after the criterion's last line
+cite_under() {
+  awk -v ac="$1" -v add="$2" '
+    index($0, "- [ ] " ac " ") == 1 { inc = 1; print; next }
+    inc && ($0 ~ /^[ \t]*$/ || $0 ~ /^- \[/) { print add; inc = 0 }
+    { print }' "$LI" > "$LI.t" && mv "$LI.t" "$LI"
+}
+lf_close() { git -C "$LF" add -A && git -C "$LF" commit -qm fixture; LOUT="$(cd "$LF" && .tickets/close 0090 ab12 2>&1)" && LRC=0 || LRC=$?; }
+lf_says() { printf '%s\n' "$LOUT" | grep -qF -- "$1"; }
+lf_check() { if eval "$2"; then ok "$1"; else bad "$1"; saw "$LOUT"; fi; }
+
+TWO_ACS='- [ ] AC1 — first criterion, wrapped over
+  two lines.
+- [ ] AC2 — second criterion.'
+
+echo "0270 AC1 — Guard: lines added under stamped, uncited criteria close with no drift"
+light_fixture "$TWO_ACS"; stamp
+cite_under AC1 'Guard: `tests/guard.test.sh`'
+cite_under AC2 'Guard: `tests/guard.test.sh`'
+lf_close
+lf_check "0270 AC1 close exits 0" '[ "$LRC" -eq 0 ]'
+lf_check "0270 AC1 no missing-citation refusal" '! lf_says "name no committed assertion"'
+lf_check "0270 AC1 no digest-drift refusal" '! lf_says "ac_digest"'
+lf_check "0270 AC1 the item is done" 'grep -q "^status: done" "$LI"'
+
+echo "0270 AC1 red — the same citation moved onto the AC line after the stamp is refused as drift"
+light_fixture "$TWO_ACS"; stamp
+sed 's/^- \[ \] AC2 — second criterion\.$/- [ ] AC2 — second criterion. `tests\/guard.test.sh`/; s/^  two lines\.$/  two lines. `tests\/guard.test.sh`/' "$LI" > "$LI.t" && mv "$LI.t" "$LI"
+lf_close
+lf_check "0270 AC1-red close refuses" '[ "$LRC" -ne 0 ]'
+lf_check "0270 AC1-red the item is not closed" '! grep -q "^status: done" "$LI"'
+
+echo "0270 AC2 — a Guard: line separated from its criterion by a blank line is not its citation"
+light_fixture "$TWO_ACS"; stamp
+cite_under AC1 'Guard: `tests/guard.test.sh`'
+cite_under AC2 '
+Guard: `tests/guard.test.sh`'
+lf_close
+lf_check "0270 AC2 close refuses" '[ "$LRC" -ne 0 ]'
+lf_check "0270 AC2 it names AC2 as citing no committed path" 'printf "%s\n" "$LOUT" | grep -A1 "AC2 — second criterion" | grep -q "names no committed path"'
+lf_check "0270 AC2 it does not name AC1" '! printf "%s\n" "$LOUT" | grep -q "AC1 — first criterion"'
+lf_check "0270 AC2 the item is not closed" '! grep -q "^status: done" "$LI"'
+
+echo "0270 AC3 — a citation on the AC line, stamped after it, still closes"
+light_fixture '- [ ] AC1 — first criterion, guarded by `tests/guard.test.sh`.
+- [ ] AC2 — second criterion,
+  guarded by `tests/guard.test.sh`.'; stamp
+lf_close
+lf_check "0270 AC3 close exits 0" '[ "$LRC" -eq 0 ]'
+lf_check "0270 AC3 no digest-drift refusal" '! lf_says "ac_digest"'
+
+echo "0270 AC4 — the uncited refusal names a Guard: line under the criterion"
+light_fixture "$TWO_ACS"; stamp
+cite_under AC1 'Guard: `tests/guard.test.sh`'
+lf_close
+lf_check "0270 AC4 close refuses" '[ "$LRC" -ne 0 ]'
+lf_check "0270 AC4 stderr names a Guard: line under the criterion" 'lf_says "on a \`Guard:\` line directly under the criterion"'
+lf_check "0270 AC4 stderr no longer directs the citation onto the criterion's own line" '! lf_says "on the criterion'"'"'s own line"'
+lf_cleanup
+
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 TALLIED=1
 [ "$FAIL" = 0 ]

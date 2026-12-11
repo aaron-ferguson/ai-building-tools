@@ -896,24 +896,34 @@ if [ "$close_by" = develop ]; then
   # A cited path is a backtick-quoted token containing `/`. Continuation lines are folded into
   # their bullet first: this repo's criteria wrap over three or four lines and a line-based reader
   # would judge each fragment separately, refusing the wrapped half of a perfectly cited criterion.
+  #
+  # WHERE A CITATION MAY SIT (0270 FR1) — two placements, one owner each. (i) The criterion's own
+  # text, its AC line or indented continuation, which `ac_digest` covers: `queue` cites there when
+  # it knows the guard at capture. (ii) One or more column-0 `Guard:` lines directly below the
+  # criterion's last line, no blank line between, which the digest excludes: a build session that
+  # writes or names the guard adds one, and never edits the criterion to cite it, since that moves
+  # the digest and `--ac-digest --check` refuses it as drift. A `Guard:` line is read here BY NAME,
+  # into `guard` rather than the criterion text; one after a blank line belongs to no criterion,
+  # because the blank line has already emitted and cleared it.
   ac_lines="$(awk '
     function emit(  txt, n, i, parts, toks) {
       txt = cur
       sub(/^- \[[ xX]\][ \t]*/, "", txt)
       gsub(/[ \t]+/, " ", txt)
-      n = split(cur, parts, "`")
+      n = split(cur " " guard, parts, "`")
       toks = ""
       # Odd indices are OUTSIDE the backticks, even ones inside. A bare path in prose is
       # deliberately not a citation: the code span is what distinguishes a named file from a
       # sentence mentioning a directory.
       for (i = 2; i <= n; i += 2) if (index(parts[i], "/") > 0) toks = toks " " parts[i]
       printf "%s\t%s\t%s\n", ln, substr(txt, 1, 64), toks
-      cur = ""
+      cur = ""; guard = ""
     }
     /^## / { if (cur != "") emit(); in_ac = ($0 ~ /^## Acceptance criteria/); next }
     !in_ac { next }
     /^- \[[ xX]\]/ { if (cur != "") emit(); cur = $0; ln = NR; next }
     cur != "" && $0 ~ /^[ \t]*$/ { emit(); next }
+    cur != "" && /^Guard:/ { guard = guard " " $0; next }
     cur != "" { cur = cur " " $0; next }
     END { if (cur != "") emit() }
   ' "$item")"
@@ -1015,7 +1025,8 @@ AC_CITE_EOF
     echo "" >&2
     echo "the light tier is closed by the session that built it, which is safe only where every" >&2
     echo "criterion's verdict is an executed assertion returning the same answer in either session" >&2
-    echo "cite the guard in backticks on the criterion's own line — \`tests/thing.test.sh\` — and" >&2
+    echo "cite the guard in backticks on a \`Guard:\` line directly under the criterion — a column-0" >&2
+    echo "\`Guard: \`tests/thing.test.sh\`\` line, no blank line between — so ac_digest is not moved, and" >&2
     echo "commit it; a path git does not track is not evidence anything ran" >&2
     echo "a committed path counts as an assertion where it sits under a test/spec directory, is" >&2
     echo "named *.test.* / *_test.* / *.spec.*, or was committed executable. A document is not one" >&2
