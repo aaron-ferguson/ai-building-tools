@@ -2,8 +2,8 @@
 id: "0239"
 title: Codex test
 type: chore
-next: develop
-status: ready
+next:
+status: withdrawn
 qa_level: verify
 close_by: verify
 size: s
@@ -48,3 +48,4 @@ The requester wants to confirm that AI Building Tools can take a queued ticket t
 ## Notes & decisions
 
 - 2026-11-22 — The open tickets address other outcomes. This one-off test has its own result and goes directly to development. Selected `README.md` as an easy place to find the comment in source.
+- 2026-12-11 — **Withdrawn** by `./withdraw`: The user asked to delete it: a Codex smoke-test ticket with no product value (2026-12-11).
