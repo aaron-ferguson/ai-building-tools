@@ -114,3 +114,12 @@ Design 0072 in a consuming project, 2026-12-02, from the retro hand-off `.ticket
   (placeholder) replaced by FR1–FR4. `expects:` drops `skills/sprint/SKILL.md` (not touched under (b),
   per FR4) and adds `CHANGELOG.md`. `qa_level: verify` and `close_by: verify` re-read against the ACs
   and kept: the deliverable is prose read by a reviewer. No sibling consequences.
+- 2026-12-11 — develop ea05: **built in 4905fd1.** FR1–FR2 are a paragraph closing Step 2 item 4. FR3
+  extends Step 3's *Say what it depends on* bullet with both branches. The unattended paragraph's
+  trigger list now includes "or turns on an unverified fact", so its existing no-decision rule and
+  `design waiting` / `blocked` release cover AC2 without restating them. CHANGELOG `## Unreleased`
+  carries the FR4 note. Size: `skills/design/SKILL.md` went from 19,158 to 20,049 bytes against
+  `tests/skill-size.test.sh`'s 20,190 goal, so ~140 bytes of headroom are left before a design-skill
+  edit needs a relocation argument. That is why the wording is terse. Not touched:
+  `skills/sprint/SKILL.md`, `.claude/settings.json`, `tests/`. Whole suite green at 4905fd1 on a clean
+  tree (run). Mutation claims: none, because no guard was written (FR4).
