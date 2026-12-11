@@ -474,8 +474,8 @@ fi
 # Only with `--touches`, only on an in-progress item, and only for the token its `claimed_by:` holds.
 # The row, the status and every other key are left exactly as they are, and the commit carries the
 # item file alone. A dirty item is refused rather than swept into the commit: the edit there is the
-# session's own notes, and they belong in a commit that says so (`CONCURRENCY.md`, *The git index is
-# shared*). Under the lock, refusing before anything is written; the trap releases the lock.
+# session's own notes, and they belong in a commit that says so.
+# See `CONCURRENCY.md`, *The git index is shared*. Under the lock, refusing before anything is written; the trap releases the lock.
 if [ -n "$TOUCHES_GIVEN" ] && [ "$(fm_value "$item" status)" = in-progress ] &&
    [ "$(fm_value "$item" claimed_by)" = "$TOKEN" ]; then
   item_rel="items/$(basename "$item")"
