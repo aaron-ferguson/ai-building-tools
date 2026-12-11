@@ -114,3 +114,23 @@ Develop 0090 in a consuming project, 2026-12-08, from the retro hand-off `.ticke
   change is to `close` itself, so an independent pass closes it. `expects:` gains
   `skills/develop/SKILL.md` (FR4). `skills/queue/SKILL.md` is held by 0267 [db37] as an expects
   collision at claim time — a `develop` concern, not a sibling consequence.
+- 2026-12-11 — develop 7483: **built in 7fecf05.** `close`'s fifth-refusal awk gains
+  `cur != "" && /^Guard:/ { guard = guard " " $0; next }` with the FR1 contract in a comment above
+  it; `emit()` takes tokens from `cur " " guard` and clears both, so a `Guard:` line after a blank
+  line (which has already emitted) belongs to no criterion. The uncited message now says to cite on a
+  `Guard:` line directly under the criterion (FR3). FR4 prose in `templates/item.md`, `queue`'s
+  `close_by: develop` paragraph (the guarded phrase `named on the AC line` kept on its line) and
+  `develop`'s `close_by: develop` ending. Backlog copies `.tickets/close` and `.tickets/item.md`
+  re-synced (`tests/backlog-scripts-installed.test.sh` reds otherwise); `touches:` widened for them.
+  Tests: new behaviour section at the end of `tests/close-by.test.sh`, running the template `close`
+  with the template `next` on a fixture stamped BEFORE the citation is added. **AC1–AC3 were green
+  before the change** — the old fold already carried a column-0 `Guard:` line, as design 9191
+  observed — so only AC4's two checks were red first.
+  **Mutations, run** (all restored, 82/0): M1 blank line no longer emits → AC2's three checks red;
+  M2 tokens from `guard` only → AC3's two red; M3 old message → AC4's two red. **M4, removing the
+  `Guard:` rule, survives, and no assertion can tell it apart**: without the rule the fold still puts
+  the line into `cur`, so the tokens are identical; the only difference is that the rule keeps the
+  `Guard:` text out of the 64-char criterion excerpt in the refusal. FR2's "by name" is therefore
+  carried by the code and its comment, not by a test. AC1's red (the citation moved onto the AC line
+  after the stamp) is a fixture case of its own and refuses through `next --ac-digest --check`.
+  Suite green at 7fecf05, clean tree.
