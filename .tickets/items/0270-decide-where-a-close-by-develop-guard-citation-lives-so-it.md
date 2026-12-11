@@ -3,7 +3,7 @@ id: "0270"
 title: Decide where a close_by: develop guard citation lives so it leaves ac_digest alone
 type: feature
 next: design
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -18,8 +18,8 @@ expects:
   - skills/queue/templates/item.md
   - skills/queue/SKILL.md  # close_by: develop
   - tests/close-by.test.sh
-claimed_by:
-claimed_at:
+claimed_by: "9191"
+claimed_at: 2026-12-11T03:49:17Z
 touches:
 slice:
 ac_digest: AC1=f49c2cc9
