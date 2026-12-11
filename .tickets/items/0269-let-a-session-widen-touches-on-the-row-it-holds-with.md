@@ -119,3 +119,44 @@ In `skills/queue/templates/claim`, `--touches` arguments are joined into one spa
 - 2026-12-11 — develop (ecf1): whole suite `for t in tests/*.test.sh` 52/52 green at 2680ddd, tree
   clean (first run red only on `tests/citations.test.sh`, a rule name this ticket's own comment wrapped
   across lines; fixed in 2680ddd).
+- 2026-12-11 — verify (67a0): **PASS** — every AC's named red re-run by this pass, not taken from the
+  build notes; one AC1 Given-qualifier mutation (M9) stays green and is recorded below as unguarded,
+  not a gap: it changes no outcome an AC names.
+
+## QA evidence
+
+Conventions: ../ai-building-conventions
+Level: `qa_level: unit` — `for t in tests/*.test.sh; do "$t" || true; done` (`commands.unit_by_file`,
+the reporting form of `commands.unit`; no lint/typecheck configured). Tree at Step 2: clean
+(`git status --porcelain` empty); HEAD 34f0870. Copy executed: the repo's
+`skills/queue/templates/claim` (the suite copies it into each fixture); `.tickets/claim` is byte-identical.
+`./next --ac-digest 0269 --check`: `0269: ac_digest matches`.
+
+Suite: 52 files, each printing `N passed, 0 failed`; `tests/claim.test.sh` → `287 passed, 0 failed`.
+
+Clause table and mutations (each applied to the committed `skills/queue/templates/claim`, diff
+confirmed non-empty, `tests/claim.test.sh` run, restored by `git checkout -- skills/queue/templates/claim`;
+control after all: `287 passed, 0 failed`):
+
+| AC | Clause | Mutation | Result |
+|---|---|---|---|
+| AC1 | Given: a row held by token `t1` (in-progress, `claimed_by: t1`) | M1 holder branch disabled (AC1's named red: `not ready` left for the holder) | red, 279/8 |
+| AC1 | Given qualifier: status `in-progress` | M9 `status = in-progress` test removed from the branch | **green 287/0 — unguarded qualifier**; changes behaviour only for a non-in-progress row whose `claimed_by:` equals the token, which no AC names |
+| AC1 | then `touches:` exactly `a`, `b` | M7 entries appended instead of replacing | red, 285/2 |
+| AC1 | the status stays `in-progress` | M5 re-scope writes `status: ready` | red, 282/5 |
+| AC1 | one new commit | M8 commit skipped | red, 282/5 |
+| AC1 | touches only that item file | M6 commit also carries `QUEUE.md` | red, 286/1 (`it touches only the item file`) |
+| AC2 | other token `t2` exits non-zero, nothing changes | M2 holder token check replaced by `true` (AC2's named red) | red, 283/4 |
+| AC3 | exactly two entries, first with its comment | M3 each argument space-split (AC3's named red) | red, 282/5 |
+| AC4 | overlap check names `src/x.js` for an annotated entry | M4 `decomment`'s ` #` break removed (a reader taking the whole line) | red, 285/2 |
+| AC5 | suite green | `unit_by_file` above | 52/52 files, 0 failed |
+
+| Check | How | Result |
+|---|---|---|
+| FR3 other readers | `skills/queue/templates/handoff` and `skills/queue/templates/next` carry the declared `decomment` copy used by their `touches:` readers (read) | holds; `tests/declared-copies.test.sh` green |
+| FR4 prose | read `references/CONCURRENCY.md` (*Lock every write…*, "Widen `touches:`" bullet), `skills/develop/SKILL.md` Step 1, `claim`'s printed instructions and `--help` | all name `./claim <id> <token> --touches <path>...`, none names a hand edit |
+| NFRs | ticket declares none; always-on pass (`CONVENTIONS_CORE.md`): no secret, log field or egress added; commits carry the trailer | holds |
+
+Evidence set: `skills/queue/templates/claim`, `.tickets/claim`, `tests/claim.test.sh`,
+`skills/queue/templates/handoff`, `skills/queue/templates/next`, `references/CONCURRENCY.md`,
+`skills/develop/SKILL.md`. Dirty set at Step 2: empty, so the intersection is empty — not advisory.
