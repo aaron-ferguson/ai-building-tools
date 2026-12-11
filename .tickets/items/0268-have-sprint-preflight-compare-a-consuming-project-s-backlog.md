@@ -81,3 +81,25 @@ Two design resumes in a consuming project's sprint, 2026-12-02 (0072 and 0061), 
   (done) built preflight's report; no open row extends it.
 - 2026-12-09 — queue: **`next: develop`** — a script change with a right answer; the re-copy rule is
   queue Step 0's, reused.
+- 2026-12-11 — develop 7483: **built in 9d65e29, fixture tightened in 331cad7.** `preflight` gains
+  `scripts_check`, run only in the consuming-project branch (beside the two `SKIPPED` install lines):
+  every executable in the install's `skills/queue/templates/` plus `item.md`, `cmp` against
+  `.tickets/<name>`, one `FINDING scripts … differs: <names>; missing: <names>` line or one saying all
+  match; no `.tickets` at all is `FINDING scripts no .tickets directory …` + `OK`, so 0246 AC9's
+  "two SKIPPED, no ASK" holds. Accepted branch → `REPAIR re-copy …`, and `--repair` runs `sync_scripts`
+  (cp, `chmod +x` where the template is, `git add -- <paths> && git commit -- <paths>`); refused
+  (detached, or `refs/heads/<shared>`/`refs/remotes/origin/<shared>` carrying backlog commits HEAD
+  lacks — `claim`'s own test) → `ASK` naming the current and shared branches, nothing copied.
+  Project-owned files are not in the list at all, so FR2's never-touch is structural.
+  **Mutations, run:** M1 `cmp` → `false` reds AC1/AC2; M2 commit as `git add -A && git commit` reds
+  AC2's two path checks; M3 branch test → `false` reds all three AC3 checks; M4 chmod removed survived
+  at 9d65e29 (`cp` keeps an existing file's mode and `rank` was new, so the mode came from the
+  source) — fixed by dropping `reopen`'s `+x` in the fixture (331cad7), after which M4 reds "both are
+  executable". All restored; 76/0.
+  **Falsified check, re-anchored:** 0246 AC5's in-progress case asserted `main unchanged`; its fixture
+  backlog holds only `QUEUE.md`, so `--repair` now commits a scripts re-sync on main there, which FR2
+  permits (gated on the branch check alone). The check now asserts what it meant: main was not
+  fast-forwarded (`! merge-base --is-ancestor origin/main main`).
+  **Left as written, for verify to weigh:** FR1 is bytes only, so a mode-only drift (same bytes, no
+  `+x`) is not reported; and the re-copy overwrites an uncommitted local edit to a backlog script, the
+  same as `queue` Step 0's (the templates are the source). Suite green at 9d65e29, clean tree.
