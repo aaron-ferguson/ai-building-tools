@@ -638,6 +638,41 @@ assert_contains "names this ticket's path as undeclared" "$out" 'touched but und
 assert_not_contains "does not name another session's item" "$out" '9876-other.md'
 assert_contains "counts the commit it left out" "$out" '1 commits since the claim name neither'
 
+# --- 0272 — a gate's second claim commit is not the first ticket's undeclared scope ------------
+# A develop gate claims row B under row A's token before A hands off, so `Claim 9722 [tok0]` carries
+# this pass's token and is counted — and B's item file is not A's bookkeeping. A backlog script's
+# commit changes the backlog on every ticket and is declared by none, so its backlog paths are
+# excluded; a source path in a hand-written commit in the same window is still named.
+gate_fixture() {
+  scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 9721 | Gate row A | develop | in-progress | 0000 |' 9721 develop in-progress tok0
+  set_touches 9721 'touches:\n  - src/a.js'
+  mkdir -p "$FIX/src"
+  printf 'a\n' > "$FIX/src/a.js"
+  git -C "$FIX" add -A && git -C "$FIX" commit -q -m "baseline"
+  git -C "$FIX" commit -q --allow-empty -m "Claim 9721 [tok0]"
+  printf -- '---\nid: "9722"\n---\n' > "$FIX/.tickets/items/9722-gate-row-b.md"
+  printf '| 9722 | Gate row B | develop | in-progress | 0000 |\n' >> "$FIX/.tickets/QUEUE.md"
+  git -C "$FIX" add -A && git -C "$FIX" commit -q -m "Claim 9722 [tok0]"
+  printf 'edited\n' >> "$FIX/src/a.js"
+}
+
+echo "0272 AC1 — the gate's other claim commit is not named as undeclared"
+gate_fixture
+git -C "$FIX" add -A && git -C "$FIX" commit -q -m "Build 9721 [tok0]"
+out="$(run_handoff 9721 tok0 verify)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_contains "touches: and the commits agree" "$out" 'scope: touches: and the commits since the claim agree'
+assert_not_contains "B's item file is not named" "$out" '9722-gate-row-b.md'
+
+echo "0272 AC2 — an undeclared source path in the same window is still named"
+gate_fixture
+printf 'z\n' > "$FIX/src/z.js"
+git -C "$FIX" add -A && git -C "$FIX" commit -q -m "Build 9721 [tok0]"
+out="$(run_handoff 9721 tok0 verify)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_contains "names src/z.js as undeclared" "$out" 'scope: touched but undeclared: src/z.js'
+assert_not_contains "and still not B's item file" "$out" '9722-gate-row-b.md'
+
 # --- 0090 AC4 — handoff refuses a foreign uncommitted row rather than carrying it ---------------
 # `handoff` detected that its commit would carry another session's uncommitted rows, printed a
 # WARNING, and committed anyway. A pathspec limits a commit to paths and never to authorship

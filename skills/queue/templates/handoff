@@ -727,23 +727,51 @@ scope_note() {
     return 0
   fi
 
+  prefix="$(git -C "$DIR" rev-parse --show-prefix)"
+
+  # A backlog script's own commit (0272) — a claim, hand-off, close, capture or other scripted
+  # write, recognised by the subject each script writes — changes backlog files on every ticket and
+  # is declared by none. In a develop gate the second row is claimed under the first row's token
+  # before the first hand-off, so its claim commit is counted, and its item file is not this
+  # ticket's bookkeeping. Such a commit's backlog-directory paths are left out; its other paths, and
+  # every path of a hand-written commit, are still compared.
+  scripted_subject() {
+    printf '%s\n' "$1" | grep -Eq '^(Claim|Re-scope|Hand off|Close|Resume|Reopen|Rank|Withdraw|Capture|Split|Restamp|Park finding|Drain finding) '
+  }
+  in_backlog() {
+    if [ -n "$prefix" ]; then
+      case "$1" in "$prefix"*) return 0 ;; esac
+    else
+      case "$1" in QUEUE.md|DONE.md|FINDINGS.md|items/*) return 0 ;; esac
+    fi
+    return 1
+  }
+
   counted=""
+  scripted=""
   skipped=0
   subjects="$(git -C "$DIR" log --format='%H %s' "$range")"
   while read -r sha subject; do
     [ -n "$sha" ] || continue
-    if names_this_ticket "$subject"; then counted="$counted $sha"; else skipped=$((skipped + 1)); fi
+    if names_this_ticket "$subject"; then
+      counted="$counted $sha"
+      ! scripted_subject "$subject" || scripted="$scripted $sha "
+    else
+      skipped=$((skipped + 1))
+    fi
   done <<SUBJECTS
 $subjects
 SUBJECTS
   actual=""
   for sha in $counted; do
-    actual="$actual
-$(git -C "$DIR" log --root -1 --format= --name-only "$sha")"
+    for p in $(git -C "$DIR" log --root -1 --format= --name-only "$sha"); do
+      case "$scripted" in *" $sha "*) ! in_backlog "$p" || continue ;; esac
+      actual="$actual
+$p"
+    done
   done
   actual="$(printf '%s\n' "$actual" | grep . | sort -u || true)"
 
-  prefix="$(git -C "$DIR" rev-parse --show-prefix)"
   bookkeeping="${prefix}QUEUE.md ${prefix}DONE.md ${prefix}FINDINGS.md ${prefix}items/$(basename "$item")"
 
   # A declared entry covers a path that IS it, or that sits under it — so declaring a directory
