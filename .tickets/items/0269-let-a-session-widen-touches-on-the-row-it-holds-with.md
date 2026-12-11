@@ -93,3 +93,34 @@ In `skills/queue/templates/claim`, `--touches` arguments are joined into one spa
   `touches:` current by script, with the notes develop asks for", in the same script and test file.
   Filed, not held: observed in two repos. Amend-first: no open row names `claim` or `touches:`.
 - 2026-12-09 — queue: **`next: develop`** — script behaviour with a right answer.
+- 2026-12-11 — develop (ecf1): **built** in 71b2bb1 (script + tests), d957a77 (FR4 prose), 2680ddd
+  (citation kept on one line). FR1: a holder branch in `skills/queue/templates/claim`, placed after the
+  row/item are read under the lock and before the `ready` check: `--touches` + item `status:
+  in-progress` + `claimed_by:` equal to the token → rewrite the `touches:` block only, commit the item
+  alone as `Re-scope <id> [<token>]`, exit. Any other token falls through to the existing `not ready`
+  refusal, which now also names the holder's command. **Decision (detail, not contract):** a holder
+  whose item file is dirty is *refused* before anything is written, rather than its uncommitted notes
+  being swept into the re-scope commit — AC1's "the one new commit touches only that item file" says
+  nothing about the item's other bytes, and a silent carry is the shape *The git index is shared*
+  forbids. FR2: `--touches` arguments are kept newline-separated and the seeding awk splits on `\n`;
+  `expects:` is converted to one entry per line first (its entries hold no whitespace once read).
+  FR3 needed no code: every `touches:` reader (`next`'s and `claim`'s `fm_list`, `handoff`'s
+  `declared_touches`) already strips ` #…` via the shared `decomment`; AC4's test is the guard on it.
+  FR4: `references/CONCURRENCY.md` (*Lock every write to the backlog directory* and the "Widen
+  `touches:`" bullet), `skills/develop/SKILL.md` Step 1, and `claim`'s printed instructions/`--help`.
+  `.tickets/claim` re-synced byte-identical to the template. Dogfooded: this item's own `touches:` was
+  narrowed with `./claim 0269 ecf1 --touches …` (commit `Re-scope 0269 [ecf1]`).
+- 2026-12-11 — develop (ecf1): **falsified, rewritten** — four `tests/claim.test.sh` asserts pinned the
+  old hand-edit wording (`NARROW it in <item>`, `set it in`); rewritten to the command wording. Not a
+  re-anchor of an unrelated guard: FR4 reverses exactly that instruction.
+- 2026-12-11 — develop (ecf1): **named reds, all RUN** on the committed template, each restored by
+  `git checkout`, control run 287/0 after: M1 holder branch disabled → AC1 8 FAIL; M2 `claimed_by`
+  check replaced by `true` → AC2 4 FAIL; M3 each argument space-split (`tr ' ' '\n'`) → AC3 2 + AC4 2
+  + AC1 annotated case FAIL; M4 `decomment`'s ` #` break removed in `claim` → AC4 2 FAIL.
+- 2026-12-11 — develop (ecf1): **known limits, reasoned, not run** — the pre-lock `QUEUE.md`-dirty
+  refusal still applies to a re-scope although the re-scope never commits `QUEUE.md`; and a re-scope
+  reports no `COLLIDES` against other held rows (the fresh-claim overlap report reads `expects:`).
+  Neither is in an FR; both are candidates if a consuming project hits them.
+- 2026-12-11 — develop (ecf1): whole suite `for t in tests/*.test.sh` 52/52 green at 2680ddd, tree
+  clean (first run red only on `tests/citations.test.sh`, a rule name this ticket's own comment wrapped
+  across lines; fixed in 2680ddd).
