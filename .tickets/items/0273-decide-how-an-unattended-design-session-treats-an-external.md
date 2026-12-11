@@ -3,7 +3,7 @@ id: "0273"
 title: Decide how an unattended design session treats an external fact it cannot check
 type: feature
 next: verify
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -16,8 +16,8 @@ relates: []
 expects:
   - skills/design/SKILL.md
   - CHANGELOG.md
-claimed_by:
-claimed_at:
+claimed_by: "ece5"
+claimed_at: 2026-12-11T06:38:44Z
 touches:
 slice:
 ac_digest: AC1=bfc83c8b AC2=13f9f8f8 AC3=cc52420b AC4=3e8d7b3d
