@@ -612,10 +612,12 @@ Every flag earns its place, and two of them are load-bearing in a way that is no
   **It names the pointer as the spec and does not summarise the verdict**: a re-develop prompt that
   restated a FAIL listing four gaps as "two AC11 clauses have no guard" built two of them.
   A bounce's `queue` prompt carries the same two, names the work as a re-specify of `<id>` that
-  repairs the failed criteria and returns the row to `develop`, and says that where only a narrowing
-  would make them meetable the session writes no criteria and hands off: `status: waiting`, `next:
-  queue`, `## Waiting on` naming the AC and the narrowing to choose, the same sentence in its
-  outcome's `escalation` (`queue` Step 1, *Re-specify*).
+  repairs the failed criteria and returns the row to `develop`. Where only a narrowing would make them
+  meetable, it says the session writes that narrowing if the person has already made it explicitly
+  and dated it in the item (an answered `## Waiting on` or a *Notes & decisions* line), and
+  otherwise writes no criteria and hands off: `status: waiting`, `next: queue`, `## Waiting on`
+  naming the AC and the narrowing to choose, the same sentence in its outcome's `escalation` (`queue`
+  Step 1, *Re-specify*).
 - **The stage prompt names the write rule and the path form.** A refused backlog write follows
   `references/CONCURRENCY.md`, *When a backlog write is refused* — split a compound call first,
   `python3` on the legacy path, never leave the lock held, quote the exact refused commands — and
