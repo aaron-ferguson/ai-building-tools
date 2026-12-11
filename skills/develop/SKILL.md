@@ -174,8 +174,9 @@ the prose implies** — a guessed path reserves nothing and the other window can
 you are about to create, so **declare a file you will create the same way and say inline that it
 is new**. Correct `expects:` where it was wrong; the next capture calibrates on it.
 
-Widen `touches:` the moment the work reaches further: the other window reads it to decide what it may
-safely take.
+Widen `touches:` the moment the work reaches further, with `./claim <id> <your token> --touches
+<path>...` — never by hand; each argument is one entry, so `'path  # new'` keeps its note. The other
+window reads it to decide what it may safely take.
 
 **A file you break on purpose and put back is declared too, and it is the sharpest hold on the list.**
 Proving a guard red means mutating a file and restoring it, so the committed diff never shows it and

@@ -92,7 +92,8 @@ in one component, unwarned.
   `touches:` is never a copy of `expects:` is about what you leave behind, not about what the
   script starts you with** — an unnarrowed copy still claims files you are not in, which is the
   suboptimal pick this pair of fields exists to avoid.
-- **Widen `touches:` as the work reaches further**, and read an **empty `touches:` on an `in-progress`
+- **Widen `touches:` as the work reaches further** — `./claim <id> <your token> --touches <path>...`,
+  never a hand edit — and read an **empty `touches:` on an `in-progress`
   row as *its files are held*** — silence is not permission. That is a statement about file scope; who
   holds the *row* is the item's token alone (*A stage writes only the ticket it holds*). That reading answers
   a session choosing what to take; the release-time scope report answers what this pass changed,
@@ -356,7 +357,8 @@ matching — that is information, not an obstacle to route around.
 **Every write, no exemptions**, and almost every one is a script that takes the lock itself:
 capturing or re-stamping a ticket (`./capture`), ranking (`./rank`), withdrawing (`./withdraw`),
 parking (`./park`), draining the buffer (`./drain`), and claiming, handing off, closing or reopening a
-row. **Still without a script, so the only writes a by-hand lock is for:** a *Notes & decisions* line
+row. Widening or narrowing the `touches:` of a row you hold is `./claim <id> <your token> --touches
+<path>...`, one argument per entry, `'path  # note'` included (0269). **Still without a script, so the only writes a by-hand lock is for:** a *Notes & decisions* line
 on an unheld item (`retro`, `queue`'s *Absorbed*), and a `blocked_by:` or `## Waiting on` edit to an
 unclaimed one (`queue` Step 1).
 
