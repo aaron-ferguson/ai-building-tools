@@ -68,7 +68,7 @@ skills from the install at its own start, so this runs **before** the probe, fro
 
 ```sh
 # step-1-preflight
-<plugin root>/skills/sprint/preflight --repair --scope <the default scope's ids>
+<plugin root>/skills/sprint/preflight --repair --scope <id>,<id>,...   # one comma list, never space-separated
 ```
 
 It reports and never refuses (0246): one `FINDING` per state — branch, fetch, currency against

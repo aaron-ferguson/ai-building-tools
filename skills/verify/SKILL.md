@@ -426,6 +426,12 @@ leg's pass cannot survive a later regression; `./close` ticks the ACs and that l
 refuses while an earlier slice is unticked. A leg discharging no AC never reaches you. It is a gate's
 rule too: what was developed together is verified in one session.
 
+**An AC only a person can clear, in a leg that is not the last, is deferred to the closing verify**
+like a later-slice clause, not held as `waiting`: `waiting` stalls every later slice, and a device
+check on a build a later slice rewrites does not cover what ships. Record the deferral in *Notes &
+decisions* and pass the leg on its scripted half; the closing verify gathers every person-only AC
+into one `## Waiting on` (two sliced tickets, 2026-12-09 and 2026-12-11, each had to improvise this).
+
 **On green, close it with `./close`** — one step, and the supported path:
 
 ```bash
@@ -504,6 +510,9 @@ the snippet**, named on the first FAIL. A send-back that dictates grep shapes in
   read it rather than inferring the branch from the QA plan's prose, and build `## Waiting on` from
   what it names. Absent where the ACs plainly need a person anyway, take the branch and say so in the
   verdict: the field is optional, so its silence is not evidence that every AC is scripted.
+  **Ask each check as the AC's own observable outcome, word for word**: an AC reading "sounds on
+  ring, silent on silent" answered "works on ring and silent" answers nothing, and costs a second
+  trip to the device.
 
 **The release is the final act** (`CONCURRENCY.md`, *The release is the final act*). `./close` and
 `./handoff` both commit, and from that commit the row is takeable and `./claim` will grant it — a stage

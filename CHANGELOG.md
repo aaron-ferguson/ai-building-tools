@@ -14,6 +14,13 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- verify passes a non-final leg of a sliced ticket on its scripted half and defers a person-only AC to the closing verify, instead of holding the whole row at `waiting`.
+- verify asks a person each device check as the AC's own observable outcome, word for word.
+- queue's Step 0 re-sync copies nothing when the backlog holds a script the install lacks (the install is older), and reads the source with `cat`, not `cp`.
+- queue writes an AC on one step of a chained gate against that step's own command, cites only convention filenames that exist, and reads a findings marker naming a closed row as unmarked.
+- develop checks a spec it cannot run by passing its helper inputs through the validators they will meet.
+- sprint's preflight example shows `--scope` as one comma list.
+
 ## 0.9.60 — 2026-12-12
 
 - Sprint preflight, in a consuming project, compares the project's backlog scripts and item.md byte for byte with the installed release's queue templates, reports each file that differs or is missing, and under --repair re-copies and commits exactly those paths when the branch check allows it, or asks naming both branches (0268).

@@ -439,6 +439,11 @@ what is wired up: which matchers exist (no `jest-dom` means no `toBeInTheDocumen
 fixtures are there, `fireEvent` or `userEvent`, what the helpers return. Each is a red-to-red round
 trip when guessed at, and they come in threes; one file read costs less than the first wrong guess.
 
+**A test this environment cannot run still has inputs it can check.** Where a spec needs a stack the
+session lacks, pass the values its helpers feed the product through the validators they will meet —
+a spec creating a game below the setup form's minimum reached a person's stack run as a deterministic
+red, a round of their time a unit-level call would have saved.
+
 Work FR by FR, committing each logical unit as it completes rather than one commit at the end, in the
 conventions' commit format, referencing the ticket ID.
 

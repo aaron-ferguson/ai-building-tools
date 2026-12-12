@@ -121,6 +121,11 @@ measured 582 lines behind, re-synced, and behind again the same day when an upst
 script it did not have. A version line would be a second thing to keep true, and the release chain
 already learned the harder half of this — a reported success can extract nothing, and only a
 byte-level comparison catches it. Re-copy whatever is absent or differs, `chmod +x`, commit.
+**A difference has a direction, and the bytes do not show it**: where the backlog holds a script the
+install's `templates/` lacks, the install is the older side — re-copy nothing and report the stale
+install, or the re-sync downgrades every newer script. **Read the source with `cat <src> > <dest>`,
+not `cp <src> <dest>`**: an unattended harness can refuse a `cp` whose source is the plugin cache as a
+sensitive path, and the re-sync stalls on a prompt nobody answers.
 
 **Check the branch before you re-copy** (0257). The current scripts refuse a write when `HEAD` is
 detached, or when the shared branch (`shared_branch:`, then `origin/HEAD`, then `main`) carries
@@ -294,7 +299,8 @@ a model → **Privacy**; user-facing UI → **Accessibility**; schema change or 
 real users already on this path → **Progressive delivery**.
 
 For each row you keep, write **what this ticket must satisfy** and cite the governing convention by bare
-filename; read that file if you are not certain what it requires, because the row must be a commitment
+filename — one that exists under the resolved conventions directory, since nothing later checks it
+and a `verify` pass handed a name that resolves to nothing has to guess the rule; read that file if you are not certain what it requires, because the row must be a commitment
 rather than a guess. Delete rows that don't apply — a table of nine "N/A"s trains everyone to skip the
 table. **Never restate a convention's rules inside a ticket**: the ticket says what *this change* must
 do, the convention says what the rule *is*, and a copy drifts the first time either is edited, after
@@ -395,6 +401,9 @@ a red it cannot fix and a scope it must not grow. Write that as the observation 
 X, whose fix is ticket NNNN"). **State any size or budget target absolutely** — bytes, a count, a
 ceiling — never as a percentage of a baseline a sibling ticket in the same project is still moving: two
 independently-written targets over a shifting baseline leave the second one unclosable.
+**An AC on one step of a chained gate names that step's own command**, never the whole gate: "`npm
+run test:all` exits 0" ties this ticket's close to every other ticket's red, since a `&&` chain stops
+at the first. Name the step, and guard that the gate still runs it with a unit check.
 
 **Pin a declared success threshold in a test**, so moving it is a visible diff rather than a quiet
 edit — `develop` iterates toward it and never edits it (quantum-catan 0008). **And before writing a
@@ -680,6 +689,9 @@ and removes it, whether or not it writes anything new (`retro` Step 4). So the m
 established — the row the work became — and never that the entry is finished with. Earlier wording
 asked the next sweeper not to re-file it, which read as *leave it alone* and left eight entries sitting
 in the buffer through two sweeps because no outcome existed for *"the row already carries the lesson"*.
+**A marker naming a row now in `DONE.md` is read as unmarked.** Its row closed without the work
+half being discharged, or the entry would have left with it; nothing at close checks the buffer, so
+the marker is the only trace of work no open row carries.
 
 ### The external source (opt-in)
 
