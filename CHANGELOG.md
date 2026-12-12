@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.61 — 2026-12-12
+
 - verify passes a non-final leg of a sliced ticket on its scripted half and defers a person-only AC to the closing verify, instead of holding the whole row at `waiting`.
 - verify asks a person each device check as the AC's own observable outcome, word for word.
 - queue's Step 0 re-sync copies nothing when the backlog holds a script the install lacks (the install is older), and reads the source with `cat`, not `cp`.
