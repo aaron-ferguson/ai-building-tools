@@ -53,3 +53,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
+- 2026-12-12 — sprint (Traitors-and-Allies run-20261212T073909Z): --drive exited 5 (findings tail) right after develop handed in-scope 0104 to next: queue, while its own NOTE said 'dispatching queue to repair the contract'. The tail ran mid-scope, and the in-scope repair rode on the tail's queue sweep. Expected: route the in-scope queue re-entry first and defer the gate until scope is spent (sprint Step 6).
