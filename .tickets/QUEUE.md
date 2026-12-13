@@ -29,7 +29,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | develop | ready |  |
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | develop | ready |  |
 | 0070 | Add a structured, feedback-loop-first debugging discipline | develop | ready |  |
-| 0275 | Decide how verify and sprint choose which test levels to run, and when | develop | ready |  |
+| 0275 | Decide how verify and sprint choose which test levels to run, and when | develop | in-progress |  |
 | 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | develop | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
 
