@@ -3,7 +3,7 @@ id: "0138"
 title: Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it
 type: chore
 next: design
-status: ready
+status: in-progress
 qa_level: verify
 size: m
 created: 2026-09-09
@@ -14,8 +14,8 @@ relates: ["0059", "0057", "0128"]
 expects:
   - skills/queue/SKILL.md
   - skills/queue/templates/item.md
-claimed_by:
-claimed_at:
+claimed_by: "1f6e"
+claimed_at: 2026-12-13T19:06:04Z
 touches:
 ---
 
