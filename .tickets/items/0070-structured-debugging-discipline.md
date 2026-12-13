@@ -3,7 +3,7 @@ id: "0070"
 title: Add a structured, feedback-loop-first debugging discipline
 type: feature
 next: design
-status: ready
+status: in-progress
 qa_level: verify
 size: l
 created: 2026-08-26
@@ -13,8 +13,8 @@ blocked_by: []
 relates: ["0069"]
 expects:
   - skills/develop/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "4005"
+claimed_at: 2026-12-13T18:49:32Z
 touches:
 ---
 
