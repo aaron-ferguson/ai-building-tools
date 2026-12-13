@@ -13,7 +13,17 @@ source: user
 parent:
 blocked_by: []
 relates: ["0100", "0101"]
-expects: references/ARTIFACT-GATES.md, skills/queue/SKILL.md, skills/queue/templates/close, skills/queue/templates/handoff, skills/queue/templates/capture, skills/queue/templates/next, skills/develop/SKILL.md, skills/verify/SKILL.md, references/TRACKER.md, tests/artifact-gate.test.sh
+expects:
+  - references/ARTIFACT-GATES.md  # new
+  - skills/queue/SKILL.md
+  - skills/queue/templates/close
+  - skills/queue/templates/handoff
+  - skills/queue/templates/capture
+  - skills/queue/templates/next
+  - skills/develop/SKILL.md
+  - skills/verify/SKILL.md
+  - references/TRACKER.md
+  - tests/artifact-gate.test.sh  # new
 claimed_by:
 claimed_at:
 touches:
@@ -100,3 +110,4 @@ Settled by design 1727 on 2026-12-13 (*Notes & decisions*). Called an **artifact
   - The Documentation NFR's "drift guard" is replaced by a reading (AC8), because `CLAUDE.md` *Tests* forbids a new guard that greps prose.
   - `qa_level: verify` and `close_by: verify` are re-read and kept. AC8 is a reading, so the light tier is not open to this item.
   - `expects:` now lists the scripts FR4 and FR5 name and the new reference, and drops `references/CONVENTIONS.md` and `skills/queue/templates/item.md`, which no FR changes.
+- **2026-12-13 (queue) — `expects:` repaired, contract unchanged.** `./next --drift` reported a path that exists nowhere; FR1 names `references/ARTIFACT-GATES.md` as new and the QA plan names `tests/artifact-gate.test.sh` as new, so each entry is marked `# new` (block-list form, one entry per line, so the mark is per entry). ACs untouched, so the `ac_digest:` value is unchanged; the commit goes through `./capture --restamp`, the scripted commit for an unclaimed item's edit.
