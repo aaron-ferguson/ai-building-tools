@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0275 | Decide how verify and sprint choose which test levels to run, and when | feature | verify | 2026-12-13 | [items/0275-decide-how-verify-and-sprint-choose-which-test-levels-to-run.md](items/0275-decide-how-verify-and-sprint-choose-which-test-levels-to-run.md) |
 | 0260 | Let sprint-ledger record actuals when the run logged no estimate | bug | unit | 2026-12-13 | [items/0260-let-sprint-ledger-record-actuals-when-the-run-logged-no.md](items/0260-let-sprint-ledger-record-actuals-when-the-run-logged-no.md) |
 | 0273 | Decide how an unattended design session treats an external fact it cannot check | feature | verify | 2026-12-11 | [items/0273-decide-how-an-unattended-design-session-treats-an-external.md](items/0273-decide-how-an-unattended-design-session-treats-an-external.md) |
 | 0272 | Stop handoff counting a gate's other claim commits as the first ticket's undeclared scope | bug | unit | 2026-12-11 | [items/0272-stop-handoff-counting-a-gate-s-other-claim-commits-as-the.md](items/0272-stop-handoff-counting-a-gate-s-other-claim-commits-as-the.md) |

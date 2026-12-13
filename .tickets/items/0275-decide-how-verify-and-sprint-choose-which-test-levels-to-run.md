@@ -2,8 +2,8 @@
 id: "0275"
 title: Decide how verify and sprint choose which test levels to run, and when
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,11 +17,12 @@ expects:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
   - skills/queue/templates/config.yml
-claimed_by: "289a"
-claimed_at: 2026-12-13T21:10:23Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=f74b88a6 AC2=7f3aac07 AC3=61238309 AC4=09fac94a AC5=c79c0c2a AC6=31815eb2 AC7=f934cc56
+closed: 2026-12-13
 ---
 
 ## Problem
@@ -80,32 +81,32 @@ full-suite gate.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a sprint-dispatched `verify` of a `qa_level: e2e` ticket whose QA plan names one
+- [x] AC1 — Given a sprint-dispatched `verify` of a `qa_level: e2e` ticket whose QA plan names one
   journey spec, when a reviewer follows the changed `skills/verify/SKILL.md` Step 2, then the one
   reading is: run lint, typecheck, unit and integration as configured plus that one spec through
   `commands.e2e`, record the exact command in the QA evidence, and do not run the full e2e suite. Red:
   the text requires the full e2e suite per ticket, or permits skipping the named spec.
-- [ ] AC2 — Given the same ticket in a sprint whose `commands.full_gate` will run at the end, when a
+- [x] AC2 — Given the same ticket in a sprint whose `commands.full_gate` will run at the end, when a
   reviewer follows the changed `skills/verify/SKILL.md`, then the ticket cannot close before its named
   journey has run in this pass. Red: any reading lets the later full gate discharge the ticket's level.
-- [ ] AC3 — Given a `qa_level: integration` ticket whose change touches browser layout, when a reviewer
+- [x] AC3 — Given a `qa_level: integration` ticket whose change touches browser layout, when a reviewer
   follows the changed `skills/verify/SKILL.md`, then running one e2e spec in addition is permitted and
   recorded with its reason, and the ticket still closes only on its integration-level evidence. Red:
   the extra spec replaces a declared-level command, or changes `qa_level`.
-- [ ] AC4 — Given a run that closed two tickets in a project whose `config.yml` sets
+- [x] AC4 — Given a run that closed two tickets in a project whose `config.yml` sets
   `commands.full_gate`, when a reviewer follows the changed `skills/sprint/SKILL.md` Step 6, then
   exactly one ticketless `verify` session is dispatched after the last scope ticket and before the
   tail, running the full gate once in a worktree at the work branch's head SHA. With `commands.full_gate`
   absent, or with no ticket closed, none is dispatched. Red: a per-ticket dispatch, a dispatch after the
   tail, or a dispatch with the key absent.
-- [ ] AC5 — Given that full-gate session reports red, when a reviewer follows the changed
+- [x] AC5 — Given that full-gate session reports red, when a reviewer follows the changed
   `skills/sprint/SKILL.md`, then no closed ticket is reopened, the escalation names the SHA and the
   failing specs, and the release checklist marks the push to `main` blocked on it. Red: the text
   reopens a ticket, or the checklist can show the push as unblocked.
-- [ ] AC6 — Given the changed `skills/queue/templates/config.yml`, when a reviewer reads its `commands:`
+- [x] AC6 — Given the changed `skills/queue/templates/config.yml`, when a reviewer reads its `commands:`
   block, then `full_gate` appears as an optional key described as the one command the pre-push hook or
   CI runs before `main`.
-- [ ] AC7 — Given the changed files, when `tests/item-ac-form.test.sh` and the whole suite run
+- [x] AC7 — Given the changed files, when `tests/item-ac-form.test.sh` and the whole suite run
   (`for t in tests/*.test.sh; do "$t" || exit 1; done`), then every file is green.
 
 ## QA plan
