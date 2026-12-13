@@ -103,3 +103,53 @@ Changing how estimates are derived.
   **Whole suite:** one red, `tests/measurement.test.sh` (home-directory path privacy guard), in
   `.tickets/items/0264-*.md` lines 50-55, committed by `cbc93a8b` ("Hand off 0264 to design
   [fdaf]") minutes before this run. Not this ticket's file; parked in FINDINGS.md. Every other file green.
+
+## QA evidence
+
+2026-12-13 — verify 32da, against `d5637b41` (HEAD `ecff12b3` at the claim). **PASS.**
+
+Conventions: ../ai-building-conventions
+Level `unit` (frontmatter; QA plan agrees). Command, verbatim, in its reporting form
+(`commands.unit_by_file`): `for t in tests/*.test.sh; do "$t" || true; done` — 52 files, every tally
+`, 0 failed`; `tests/sprint-ledger.test.sh`: `431 passed, 0 failed`. lint/typecheck: none configured.
+`./next --ac-digest 0260 --check`: `0260: ac_digest matches`. Copy executed: the repo's
+`tools/sprint-ledger.sh` (the tests call it by repo path), not the installed plugin.
+Tree: `git status --porcelain` empty at Step 2 and, apart from this pass's own scratch directory
+`.verify-scratch/` (untracked), at verdict time; dirty ∩ evidence = ∅, so not advisory.
+
+**Clause table** (each row's guard is the mutation that reddened it, run by this pass against
+`tools/sprint-ledger.sh`, restored by path after each, control run `431 passed, 0 failed` after the last):
+
+| AC | Clause | Mutation | Result |
+|---|---|---|---|
+| AC1 | Given a run log and transcripts, `--no-estimate '<reason>'`, no `--estimate-*` flag | M10 beside-flag allowed (see AC3); the AC1 fixture passes none | covered |
+| AC1 | exits 0 | M7 `sys.exit(3)` after the record | 430/1 FAIL `record --no-estimate exited 3` |
+| AC1 | six figure rows *each* read `absent` | M1 ABSENT→`no prior`; M2 ABSENT→`0`; M3 only `usd` absent, rest `0` | 419/12; 419/12; 426/5 (`tickets estimate reads '0'`) |
+| AC1 | source cell carries `absent — resumed without the proposal`, each row | M4 reason dropped; M5 reason on `tokens` row only | 425/6; 426/5 |
+| AC1 | same Actual cells as a with-estimate record | M6 `usd` actual +1 under `--no-estimate` | 430/1 FAIL `usd actual is '17.00' where … '16.00'` |
+| AC2 | Given no `--no-estimate`, one flag omitted | M9 `no_estimate` defaults to a value (forgotten flag → declared absence) | 313/118, incl. every `AC1/FR8 -- record without --estimate-* refused without naming it` |
+| AC2 | exits non-zero naming the flag, appends nothing | M8 `--estimate-usd` dropped from the refusal loop | 428/3 FAIL `record without --estimate-usd exited 0` |
+| AC3 | `--no-estimate` plus *any* `--estimate-*` flag → non-zero | M10 refusal disabled; M11 refused only beside `--estimate-tickets` | 410/21; 413/18 (`with --estimate-active exited 0`) |
+| AC3 | `--no-estimate ''` → non-zero | M12 empty-reason refusal disabled | 428/3 |
+| AC3 | message names `--no-estimate` | M13 beside-refusal message reworded without it | 424/7 |
+| AC3 | appends no sprint block | M14 `record(opts)` called before the checks | 422/9 FAIL `appended a sprint block` |
+| AC4 | per-ticket means over both blocks | M15 `read_ledger` skips rows whose Estimate is `absent` | 427/4: usd `16.00` vs `13.0000`, elapsed/active `300` vs `215.0000` |
+| AC4 | label counts two blocks | M15 | FAIL `the label does not count two blocks` |
+
+Note: under M15 the `tokens` mean stays green (the fixture's two blocks have the same tokens per
+ticket), so that one of the four means cannot tell the difference; usd, elapsed and active do, and the AC's outcome
+moved. Not a gap under Step 3's test, recorded as observed.
+
+**NFR** — *No figure is ever defaulted; an absent estimate reads `absent`, never 0 nor `no prior`*:
+holds, and guarded — M1/M2/M3 (estimate becomes `no prior`/`0`) and M9 (a forgotten flag defaults to a
+declaration) each red. Always-on (`CONVENTIONS_CORE.md`): input validated at the top with
+descriptive refusals (`ABSENT` is a named constant, and the time flags' passed-ness is
+tracked so an omission is not taken for `no-prior`); nothing newly reachable beyond the one flag.
+**Privacy observation, not a fail:** the `--no-estimate` block writes an em dash and a free-text reason into
+committed `LEDGER.md`. Both are outside the aggregate-figures character set that the `AC5/privacy`
+guard in `tests/sprint-ledger.test.sh` checks, and that guard reads only the with-estimate `$BLOCK`. AC1 requires that text,
+and `--estimate-source` already writes supervisor-authored free text into the same column, so the
+exposure is the same kind. Parked in `.tickets/FINDINGS.md`.
+
+Evidence set: `tools/sprint-ledger.sh`, `tests/sprint-ledger.test.sh`, `skills/sprint/SKILL.md`
+(the added `--no-estimate` sentence, read), `.tickets/items/0260-*.md`.
