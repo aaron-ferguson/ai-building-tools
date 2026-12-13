@@ -2,8 +2,8 @@
 id: "0069"
 title: Add a live domain-model and decision-record discipline to design and develop
 type: feature
-next: design
-status: in-progress
+next: develop
+status: ready
 qa_level: verify
 size: m
 created: 2026-08-26
@@ -11,11 +11,12 @@ source: agent
 parent:
 blocked_by: []
 relates: ["0070", "0071"]
+ac_digest: AC1=0cb68499 AC2=5fe903b5 AC3=e4dcf79d AC4=a6aa671d AC5=b5c8fbe0
 expects:
   - skills/design/SKILL.md
   - skills/develop/SKILL.md
-claimed_by: "c16e"
-claimed_at: 2026-12-13T18:49:11Z
+claimed_by:
+claimed_at:
 touches:
 ---
 
@@ -38,36 +39,31 @@ test is worth adopting regardless of where the discipline ends up living, becaus
 every `/design` verdict from becoming a written record nobody needed, and every one that *did*
 need it from staying only in a chat log.
 
-## Open design question
-
-- **Question:** Does this discipline become part of `/design` (offered whenever Step 4 records a
-  standing decision) and `/develop` (checked before Step 4's implementation begins), reusing the
-  existing item-file *Notes & decisions* mechanism plus a new project-level `CONTEXT.md` /
-  `docs/adr/`? Or does it become a new standalone skill the other two call into, the way the
-  surveyed repo splits a `grilling`/`domain-modeling` primitive out from its flow skills? The
-  answer decides whether this ticket edits two existing skill files or adds a third.
-- **Why it blocks specification:** the acceptance criteria differ by shape — "Step 4 of `/design`
-  writes to `CONTEXT.md`" is a different, testable claim than "`/design` calls a separate skill
-  that writes to `CONTEXT.md`." Guessing the shape now means `verify` checks a contract nobody
-  argued for.
-- **Settle it with:** `/design` — the inputs are `skills/design/SKILL.md`, `skills/develop/SKILL.md`,
-  and how much this toolkit's "one skill per session" cost discipline tolerates a third skill
-  being pulled into the same turn as `/design` or `/develop`. Nothing needs to be seen.
-
 ## Functional requirements
 
-Written after the design question is settled. What is fixed regardless:
+Settled by design `c16e`, 2026-12-13 (*Notes & decisions*). No new skill: two existing skill files
+change, and the decision-record rules stay in the conventions they already live in.
 
-- FR1 — A project using this toolkit can accumulate a glossary of its own domain terms, updated at
-  the moment a term is resolved rather than batched, and the skill(s) doing the updating say where
-  the file lives when none exists yet (created lazily, on first resolved term — matching this
-  toolkit's own "don't scaffold speculatively" instinct in `queue` Step 0).
-- FR2 — An ADR is offered only when a decision is hard-to-reverse, surprising without context, and
-  the result of a real trade-off — all three — and the skill states this test explicitly rather than
-  leaving "when do we write one of these" to judgement each time.
-- FR3 — Whichever skill(s) own this, the location of decision records is either cited against
-  `documentation-conventions.md` (if it already governs this) or the ticket records that no such
-  convention exists yet and this toolkit's mechanism is the first one.
+- FR1 — `skills/design/SKILL.md` Step 4 gains a **glossary** rule, placed beside *Standing* and
+  outside the sibling-consequence hand-off: when a pass resolves what a project's own domain term
+  means (or rejects a meaning for it), it adds or corrects that term's entry in `docs/glossary.md` in
+  the same pass, before the release. One entry per term: the term, its meaning in one or two
+  sentences, any rejected meaning or synonym, the date and the item id that resolved it. The file
+  is created by the first resolved term and never scaffolded empty. It is committed by pathspec on
+  its own, since several sessions may write it (`references/CONCURRENCY.md`, *The working tree is
+  shared too*). This rule and the entry format are stated once, there, and nowhere else.
+- FR2 — The decision-record threshold, location and format are **cited, not stated**: design Step 4's
+  *Standing* paragraph names `documentation-conventions.md` → *Decision Records* (technical, under
+  `docs/decisions/`) and *Business Decision Records* (product, under `bdr/`) as where the record goes
+  and what earns one. The skill writes no ADR threshold of its own, including the three-part test.
+- FR3 — `skills/develop/SKILL.md` Step 2, beside the sibling-staleness grep, gains a **vocabulary
+  check**: when `docs/glossary.md` exists, read the entries for the terms the item names before
+  building and use them in code and prose. A ticket using a term against its glossary meaning is a
+  stale contract, handled as that step already handles one (say so and ask, or escalate
+  unattended), and is not built literally. `develop` never writes the glossary. A term it has to
+  coin is noted in the item's *Notes & decisions* for the next design pass.
+- FR4 — Absent `docs/glossary.md`, nothing in either skill creates, requires or mentions-as-missing
+  it: a project without resolved terms pays nothing.
 
 ## Non-functional requirements
 
@@ -77,23 +73,27 @@ Written after the design question is settled. What is fixed regardless:
 
 ## Acceptance criteria
 
-Cannot be written until the design question is settled.
-
-- [ ] AC1 — Given a project with no `CONTEXT.md`, when a term is resolved during the owning
-  skill's run, then the file is created at that point, not scaffolded up front.
-- [ ] AC2 — Given a candidate decision that fails any one of the three ADR tests, when the owning
-  skill considers offering an ADR, then it does not.
-- [ ] AC3 — Given `skills/design/SKILL.md` and `skills/develop/SKILL.md` (or a new skill file,
-  depending on the design answer), when read, then the three-part ADR test appears verbatim, once.
+- [ ] AC1 — Given a project with no `docs/glossary.md`, when a design pass resolves a domain term,
+  then `skills/design/SKILL.md` Step 4 directs it to create the file at that point with that one
+  entry, and no step in either skill creates it otherwise (FR1, FR4).
+- [ ] AC2 — Given `skills/design/SKILL.md`, when read, then the glossary rule and its entry format
+  appear once, in Step 4 beside *Standing*, and the sibling-consequence paragraph is unchanged (FR1).
+- [ ] AC3 — Given `skills/design/SKILL.md` and `skills/develop/SKILL.md`, when read, then neither
+  states an ADR threshold of its own, and design's *Standing* paragraph cites
+  `documentation-conventions.md`'s *Decision Records* and *Business Decision Records* by name (FR2).
+- [ ] AC4 — Given `skills/develop/SKILL.md` Step 2, when read, then it directs reading
+  `docs/glossary.md` when present, treats a ticket term contradicting it as a stale contract, and
+  never directs writing the glossary (FR3).
+- [ ] AC5 — Given the suite, when run after the change, then every `tests/*.test.sh` is green and no
+  new test greps the added prose (`CLAUDE.md`, *Tests*).
 
 ## QA plan
 
-- **Level:** verify — provisional; a prose-only answer (folding into the two existing SKILL.md
-  files) stays `verify` with the scoped greps in AC3; a new standalone skill file is still `verify`
-  since nothing executable is added, but revisit if the design answer adds a script.
-- **Why this level:** the deliverable is skill-file prose either way.
-- **Specific checks:** scoped greps for the three-part ADR test and for the glossary-creation rule,
-  each matched within the owning section so a rewrap doesn't silently defeat the check.
+- **Level:** verify — a reading of the two skill files against AC1–AC4, plus the suite for AC5.
+- **Why this level:** the deliverable is skill prose; nothing executable is added, and a prose guard
+  is forbidden here (`CLAUDE.md`, *Tests*).
+- **Specific checks:** read design Step 4 and develop Step 2 against each AC; diff both files to
+  confirm nothing outside those two steps changed; run the suite.
 
 ## Out of scope
 
@@ -123,3 +123,36 @@ Cannot be written until the design question is settled.
   *scoped greps for the three-part ADR test* and AC3's "appears verbatim, once" are prose guards,
   which `CLAUDE.md`, *Tests*, forbids ("No new guard greps prose"); the design pass chooses a check
   that is a reading or a script, and `qa_level` with it.
+- **2026-12-13 — design `c16e`: decision.** *Fold the discipline into the two existing skills; add no
+  third skill.* Rejected, a standalone `domain-modeling` skill called from `design` and `develop`:
+  the suite has no skill that invokes another, shared rules live in `references/*.md` and the
+  conventions, and a called skill loads its whole instruction file into the caller's turn, the cost
+  *One skill per session* exists to avoid (queue's file was measured at 5,699 tokens and USD 0.67 for
+  one use, design SKILL.md *Step 4* preamble). The added prose is a few sentences per skill, so a
+  separate file would cost more than the rule it carries. That alternative wins only if a third flow
+  (0070, or a revived 0071) needs the same write step, and then the rule moves to a
+  `references/` file, still not a skill.
+- **FR3 of the original (does a convention govern decision records?) is answered "yes, already".**
+  Re-read 2026-12-13: `documentation-conventions.md` → *Decision Records* sets location
+  (`docs/decisions/NNN-short-title.md`), format and threshold ("expensive to reverse **or** was
+  genuinely debated"), and *Business Decision Records* covers product decisions under `bdr/`. Design
+  Step 4 *Standing* already writes there. So the toolkit adds no ADR mechanism, and the original FR2,
+  "the skill states the three-part test", is **changed**: design states no standards of its own
+  (its preamble), and a skill threshold stricter than the convention's would contradict it. The
+  three-part test (hard to reverse **and** surprising **and** a real trade-off) is offered to the
+  conventions repo as a finding instead, parked there 2026-12-13.
+- **No convention governs a glossary** (grep of the conventions repo, 2026-12-13), so this toolkit's
+  rule is the first one, which the original FR3 allowed. Location `docs/glossary.md`, not the
+  surveyed repo's root `CONTEXT.md`: prior art puts on-demand records under `docs/`
+  (`docs/decisions/`), and `documentation-conventions.md` *Where Knowledge Lives* keeps
+  always-loaded files lean. `develop` reads it and does not write it, so one stage owns the file's
+  content and a build cannot redefine a term mid-implementation.
+- **Criteria accounting.** AC1 kept, re-pathed to `docs/glossary.md`. AC2 (do not offer an ADR that
+  fails a test) dropped: the threshold is the convention's, not this skill's. AC3 ("appears
+  verbatim, once" by scoped grep) replaced by a reading (new AC2, AC3), per 0242's 2026-11-27 note and
+  `CLAUDE.md` *Tests*. AC4 and AC5 added. `qa_level: verify` confirmed; no `close_by` needed.
+- **Placement**, per the 2026-11-27 note: 0242 is `done`, so Step 4 is built against as it stands;
+  the glossary rule sits beside *Standing*, not inside the sibling-consequence hand-off.
+- **Sibling state observed 2026-12-13:** 0070 `next: design`, unheld (no criterion here changes it);
+  0071 withdrawn; 0214 holds `skills/develop/SKILL.md` in `expects` under claim `1727`, so `develop`
+  on this row waits for or coordinates with that hold. No sibling consequence.
