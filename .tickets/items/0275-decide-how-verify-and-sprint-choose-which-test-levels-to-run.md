@@ -2,12 +2,12 @@
 id: "0275"
 title: Decide how verify and sprint choose which test levels to run, and when
 type: feature
-next: design
-status: in-progress
+next: develop
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
-size: l
+size: m
 created: 2026-12-13
 source: user
 parent:
@@ -16,11 +16,12 @@ relates: []
 expects:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
-claimed_by: "ccd3"
-claimed_at: 2026-12-13T21:00:08Z
+  - skills/queue/templates/config.yml
+claimed_by:
+claimed_at:
 touches:
 slice:
-ac_digest: AC1=7ecbb8b7
+ac_digest: AC1=f74b88a6 AC2=7f3aac07 AC3=61238309 AC4=09fac94a AC5=c79c0c2a AC6=31815eb2 AC7=f934cc56
 ---
 
 ## Problem
@@ -42,21 +43,114 @@ and its pre-push hook enforces it.
 Today neither skill says this: verify's level is fixed by `qa_level`, and sprint has no sprint-end
 full-suite gate.
 
-## Open design question
+## Functional requirements
 
-- **Question:** does `qa_level` stay the floor verify must discharge per ticket while verify and sprint
-  may choose a narrower slice of a slow level (one spec) per ticket plus a sprint-end full run of it,
-  or does a sprint-end full run discharge the slow level for every ticket in the sprint?
-- **Why it blocks specification:** whether verify may close a `qa_level: e2e` ticket before the e2e
-  suite has run in full decides every AC, and the close rule in `.tickets/close`.
-- **Settle it with:** `/ai-building-tools:design`.
+- FR1 — **`qa_level` stays the per-ticket floor.** `verify` closes a ticket only on evidence produced
+  at its declared level in its own pass, unchanged. No later run (a sprint-end full suite, a pre-push
+  hook, a CI job) discharges a ticket's level, and no ticket closes on the promise of one.
+  `skills/verify/SKILL.md` Step 2 says so in one rule next to the level table.
+- FR2 — **At `qa_level: e2e` the per-ticket discharge is the QA plan's named journeys, not the whole
+  suite.** Step 2's `e2e` row already reads "plus the journeys the QA plan names"; the rule beside it
+  makes the cost consequence explicit: run the narrowest invocation of `commands.e2e` that executes
+  every journey the QA plan names (a spec path or a grep filter), record that exact command in the QA
+  evidence, and do not run the full e2e suite for the ticket. A QA plan naming no journey runs
+  `commands.e2e` as configured, never less.
+- FR3 — **Running above the floor is allowed and never replaces it.** `verify` may additionally run one
+  slice of a higher level than the declared one where the change touches something only that level
+  observes (a real database, a change signal, browser layout, a multi-device flow), recording which
+  slice and why. Such a run is extra evidence: it neither substitutes for the declared level nor
+  raises the ticket's `qa_level`.
+- FR4 — **An optional `commands.full_gate` names the project's full gate**: the one command its
+  pre-push hook or CI runs before the shared branch reaches `main` (`cicd-conventions.md`, *The local
+  gate and CI run one command*). `skills/queue/templates/config.yml` documents it beside the other
+  commands, as optional; absent, nothing below happens.
+- FR5 — **Sprint runs the full gate once, at the end of confirmed scope.** In
+  `skills/sprint/SKILL.md` Step 6, when `commands.full_gate` is configured and the run closed at least
+  one ticket, the supervisor dispatches one ticketless `verify` session after the last scope ticket
+  and before the tail (or before stopping, when no tail is due). That session runs `commands.full_gate`
+  once, in a worktree at the work branch's head SHA (verify Step 2, whole-project gate), stops every
+  server it started, and reports green or red with the SHA. Its outcome carries `stage: verify` and an
+  empty `tickets` array; it claims, closes and reopens nothing.
+- FR6 — **A red full gate reopens nothing and is escalated.** The tickets the run closed stay closed:
+  each closed on its own evidence at its own level (FR1). The supervisor writes the red as an
+  escalation naming the SHA and the failing specs, and the end-of-run release checklist marks the push
+  to `main` outstanding and blocked on it. The verify session parks one finding naming the failing
+  specs, so a queue sweep in the tail can file the regression as work. A green full gate is a done
+  line on the same checklist, with its SHA.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given the design answer, when this row is re-specified, then its ACs replace this line.
+- [ ] AC1 — Given a sprint-dispatched `verify` of a `qa_level: e2e` ticket whose QA plan names one
+  journey spec, when a reviewer follows the changed `skills/verify/SKILL.md` Step 2, then the one
+  reading is: run lint, typecheck, unit and integration as configured plus that one spec through
+  `commands.e2e`, record the exact command in the QA evidence, and do not run the full e2e suite. Red:
+  the text requires the full e2e suite per ticket, or permits skipping the named spec.
+- [ ] AC2 — Given the same ticket in a sprint whose `commands.full_gate` will run at the end, when a
+  reviewer follows the changed `skills/verify/SKILL.md`, then the ticket cannot close before its named
+  journey has run in this pass. Red: any reading lets the later full gate discharge the ticket's level.
+- [ ] AC3 — Given a `qa_level: integration` ticket whose change touches browser layout, when a reviewer
+  follows the changed `skills/verify/SKILL.md`, then running one e2e spec in addition is permitted and
+  recorded with its reason, and the ticket still closes only on its integration-level evidence. Red:
+  the extra spec replaces a declared-level command, or changes `qa_level`.
+- [ ] AC4 — Given a run that closed two tickets in a project whose `config.yml` sets
+  `commands.full_gate`, when a reviewer follows the changed `skills/sprint/SKILL.md` Step 6, then
+  exactly one ticketless `verify` session is dispatched after the last scope ticket and before the
+  tail, running the full gate once in a worktree at the work branch's head SHA. With `commands.full_gate`
+  absent, or with no ticket closed, none is dispatched. Red: a per-ticket dispatch, a dispatch after the
+  tail, or a dispatch with the key absent.
+- [ ] AC5 — Given that full-gate session reports red, when a reviewer follows the changed
+  `skills/sprint/SKILL.md`, then no closed ticket is reopened, the escalation names the SHA and the
+  failing specs, and the release checklist marks the push to `main` blocked on it. Red: the text
+  reopens a ticket, or the checklist can show the push as unblocked.
+- [ ] AC6 — Given the changed `skills/queue/templates/config.yml`, when a reviewer reads its `commands:`
+  block, then `full_gate` appears as an optional key described as the one command the pre-push hook or
+  CI runs before `main`.
+- [ ] AC7 — Given the changed files, when `tests/item-ac-form.test.sh` and the whole suite run
+  (`for t in tests/*.test.sh; do "$t" || exit 1; done`), then every file is green.
+
+## QA plan
+
+- **Specific checks:** walk AC1–AC5 through the changed text and record the single outcome each
+  reaches. Confirm `skills/sprint/outcome.schema.json` needs no change: `tickets` may already be empty
+  for a stage holding no row. Confirm `.tickets/close` is unchanged: FR1 keeps the close rule as it is.
+- Run `tests/item-ac-form.test.sh` and the suite green. No new guard: per `CLAUDE.md` *Tests*, no
+  guard greps prose.
+
+## Out of scope
+
+- A consuming project's own rule that a level is never run unattended (the Traitors-and-Allies "e2e
+  is never auto-run, verify asks first"). It is that project's rule; under it a driven verify of an
+  e2e ticket correctly goes `waiting`. The person has since said every suite there can run
+  unattended, so that rule is the project's to drop.
+- Setting `commands.full_gate` in this repo's own `.tickets/config.yml`.
+- Batching verify across develop gates to share one e2e run: FR2's named-journey run makes per-ticket
+  e2e cheap enough that the batch rule (verify Step 1) needs no widening.
 
 ## Notes & decisions
 
 - 2026-12-13 — retro: **filed** from `.tickets/FINDINGS.md` (2026-12-12). Filed, not held: the person
   asked for it and it was observed in a consuming project. `next: design`: the semantics of `qa_level`
   under a sprint are a decision before they are FRs.
+- 2026-12-13 — design ccd3: **decided — `qa_level` stays the floor verify discharges per ticket;
+  a sprint-end full run is an extra gate before `main`, never a discharge.** Option A of the open
+  question. Decided on fact, not taste: the source finding (`.tickets/FINDINGS.md`, 2026-12-12, at
+  commit 3c77cb1d) asks for (i) running one spec of a slow suite per ticket, (ii) deferring the *full*
+  suite to once per sprint before `main`, (iii) running part of it sooner where only it sees the risk.
+  A gives all three: (i) is already verify's `e2e` row ("the journeys the QA plan names",
+  `skills/verify/SKILL.md` Step 2 table, re-read 2026-12-13), (ii) is FR5, (iii) is FR3. Option B (the
+  sprint-end run discharges every ticket's level) adds only closing a ticket on a run that has not
+  happened, which the finding never asked for, and it contradicts written invariants: verify closes
+  each ticket on its own evidence and "one green ticket does not carry its neighbours" (verify, opening
+  section); the supervisor "claims no row and closes no ticket" (`skills/sprint/SKILL.md`, opening),
+  so under B either a ticket sits open until the sprint ends (A's FR5 with the per-ticket check
+  removed) or closes before its evidence exists. **Trade-off accepted:** each e2e ticket pays a
+  named-spec run in its own verify (seconds to a minute, not the ~5-minute suite), and the full suite
+  can still go red at the end after its tickets closed; that red is a regression found before `main`,
+  escalated and parked rather than charged back to closed tickets (FR6).
+- 2026-12-13 — design ccd3: accounting — the old AC1 placeholder is replaced by AC1–AC7. `.tickets/close`
+  needs no change under A. `size` re-read `l` → `m`: the decision removes the design half. `qa_level:
+  verify` and `close_by: verify` re-read and kept: every AC is a reviewer's walk through changed prose
+  plus the suite, as on 0267, and `review` is unavailable because `.tickets/config.yml` has no
+  `review:` block. `expects:` gains `skills/queue/templates/config.yml` (FR4). No sibling
+  consequence: no other open item's FR or AC changes (searched open items for full-suite and gate
+  wording 2026-12-13; 0214's artifact gates are a different mechanism).
