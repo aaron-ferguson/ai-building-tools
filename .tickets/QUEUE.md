@@ -25,7 +25,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 |------|-------|------|--------|--------|
 | 0260 | Let sprint-ledger record actuals when the run logged no estimate | develop | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | queue | ready |  |
-| 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | design | in-progress |  |
+| 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | develop | ready |  |
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | develop | ready |  |
 | 0070 | Add a structured, feedback-loop-first debugging discipline | design | in-progress |  |
 | 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | design | ready |  |
