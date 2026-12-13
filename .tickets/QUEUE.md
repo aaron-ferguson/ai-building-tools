@@ -23,6 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
+| 0274 | Hold the findings gate off while an in-scope row is re-entering queue | develop | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | develop | ready |  |
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | develop | ready |  |
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | develop | ready |  |
