@@ -3,7 +3,7 @@ id: "0238"
 title: Make prototype levels 2 and 3 work inside a consuming project
 type: chore
 next:
-status: in-progress
+status: active
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,8 +17,8 @@ expects:
   - skills/prototype/SKILL.md
   - skills/prototype/assets/prototype-template.html
 ac_digest:
-claimed_by: "c52e"
-claimed_at: 2026-12-13T18:58:33Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ---
@@ -41,12 +41,6 @@ drops keyboard focus: in a sheet with steppers each tap re-ran the slide-in and 
 opens (quantum-catan `prototypes/turn-loop/index.html`, `render`/`restoreFocus`).
 
 
-## Open design question
-
-Does a ticket-pinned path in the current repo stand in for `prototype.root` at level 3 — and what
-then stands in for `routes_file`, `build_command` and `serve_url`, which the level-3 steps also read?
-Or does the stop stay, with the message naming the minimal block to add?
-
 ## Functional requirements
 
 - FR1 — The configuration table and the level-3 section agree on the answer, and the case
@@ -67,6 +61,7 @@ one develop session's work (`product-definition-conventions.md` → "Slice Verti
 - **2026-11-26 (queue): merged by outcome, at the user's direction.** The 2026-11-26 consolidation grouped the backlog by outcome so a whole outcome is worked in one ticket and its context is paid for once. Absorbed and withdrawn, each id burned and each item file kept as the record:
   - `0208` (Make the prototype template's render keep focus and play enter animations once): no FRs, no ACs (an unspecified slice)
   Each absorbed ticket's Problem is quoted verbatim above, and its FRs, ACs, NFR rows, QA plan, Out of scope and Notes are carried below with `*(was NNNN FRn)*` tags. **Bare FR and AC numbers inside the carried text were renumbered to this ticket's.** A reference to another ticket's criterion not written as `NNNN ACn` may have been renumbered too, and the withdrawn file holds the original. An unspecified slice sends this ticket to `design` when it is next; its open question is below.
+- **2026-12-13 (queue c52e) — `## Open design question` deleted: answered by slice 0250's design** (0250 *Notes & decisions*, design 4a72: a ticket-pinned existing file in the current repo stands in for `prototype.root`; every other level-3 key is not read or comes from a declared source). It sat here, not in the slice, because `./capture --split` left it in the outcome; 0250 recorded this deletion as a sibling consequence. FR1 stays as written and 0250 FR1–FR5 build it.
 
 ### Open questions for the unspecified slices
 
