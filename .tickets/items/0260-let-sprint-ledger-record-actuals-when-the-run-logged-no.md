@@ -3,7 +3,7 @@ id: "0260"
 title: Let sprint-ledger record actuals when the run logged no estimate
 type: bug
 next: design
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -17,8 +17,8 @@ expects:
   - tools/sprint-ledger.sh
   - tests/sprint-ledger.test.sh
   - skills/sprint/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "6308"
+claimed_at: 2026-12-13T18:46:20Z
 touches:
 slice:
 ac_digest: AC1=32189fa9
