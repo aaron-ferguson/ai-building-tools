@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.62 — 2026-12-13
+
 - On macOS, `./park` no longer drops a `t` from the start or end of an entry.
 - On Windows, `queue` gives a backlog a `.gitattributes` that keeps its scripts' line endings LF, and this plugin's own checkout does the same.
 - On macOS, `./claim` no longer exits 2 when an item's `expects:` or the `--touches` paths number two or more, and `./reopen` now runs at all: it did not parse under macOS `/bin/sh`, and a reason spanning lines is accepted. A project takes the fix by re-syncing its backlog scripts.
