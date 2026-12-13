@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- On Windows, `./migrate` can move a legacy backlog to `.tickets/`, and the sprint ledger can run `harvest-usage.sh`; both failed there.
+
 ## 0.9.62 — 2026-12-13
 
 - On macOS, `./park` no longer drops a `t` from the start or end of an entry.

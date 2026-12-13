@@ -81,7 +81,7 @@ $3"; fi
 BL() { printf '%s' "$FIX/repo/.tickets"; }
 # Every file under the backlog, the lock directory included: a refusal that half-wrote one, or left
 # a .lock, changes this.
-fingerprint() { (cd "$(BL)" && find . -path ./.lock -prune -o -type f -print | sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
+fingerprint() { (cd "$(BL)" && find . -path ./.lock -prune -o -type f -print | LC_ALL=C sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
 commits() { git -C "$FIX/repo" rev-list --count HEAD; }
 data_ids() { awk -F'|' '/^\|/ { n++; if (n > 2) { v = $2; gsub(/ /, "", v); printf "%s ", v } }' "$(BL)/QUEUE.md"; }
 
@@ -148,7 +148,7 @@ assert_eq "--ranking: one commit" "$(commits)" "$((before + 1))"
 assert_eq "--ranking: the text is appended to RANKING.md" "$(tail -1 "$(BL)/RANKING.md")" "Charlie first: it unblocks the rest."
 assert_contains "--ranking: the standing text is kept" "$(cat "$(BL)/RANKING.md")" "standing text"
 assert_eq "--ranking: the commit names QUEUE.md and RANKING.md" \
-  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/RANKING.md "
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/RANKING.md "
 
 echo "FR7 — a row already at its position commits nothing"
 fresh
@@ -253,7 +253,7 @@ diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
   git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
   git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
   git -C "$1" switch -q "$3"; }
-branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 echo "FR56, 0257 AC5 — on a branch behind main's backlog it refuses up front"
 fresh
 git -C "$FIX/repo" switch -q -c side

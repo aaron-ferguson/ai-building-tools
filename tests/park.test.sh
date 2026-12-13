@@ -90,7 +90,7 @@ REDACTED="/${U}sers/<name>/Documents/notes"
 
 # Every file under a backlog, the lock directory included: a refusal that half-wrote one, or left a
 # .lock, changes this.
-fingerprint() { (cd "$1/.tickets" && find . -path ./.lock -prune -o -type f -print | sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
+fingerprint() { (cd "$1/.tickets" && find . -path ./.lock -prune -o -type f -print | LC_ALL=C sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
 commits() { git -C "$1" rev-list --count HEAD; }
 TODAY="$(date -u +%Y-%m-%d)"
 
@@ -286,7 +286,7 @@ diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
   git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
   git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
   git -C "$1" switch -q "$3"; }
-branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 echo "0242 FR56, 0257 AC5 — behind the destination's shared branch, park refuses up front"
 fresh
 git -C "$FIX/repo" switch -q -c side

@@ -52,10 +52,21 @@ jobs:
         working-directory: ai-building-tools
         run: |
           red=""
+          mkdir -p "$RUNNER_TEMP/suites"
           for t in tests/*.test.sh; do
-            "$t" > "$RUNNER_TEMP/out" 2>&1 < /dev/null || {
-              red="$red $t"
-              echo "::group::$t is red"; tail -60 "$RUNNER_TEMP/out"; echo "::endgroup::"
-            }
+            out="$RUNNER_TEMP/suites/$(basename "$t" .test.sh).log"
+            "$t" > "$out" 2>&1 < /dev/null && continue
+            red="$red $t"
+            echo "::group::$t is red"
+            grep -E -A6 'FAIL|^Traceback|Error:' "$out" | head -150
+            echo "--- last lines"
+            tail -30 "$out"
+            echo "::endgroup::"
           done
           [ -z "$red" ] || { echo "red:$red"; exit 1; }
+      - name: Keep the full output of a red run
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suites-${{ matrix.os }}
+          path: ${{ runner.temp }}/suites

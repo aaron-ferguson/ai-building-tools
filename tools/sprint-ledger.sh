@@ -533,7 +533,7 @@ def harvest(transcripts, session_ids):
     cannot tell the two apart without the count, and the count is on its own line."""
     if not session_ids:
         return {"usd": 0.0, "ctx": 0, "turns": 0, "unpriced": 0}
-    cmd = [HARVEST, transcripts]
+    cmd = ["sh", HARVEST, transcripts]
     for sid in session_ids:
         cmd += ["--session", sid]
     try:
@@ -575,7 +575,7 @@ def windows(transcripts, session_ids):
     An unpriced window maps to None, so it is labelled rather than written as a zero."""
     if not session_ids:
         return {}
-    cmd = [HARVEST, transcripts, "--by-session"]
+    cmd = ["sh", HARVEST, transcripts, "--by-session"]
     for sid in session_ids:
         cmd += ["--session", sid]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)

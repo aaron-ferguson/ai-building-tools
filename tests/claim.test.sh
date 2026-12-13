@@ -604,7 +604,7 @@ scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0036 | Worktree row | develop | ready | 000
 WT="$FIX.wt"
 git -C "$FIX" worktree add -q --detach "$WT"
 before_head="$(git -C "$WT" rev-parse HEAD)"
-before_sums="$(find "$WT/.tickets" -type f | sort | xargs cksum)"
+before_sums="$(find "$WT/.tickets" -type f | LC_ALL=C sort | xargs cksum)"
 out="$( (cd "$WT" && .tickets/claim 0036 tok0) 2>&1 )" && rc=0 || rc=$?
 assert_rc_nonzero "exits non-zero" "$rc" "$out"
 assert_contains "names a linked worktree" "$out" 'linked worktree'
@@ -612,7 +612,7 @@ assert_contains "cites CONCURRENCY.md" "$out" 'CONCURRENCY.md'
 assert_contains "names the primary checkout to run from" "$out" "$(cd "$FIX" && pwd -P)"
 assert_eq "no commit lands on the worktree's HEAD" "$(git -C "$WT" rev-parse HEAD)" "$before_head"
 assert_eq "the worktree's backlog is byte-identical" \
-  "$(find "$WT/.tickets" -type f | sort | xargs cksum)" "$before_sums"
+  "$(find "$WT/.tickets" -type f | LC_ALL=C sort | xargs cksum)" "$before_sums"
 
 # --- 0234 AC27, AC28 — one develop session at a time ------------------------------------------
 # A develop claim refuses while another develop row is held by a DIFFERENT token; the holder's own
@@ -854,7 +854,7 @@ assert_eq "touches: holds path/a and path/b" "$(touches_block 0265)" 'touches:
 assert_row "the row reads in-progress" '| 0265 | Build it | develop | in-progress | 0000 |'
 assert_eq "one commit on top of the fixture" "$(git -C "$FIX" log --oneline | wc -l | tr -d ' ')" 2
 assert_eq "that commit is the claim" "$(git -C "$FIX" log -1 --format=%s)" 'Claim 0265 [tok0]'
-assert_eq "and carries both files" "$(git -C "$FIX" show --name-only --format= HEAD | sort | tr '\n' ' ')" '.tickets/QUEUE.md .tickets/items/0265-fixture.md '
+assert_eq "and carries both files" "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" '.tickets/QUEUE.md .tickets/items/0265-fixture.md '
 assert_eq "the tree is clean" "$(git -C "$FIX" status --porcelain)" ''
 assert_contains "the report says the scope was declared" "$out" 'touches: is set from --touches (2 paths)'
 assert_not_contains "and does not ask for it to be set" "$out" 'set it before'
@@ -896,9 +896,9 @@ assert_eq "no lock is left" "$([ -e "$FIX/.tickets/.lock" ] && echo held || echo
 # Every fixture above starts on `main` (FR57). These move to a work branch, or name another shared
 # branch, and assert 0257 FR8: the write refuses only when the shared branch carries a backlog
 # commit HEAD lacks, and then up front — no commit, byte-identical backlog, no lock taken.
-backlog_sums() { find "$FIX/.tickets" -type f | sort | xargs cksum; }
+backlog_sums() { find "$FIX/.tickets" -type f | LC_ALL=C sort | xargs cksum; }
 commits() { git -C "$FIX" rev-list --count HEAD; }
-branches() { git -C "$FIX" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branches() { git -C "$FIX" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 # commit_on <branch> <path>: one commit on <branch> touching <path>, then back to where HEAD was
 commit_on() {
   co_back="$(git -C "$FIX" symbolic-ref --short HEAD)"

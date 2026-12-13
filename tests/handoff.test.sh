@@ -145,7 +145,7 @@ assert_no_item_line() {
 
 # A refusal that edits half a file and then exits non-zero satisfies "refuses"; it does not
 # satisfy "changes nothing". Fingerprint every backlog file, not just the two the script writes.
-fingerprint() { find "$FIX/.tickets" -type f ! -path '*/.lock/*' | sort | xargs cksum; }
+fingerprint() { find "$FIX/.tickets" -type f ! -path '*/.lock/*' | LC_ALL=C sort | xargs cksum; }
 
 assert_unchanged() {
   if [ "$2" = "$(fingerprint)" ]; then ok "$1"; else
@@ -733,7 +733,7 @@ scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0036 | Worktree row | develop | in-progress
 WT="$FIX.wt"
 git -C "$FIX" worktree add -q --detach "$WT"
 before_head="$(git -C "$WT" rev-parse HEAD)"
-before_sums="$(find "$WT/.tickets" -type f | sort | xargs cksum)"
+before_sums="$(find "$WT/.tickets" -type f | LC_ALL=C sort | xargs cksum)"
 out="$( (cd "$WT" && .tickets/handoff 0036 tok0 verify) 2>&1 )" && rc=0 || rc=$?
 assert_rc_nonzero "exits non-zero" "$rc" "$out"
 assert_contains "names a linked worktree" "$out" 'linked worktree'
@@ -741,7 +741,7 @@ assert_contains "cites CONCURRENCY.md" "$out" 'CONCURRENCY.md'
 assert_contains "names the primary checkout to run from" "$out" "$(cd "$FIX" && pwd -P)"
 assert_eq "no commit lands on the worktree's HEAD" "$(git -C "$WT" rev-parse HEAD)" "$before_head"
 assert_eq "the worktree's backlog is byte-identical" \
-  "$(find "$WT/.tickets" -type f | sort | xargs cksum)" "$before_sums"
+  "$(find "$WT/.tickets" -type f | LC_ALL=C sort | xargs cksum)" "$before_sums"
 
 # --- 0231 S1 — a sliced ticket ends a leg with --slice ---------------------------------------
 # A ticket carrying `## Progress` is worked in legs, each one or more consecutive slices; the leg
@@ -1059,7 +1059,7 @@ diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
   git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
   git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
   git -C "$1" switch -q "$3"; }
-branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 echo "0242 AC67, 0257 AC5 — a hand-off on 'feature' behind main's backlog refuses, keeps the claim, adds no commit"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0280 | Off branch | develop | in-progress | 0000 |' 0280 develop in-progress tok0
 git -C "$FIX" switch -q -c feature
@@ -1216,7 +1216,7 @@ case "$(sl_out)" in *"a slice of 0010, a ticket of its own"*) ok "naming it a sl
 sl_run handoff 0011 "$sl_a" verify && sl_rc=0 || sl_rc=$?
 sl_is "the first open slice hands off" "$sl_rc" "0"
 sl_is "and the epic's row shows it at its new stage" "$(sl_cell 0010 4)|$(sl_cell 0010 5)" "verify|ready"
-sl_is "the hand-off commit carries the row and the slice" "$(git -C "$FIX" show --name-only --format= HEAD | sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/items/0011-slice.md "
+sl_is "the hand-off commit carries the row and the slice" "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/items/0011-slice.md "
 
 echo "0243 FR19 — an epic's hand-off releases queue's claim, restoring active"
 sl_fixture develop design
