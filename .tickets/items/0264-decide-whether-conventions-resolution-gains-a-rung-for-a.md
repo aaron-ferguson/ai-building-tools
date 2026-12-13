@@ -47,12 +47,12 @@ every one of them without a session overriding rung 3's *do not guess a path*.
 
 ### Where it stands
 The design pass on 2026-12-13 reproduced the gap and narrowed the options. Facts it found:
-- **The gap is real, but only for some layouts.** A cloud session mounts every repo at `/home/user/<name>`.
+- **The gap is real, but only for some layouts.** A cloud session mounts every repo at `<cloud-home>/<name>`.
   A project whose `conventions.path` (or `CLAUDE.md` import) is `../ai-building-conventions` resolves
   there, and this repo does at rung 1. A project nested one level deeper on its home machine, which
-  needs `../../ai-building-conventions`, resolves to `/home/ai-building-conventions` in the cloud.
+  needs `../../ai-building-conventions`, resolves to `<parent-of-cloud-home>/ai-building-conventions` in the cloud.
   That directory does not exist, so the session hits rung 3 even though the clone is a named working
-  directory at `/home/user/ai-building-conventions`. Checked with `test -f` from this checkout on
+  directory at `<cloud-home>/ai-building-conventions`. Checked with `test -f` from this checkout on
   2026-12-13.
 - **The consumer cannot fix this with today's single `conventions.path` alone.** One relative value
   cannot fit two layouts that differ in depth. The `CLAUDE.md` import has the same limit, and an
@@ -138,4 +138,4 @@ Searching the filesystem for a conventions clone, which rung 3 forbids whatever 
 ## Notes & decisions
 
 - 2026-11-30 queue (findings sweep, tail of run-20261130T062412Z) — Filed from the FINDINGS entry pointing at `.tickets/traitors-0060-retro-proposals.md`, item 5; consumer-reported, unreproduced here. Amend-first test: no open ticket touches conventions resolution, so minted. Routed `design` (trigger 1): the rung's identity test is a decision, and it relaxes a deliberate stop.
-- 2026-12-13 design fdaf (unattended) — Reproduced the gap for a nested layout: `../../ai-building-conventions` resolves to `/home/ai-building-conventions`, which does not exist. A single-valued `conventions.path` cannot fix that across two layouts. No decision recorded: the choice relaxes rung 3's deliberate stop, which makes it an architecture/trust choice (`coding-conventions.md`, *What Not to Delegate to AI*). It is briefed in `## Waiting on` with Option C recommended.
+- 2026-12-13 design fdaf (unattended) — Reproduced the gap for a nested layout: `../../ai-building-conventions` resolves to `<parent-of-cloud-home>/ai-building-conventions`, which does not exist. A single-valued `conventions.path` cannot fix that across two layouts. No decision recorded: the choice relaxes rung 3's deliberate stop, which makes it an architecture/trust choice (`coding-conventions.md`, *What Not to Delegate to AI*). It is briefed in `## Waiting on` with Option C recommended.
