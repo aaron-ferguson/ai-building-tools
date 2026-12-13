@@ -53,3 +53,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
+- 2026-12-13 — **`tools/release --bump` skipped the bump and pushed new bytes under an already-published version.** Step 4 compares local plugin.json with the oldest recorded install (a `project` entry at 0.9.49 whose directory no longer exists, which step 9 itself skips), so local 0.9.61 == origin 0.9.61 read as "newer" and the release reported verified; machines holding 0.9.61 in cache would get nothing. The gate should also require local > the remote version (pointer: tools/release step 4)
