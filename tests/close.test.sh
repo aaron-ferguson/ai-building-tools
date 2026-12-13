@@ -1051,6 +1051,8 @@ mkitem_light 0069 develop in-progress '"ab12"' 'close_by: develop'
 mkdir -p "$FIX/bin"
 printf '#!/bin/sh\nexit 0\n' > "$FIX/bin/check-the-thing"
 chmod +x "$FIX/bin/check-the-thing"
+# A Windows checkout ignores the file mode, so the index is told directly.
+git -C "$FIX" add bin/check-the-thing && git -C "$FIX" update-index --chmod=+x bin/check-the-thing
 sed -i.bak 's|tests/guard.test.sh|bin/check-the-thing|g' "$FIX/$BL/items/0069-fixture.md"
 rm -f "$FIX/$BL/items/0069-fixture.md.bak"
 commit_fixture
@@ -1361,7 +1363,7 @@ out="$( (cd "$WT" && "$BL/close" 0036 ab12) 2>&1 )" && rc=0 || rc=$?
 assert_rc_nonzero "exits non-zero" "$rc" "$out"
 assert_contains "names a linked worktree" "$out" 'linked worktree'
 assert_contains "cites CONCURRENCY.md" "$out" 'CONCURRENCY.md'
-assert_contains "names the primary checkout to run from" "$out" "$(cd "$FIX" && pwd -P)"
+assert_contains "names the primary checkout to run from" "$out" "$(git -C "$FIX" rev-parse --show-toplevel)"
 assert_eq "no commit lands on the worktree's HEAD" "$(git -C "$WT" rev-parse HEAD)" "$before_head"
 assert_eq "the worktree's backlog is byte-identical" "$(find "$WT/$BL" -type f | LC_ALL=C sort | xargs cksum)" "$before_sums"
 

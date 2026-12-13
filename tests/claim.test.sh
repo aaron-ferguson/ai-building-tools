@@ -609,7 +609,7 @@ out="$( (cd "$WT" && .tickets/claim 0036 tok0) 2>&1 )" && rc=0 || rc=$?
 assert_rc_nonzero "exits non-zero" "$rc" "$out"
 assert_contains "names a linked worktree" "$out" 'linked worktree'
 assert_contains "cites CONCURRENCY.md" "$out" 'CONCURRENCY.md'
-assert_contains "names the primary checkout to run from" "$out" "$(cd "$FIX" && pwd -P)"
+assert_contains "names the primary checkout to run from" "$out" "$(git -C "$FIX" rev-parse --show-toplevel)"
 assert_eq "no commit lands on the worktree's HEAD" "$(git -C "$WT" rev-parse HEAD)" "$before_head"
 assert_eq "the worktree's backlog is byte-identical" \
   "$(find "$WT/.tickets" -type f | LC_ALL=C sort | xargs cksum)" "$before_sums"
@@ -1035,20 +1035,12 @@ echo "0245 AC1/AC2 — ./claim with no token mints four hex digits on a PATH wit
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0286 | No xxd | develop | ready | 0000 |' 0286
 NOXXD="$FIX.wt/noxxd-bin"
 mkdir -p "$NOXXD"
-NOXXD_PATH=""
-old_ifs="$IFS"; IFS=:
-for d in $PATH; do
-  if [ -e "$d/xxd" ]; then
-    for f in "$d"/*; do
-      n="${f##*/}"
-      [ "$n" = xxd ] || [ -e "$NOXXD/$n" ] || ln -s "$f" "$NOXXD/$n"
-    done
-    d="$NOXXD"
-  fi
-  NOXXD_PATH="${NOXXD_PATH:+$NOXXD_PATH:}$d"
-done
-IFS="$old_ifs"
-assert_eq "the fixture PATH resolves no xxd" "$(PATH="$NOXXD_PATH" command -v xxd || echo none)" none
+# An `xxd` that fails, first on PATH: claim must mint its token without it. A PATH with xxd taken
+# out meant mirroring whole system directories, which Git Bash cannot do with symlinks.
+printf '#!/bin/sh\necho "xxd was called" >&2\nexit 127\n' > "$NOXXD/xxd"
+chmod +x "$NOXXD/xxd"
+NOXXD_PATH="$NOXXD:$PATH"
+assert_eq "the fixture PATH puts the failing xxd first" "$(PATH="$NOXXD_PATH" command -v xxd)" "$NOXXD/xxd"
 out="$(cd "$FIX" && PATH="$NOXXD_PATH" .tickets/claim 0286 2>&1)" && rc=0 || rc=$?
 assert_rc "exits 0" "$rc" 0 "$out"
 tok="$(printf '%s\n' "$out" | sed -n 's/^claimed 0286 with token \(.*\)$/\1/p')"

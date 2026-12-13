@@ -116,10 +116,11 @@ carries no model field, and each assistant turn of the transcript carries `messa
 # resolve-run-model
 python3 - "$RUN_PROBE_UUID" <<'PY'
 import glob, json, os, sys
+sys.stdout.reconfigure(newline="\n")
 paths = glob.glob(os.path.expanduser("~/.claude/projects/*/" + sys.argv[1] + ".jsonl"))
 models = set()
 for path in paths:
-    for line in open(path):
+    for line in open(path, encoding="utf-8"):
         msg = json.loads(line).get("message")
         # "<synthetic>" marks a turn the CLI wrote itself, such as an API error; no model answered it.
         if isinstance(msg, dict) and msg.get("role") == "assistant" and msg.get("model") not in (None, "<synthetic>"):
@@ -497,8 +498,9 @@ backlog directory*).
 # design-windows: every design session this run dispatched, open until its outcome is logged
 python3 -c '
 import json, sys
+sys.stdout.reconfigure(newline="\n")
 state = {}
-for line in open(sys.argv[1]):
+for line in open(sys.argv[1], encoding="utf-8"):
     try:
         e = json.loads(line)
     except ValueError:
@@ -782,8 +784,9 @@ The read, which fails on a dispatch that carries none rather than reporting one 
 # model-per-session
 python3 - "$RUN_LOG" <<'PY'
 import json, sys
+sys.stdout.reconfigure(newline="\n")
 missing = []
-for line in open(sys.argv[1]):
+for line in open(sys.argv[1], encoding="utf-8"):
     event = json.loads(line)
     if event.get("event") != "dispatch":
         continue

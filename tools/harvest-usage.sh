@@ -67,8 +67,10 @@ fi
 DIR="$1"; shift
 [ -d "$DIR" ] || { echo "no such transcript directory: $DIR" >&2; exit 2; }
 
+export PYTHONUTF8=1
 exec python3 - "$DIR" "$@" <<'PY'
 import datetime, json, os, re, sys, glob
+sys.stdout.reconfigure(newline="\n")
 
 # Per-million-token list rates as (input, output, cache read), and the cache-write multipliers that
 # apply to the input rate. Source: the claude-api skill's model table (cached 2026-06-24) and
