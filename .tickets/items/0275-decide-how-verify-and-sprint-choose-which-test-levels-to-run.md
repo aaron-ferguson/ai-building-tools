@@ -3,7 +3,7 @@ id: "0275"
 title: Decide how verify and sprint choose which test levels to run, and when
 type: feature
 next: design
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -16,8 +16,8 @@ relates: []
 expects:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "ccd3"
+claimed_at: 2026-12-13T21:00:08Z
 touches:
 slice:
 ac_digest: AC1=7ecbb8b7
