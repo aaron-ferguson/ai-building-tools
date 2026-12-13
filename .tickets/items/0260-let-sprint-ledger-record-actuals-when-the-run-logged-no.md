@@ -2,8 +2,8 @@
 id: "0260"
 title: Let sprint-ledger record actuals when the run logged no estimate
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -17,12 +17,9 @@ expects:
   - tools/sprint-ledger.sh
   - tests/sprint-ledger.test.sh
   - skills/sprint/SKILL.md
-claimed_by: "d450"
-claimed_at: 2026-12-13T19:10:51Z
+claimed_by:
+claimed_at:
 touches:
-  - tools/sprint-ledger.sh
-  - tests/sprint-ledger.test.sh
-  - skills/sprint/SKILL.md
 slice:
 ac_digest: AC1=3d0b24c7 AC2=5e7387e3 AC3=67df5292 AC4=7b767a6a
 ---
@@ -77,3 +74,32 @@ Changing how estimates are derived.
   (the kept refusal); AC3 and AC4 are added. `qa_level: unit` and `close_by: verify` re-read and
   kept. A `size: s` still fits: one flag, one validation and one skill sentence.
 
+- 2026-12-13 — develop d450, built in `d5637b41`. `record --no-estimate '<reason>'` (`tools/sprint-ledger.sh`,
+  the `0260` branch in the `record` dispatch and `ABSENT`) writes all six figure rows with Estimate
+  `absent` and source `absent — <reason> @ <stamp>` (the stamp keeps FR8's provenance rule; the time
+  rows still append `, actual from <log>`). Actuals come from the unchanged `record()` path.
+  **Mechanism worth knowing:** the time flags default to `no prior`, so their values cannot tell an
+  omission from an explicit `no-prior`. `parse()` therefore records which `--estimate-*` flags were
+  *passed* (`passed_estimate`). That key was first named `estimate_flags`, and the existing
+  AC1/FR8 guard, which derives its subject list from `"estimate_*"` keys in `parse()`, picked it
+  up as a new estimate figure and went red. Renamed; the guard did its job.
+  **Added beyond the ACs:** a reason holding `|` or a line break is refused (it would end the table
+  row and drop later figures from `read_ledger`), with its own case. The omitted-flag refusal
+  message now also names `--no-estimate`, so a session that hits it has a way forward.
+  `skills/sprint/SKILL.md` Step 1's `record` paragraph gains one sentence naming the flag.
+  **AC → assertion** (`tests/sprint-ledger.test.sh`, the `0260` block): AC1 = exit 0, per-figure
+  `Estimate == absent` (exact match, so a number, `0` or `no prior` reds), source carries
+  `absent — resumed without the proposal`, Actual cell equal to the with-estimate `$BLOCK`'s;
+  AC2 = the existing AC1/FR8 loop (no `--no-estimate` passed), unchanged and green;
+  AC3 = each of the seven `--estimate-*` flags beside `--no-estimate`, plus `--no-estimate ''`:
+  non-zero, names `--no-estimate`, no block appended; AC4 = a ledger of one with-estimate block
+  (USD 16.00) and one `--no-estimate` block from a develop-only run (USD 10.00), with the expected
+  usd/tokens/elapsed/active means computed from both blocks' Actual cells and the label
+  `LEDGER.md 2 recorded sprint(s)`.
+  **Mutation sweep, run (not reasoned)** against `d5637b41`, each restored in the same call:
+  Estimate→`no prior` 6 FAIL; Estimate→`0` 6; reason dropped from source 6; `--estimate-*` beside
+  allowed 21; empty reason allowed 3; `read_ledger` skipping `absent` blocks 4 (AC4); time flags
+  untracked 9; `|` allowed 1; declaration falling through to the omitted-flag refusal 13.
+  **Whole suite:** one red, `tests/measurement.test.sh` (home-directory path privacy guard), in
+  `.tickets/items/0264-*.md` lines 50-55, committed by `cbc93a8b` ("Hand off 0264 to design
+  [fdaf]") minutes before this run. Not this ticket's file; parked in FINDINGS.md. Every other file green.
