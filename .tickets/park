@@ -115,7 +115,8 @@ case "$ENTRY" in
   *"
 "*) park_refuse "the entry holds a line break — a buffer entry is one line; put the detail in the item or file the pointer names" ;;
 esac
-trimmed="$(printf '%s' "$ENTRY" | sed 's/^[ \t]*//; s/[ \t]*$//')"
+# [[:blank:]], not [ \t]: BSD sed reads \t in a bracket as a backslash and a 't' and eats the letter.
+trimmed="$(printf '%s' "$ENTRY" | sed 's/^[[:blank:]]*//; s/[[:blank:]]*$//')"
 [ -n "$trimmed" ] || park_refuse "the entry is empty"
 if printf '%s' "$trimmed" | grep -qE '^(- )?(\*\*)?[0-9]{4}-[0-9]{2}-[0-9]{2}'; then
   park_refuse "the entry starts with a date — pass only the text after it; the script writes today's UTC date itself"

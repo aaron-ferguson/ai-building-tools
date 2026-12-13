@@ -440,7 +440,9 @@ stamp() {
 }
 # cite <ACn> <line-to-insert-after-the-criterion> — inserts it after the criterion's last line
 cite_under() {
-  awk -v ac="$1" -v add="$2" '
+  # ADD_LINES through the environment: macOS awk refuses a line break in a -v value.
+  ADD_LINES="$2" awk -v ac="$1" '
+    BEGIN { add = ENVIRON["ADD_LINES"] }
     index($0, "- [ ] " ac " ") == 1 { inc = 1; print; next }
     inc && ($0 ~ /^[ \t]*$/ || $0 ~ /^- \[/) { print add; inc = 0 }
     { print }' "$LI" > "$LI.t" && mv "$LI.t" "$LI"

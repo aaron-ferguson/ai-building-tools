@@ -105,7 +105,9 @@ Each of these is a plausible-looking change away, and the header no longer carri
 ## Step 0 — Locate or create the backlog
 
 Find `.tickets/` at the project root, or a legacy backlog (`references/CONCURRENCY.md`, *Where the backlog lives*), which you use where it is rather than scaffolding beside it. If neither exists, scaffold `.tickets/` by copying every template
-above (`chmod +x` every executable), creating `items/`, and filling `config.yml` from what the repo
+above (`chmod +x` every executable), writing `* text eol=lf` to the backlog's `.gitattributes` (a Windows
+checkout otherwise gives the scripts CRLF endings, which `sh` cannot run; add it to a backlog that
+lacks it), creating `items/`, and filling `config.yml` from what the repo
 actually uses — read `package.json` scripts (or `Makefile`, `pyproject.toml`) for the real
 test/lint/typecheck commands rather than guessing. Leave `tracker:`, `cost_tracking:` and
 `external_feedback:` out unless the project's `CLAUDE.md` profile wires one in or the user asks
