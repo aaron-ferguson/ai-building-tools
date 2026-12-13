@@ -876,6 +876,16 @@ may itself cost less, and an unconditional one spends that on a buffer with noth
 entry the sprint did not process is not the sprint's to disposition, and a marked one makes the next
 gate read low.
 
+**The full gate runs once, at the end of confirmed scope** (0275). When `config.yml` sets
+`commands.full_gate` and the run closed at least one ticket, dispatch exactly one ticketless `verify`
+— `/ai-building-tools:verify full-gate <sha>`, the work branch's head SHA — after the last scope
+ticket and before the tail, or before stopping when no tail is due. Never one per ticket, and none
+with the key absent or nothing closed. It runs the gate once in a worktree at that SHA and returns
+`stage: verify` with an empty `tickets` array. **A red reopens nothing**: each ticket closed on its
+own evidence at its own level, which no later run discharges (verify Step 2). Write the red as an
+escalation naming the SHA and the failing specs; the release checklist marks the push to `main`
+outstanding and blocked on it. A green is a done line on that checklist, with its SHA.
+
 **The tail is `retro`, and then `queue`.** Dispatching only the retro is the asymmetry `0060` opens
 on, arriving as a dispatch: `retro` is the terminal sweeper for the *lesson* half and only a `queue`
 sweep can take the *work* half, so a tail of one leaves the buffer holding what it came to clear.
@@ -943,7 +953,8 @@ and the age limit silently measures one sprint short.
 **The run ends at the tail, and the release chain is handed over as a checklist.** See the retro's
 and the queue sweep's edits committed, then stop. **No gated push, no version bump, no install, no restart, and no further
 stage** — report every remaining step of the chain `retro`'s durability step names, each marked
-done or outstanding, so no step can go silently missing. A chain reported as a sentence is a chain
+done or outstanding, so no step can go silently missing. Where the full gate ran, its line comes
+first: green with its SHA, or red and the push to `main` blocked on it. A chain reported as a sentence is a chain
 with a step missing; the installed copy diverging from source at the same version number is exactly
 what a prose summary hides.
 

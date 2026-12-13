@@ -153,6 +153,11 @@ commands:
   e2e: <e.g. pnpm exec playwright test>
   lint: <e.g. pnpm lint>
   typecheck: <e.g. pnpm typecheck>
+  # Optional. The project's full gate: the one command its pre-push hook or CI runs before the
+  # shared branch reaches main (cicd-conventions.md, "The local gate and CI run one command").
+  # Set, a sprint that closed a ticket runs it once in a ticketless verify before its tail
+  # (skills/sprint Step 6). It discharges no ticket's qa_level. Absent, no such run happens.
+  full_gate: <e.g. pnpm test:all>
 
 # Optional. An external issue tracker the backlog mirrors to, ONE WAY. The local
 # item stays the source of truth — it carries the FRs, NFR citations, acceptance

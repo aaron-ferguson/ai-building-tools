@@ -173,6 +173,23 @@ twice.
 | `integration` | the above, plus the integration suite across the seams touched |
 | `e2e` | the above, plus the journeys the QA plan names |
 
+**`qa_level` is the floor, and only this pass discharges it.** A ticket closes on evidence produced at
+its declared level in its own pass. No later run — a sprint-end full gate, a pre-push hook, a CI job —
+discharges a ticket's level, and no ticket closes on the promise of one. **At `e2e` the discharge is the
+named journeys, not the suite:** run the narrowest invocation of `commands.e2e` that executes every
+journey the QA plan names (a spec path or a grep filter), record that exact command in the QA evidence,
+and do not run the full e2e suite for the ticket. A QA plan naming no journey runs `commands.e2e` as
+configured, never less. **Above the floor is extra evidence, never a substitute:** where the change
+touches something only a higher level observes (a real database, a change signal, browser layout, a
+multi-device flow), you may also run one slice of that level, recording which slice and why. It
+replaces no declared-level command and does not raise `qa_level`.
+
+**Dispatched with no ticket as `full-gate <sha>`** (`sprint` Step 6), run `config.yml`'s
+`commands.full_gate` once, in a worktree at that SHA (the whole-project gate rule above), stop every
+server it started, and report green or red with the SHA: `stage: verify`, an empty `tickets` array.
+Claim, close and reopen nothing — each ticket closed on its own evidence. On red, name the SHA and the
+failing specs in `escalation` and park one finding naming the failing specs, for a queue sweep to file.
+
 **`verify` and `review` are two levels, not one word for the same thing.** `verify` is *no runner
 applies, but a mechanical check does* — the grep or path check the item names. `review` is *no
 runner and no mechanical check either*, for a repo whose artifact is prose: its checks are judgement,
