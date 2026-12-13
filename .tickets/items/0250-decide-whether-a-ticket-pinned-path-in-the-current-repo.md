@@ -3,7 +3,7 @@ id: "0250"
 title: decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3
 type: chore
 next: design
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 size:
@@ -13,8 +13,8 @@ parent: "0238"
 blocked_by: []
 relates: []
 expects:
-claimed_by:
-claimed_at:
+claimed_by: "4a72"
+claimed_at: 2026-12-13T18:46:32Z
 touches:
 ac_digest:
 ---
