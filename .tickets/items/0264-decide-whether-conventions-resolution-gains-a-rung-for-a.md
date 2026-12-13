@@ -3,7 +3,7 @@ id: "0264"
 title: Decide whether conventions resolution gains a rung for a named working directory
 type: feature
 next: design
-status: waiting
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -68,7 +68,10 @@ The design pass on 2026-12-13 reproduced the gap and narrowed the options. Facts
 
 Nothing else waits on this row. The traitors project resolves by judgement until it is answered.
 
-### What needs you
+### Answered
+2026-12-13, the person: **Option C** — only a project-declared list of `conventions.path` candidates. Their reason: the project is self-contained, and a user can always fork the repo and change it; for the average user a list of acceptable options works well and stays well documented. A design session records this as the decision and writes the criteria.
+
+### What needed you
 Whether a session may resolve conventions from its environment (a named working directory), or only
 from what the project declares. This loosens a deliberate safety stop, which makes it an
 architecture/trust choice that an unattended session does not make.
@@ -139,3 +142,4 @@ Searching the filesystem for a conventions clone, which rung 3 forbids whatever 
 
 - 2026-11-30 queue (findings sweep, tail of run-20261130T062412Z) — Filed from the FINDINGS entry pointing at `.tickets/traitors-0060-retro-proposals.md`, item 5; consumer-reported, unreproduced here. Amend-first test: no open ticket touches conventions resolution, so minted. Routed `design` (trigger 1): the rung's identity test is a decision, and it relaxes a deliberate stop.
 - 2026-12-13 design fdaf (unattended) — Reproduced the gap for a nested layout: `../../ai-building-conventions` resolves to `<parent-of-cloud-home>/ai-building-conventions`, which does not exist. A single-valued `conventions.path` cannot fix that across two layouts. No decision recorded: the choice relaxes rung 3's deliberate stop, which makes it an architecture/trust choice (`coding-conventions.md`, *What Not to Delegate to AI*). It is briefed in `## Waiting on` with Option C recommended.
+- 2026-12-13 the person (answering `## Waiting on`, during sprint run-20261213T182210Z) — **Option C**: resolution reads only a project-declared list of `conventions.path` candidates, never the session's environment. Reason: the project is self-contained and a user can always fork the repo and change it; for the average user a list of acceptable options works well and stays well documented. Row returned to `design ready` so the next design session records the decision and its criteria.
