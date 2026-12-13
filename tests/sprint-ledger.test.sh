@@ -371,6 +371,141 @@ for tf in active_min:--estimate-active elapsed_min:--estimate-elapsed interrupti
   fi
 done
 
+# --- 0260 -- `--no-estimate '<reason>'` records the actuals of a run that logged no estimate -----
+# A sprint that skipped the estimate at scope confirmation once ended with no ledger entry at all,
+# and its measured actuals were lost to every later estimate. The declaration keeps them, and it is
+# a DECLARATION: the omitted-flag refusal above still stands for a record that makes none (AC2,
+# pinned by the AC1/FR8 loop above, which passes no --no-estimate), and nothing here defaults a
+# figure -- an absent estimate reads `absent`, never a number, `0`, or `no prior` (0135, 0253).
+echo "0260 AC1 -- record --no-estimate writes six 'absent' estimates beside the same actuals"
+NE_REASON="resumed without the proposal"
+NE_LEDGER="$FIX/noest-ledger.md"
+cp "$EMPTY" "$NE_LEDGER"
+NE_RC=0
+NE_OUT="$("$TOOL" record --ledger "$NE_LEDGER" --run "$RUNLOG" --transcripts "$FIX/store" \
+  --measurement "$MEAS" --config "$CONF" --no-estimate "$NE_REASON" 2>&1)" || NE_RC=$?
+if [ "$NE_RC" -eq 0 ]; then
+  ok "record --no-estimate with no --estimate-* flag exits 0"
+else
+  bad "0260 AC1 -- record --no-estimate exited $NE_RC: $(printf '%s' "$NE_OUT" | tr '\n' ' ' | cut -c1-200)"
+fi
+NE_BLOCK="$FIX/noest-block"
+awk '/^## sprint /{s=1} s' "$NE_LEDGER" > "$NE_BLOCK" 2>/dev/null || : > "$NE_BLOCK"
+# cells <block file> <figure> -> "estimate|actual|source", each trimmed
+cells() {
+  awk -F'|' -v f="$2" '{ g = $2; gsub(/^ +| +$/, "", g) }
+    g == f { e = $3; a = $4; s = $5; gsub(/^ +| +$/, "", e); gsub(/^ +| +$/, "", a)
+             gsub(/^ +| +$/, "", s); print e "|" a "|" s; exit }' "$1"
+}
+for fig in tickets active_min elapsed_min interruptions tokens usd; do
+  ne_row="$(cells "$NE_BLOCK" "$fig")"
+  if [ -z "$ne_row" ]; then
+    bad "0260 AC1 -- the --no-estimate block has no $fig row"
+    continue
+  fi
+  ne_est="${ne_row%%|*}"; ne_rest="${ne_row#*|}"; ne_act="${ne_rest%%|*}"; ne_src="${ne_rest#*|}"
+  # Red if the Estimate cell holds a number, `0`, or `no prior`: only the exact word passes.
+  if [ "$ne_est" = "absent" ]; then
+    ok "$fig estimate reads 'absent'"
+  else
+    bad "0260 AC1 -- the $fig estimate reads '$ne_est', not 'absent'"
+  fi
+  case "$ne_src" in
+    *"absent — $NE_REASON"*) ok "$fig source carries 'absent — $NE_REASON'" ;;
+    *) bad "0260 AC1 -- the $fig source does not carry the declared reason: $ne_src" ;;
+  esac
+  # The same Actual cell a with-estimate record of the same log wrote ($BLOCK, above).
+  we_row="$(cells "$BLOCK" "$fig")"; we_rest="${we_row#*|}"; we_act="${we_rest%%|*}"
+  if [ -n "$we_act" ] && [ "$ne_act" = "$we_act" ]; then
+    ok "$fig actual matches the with-estimate record ($ne_act)"
+  else
+    bad "0260 AC1 -- the $fig actual is '$ne_act' where the with-estimate record wrote '$we_act'"
+  fi
+done
+
+echo "0260 AC3 -- --no-estimate refuses an --estimate-* flag beside it, and an empty reason"
+# Every estimate flag, the three time ones included: each is a figure the declaration denies.
+for nf in --estimate-tickets --estimate-active --estimate-elapsed --estimate-interruptions \
+          --estimate-tokens --estimate-usd --estimate-source ''; do
+  nr_ledger="$FIX/noest-refuse.md"
+  cp "$EMPTY" "$nr_ledger"
+  if [ -n "$nf" ]; then
+    nr_label="--no-estimate with $nf"
+    set -- --no-estimate "$NE_REASON" "$nf" "$(est_value "$nf")"
+  else
+    nr_label="--no-estimate ''"
+    set -- --no-estimate ''
+  fi
+  NR_RC=0
+  NR_OUT="$("$TOOL" record --ledger "$nr_ledger" --run "$RUNLOG" --transcripts "$FIX/store" \
+    --measurement "$MEAS" --config "$CONF" "$@" 2>&1)" || NR_RC=$?
+  if [ "$NR_RC" -ne 0 ]; then
+    ok "$nr_label exits non-zero"
+  else
+    bad "0260 AC3 -- $nr_label exited 0"
+  fi
+  case "$NR_OUT" in
+    *"--no-estimate"*) ok "and its message names --no-estimate" ;;
+    *) bad "0260 AC3 -- $nr_label refused without naming --no-estimate: $(printf '%s' "$NR_OUT" | tr '\n' ' ' | cut -c1-160)" ;;
+  esac
+  if grep -q '^## sprint ' "$nr_ledger"; then
+    bad "0260 AC3 -- $nr_label appended a sprint block"
+  else
+    ok "and appended no sprint block"
+  fi
+done
+
+# A reason is written into a table cell, so a `|` in it would end the row early and drop the figures
+# after it from every later read: refused like an empty reason, before anything is appended.
+cp "$EMPTY" "$FIX/noest-pipe.md"
+NP_RC=0
+NP_OUT="$("$TOOL" record --ledger "$FIX/noest-pipe.md" --run "$RUNLOG" --transcripts "$FIX/store" \
+  --measurement "$MEAS" --config "$CONF" --no-estimate 'a | b' 2>&1)" || NP_RC=$?
+if [ "$NP_RC" -ne 0 ] && ! grep -q '^## sprint ' "$FIX/noest-pipe.md"; then
+  case "$NP_OUT" in
+    *"--no-estimate"*) ok "a reason holding '|' is refused, naming --no-estimate, and nothing appended" ;;
+    *) bad "0260 -- the '|' refusal does not name --no-estimate: $NP_OUT" ;;
+  esac
+else
+  bad "0260 -- a reason holding '|' was accepted (exit $NP_RC) or appended a block"
+fi
+
+echo "0260 AC4 -- estimate reads a --no-estimate block's actuals like any other"
+# Two blocks with DIFFERENT actuals, so a mean that skipped either one differs from the mean over
+# both: the --no-estimate run stops after its develop gate (USD 10.00, not 16.00).
+MIX_LEDGER="$FIX/mixed-ledger.md"
+{ printf '# Sprint ledger\n\n'; cat "$BLOCK"; } > "$MIX_LEDGER"
+NE_RUN2="$FIX/r-noest.jsonl"
+sed -n '1,4p' "$RUNLOG" | sed 's/"r-fixture"/"r-noest"/' > "$NE_RUN2"
+printf '{"ts":"2026-09-06T11:10:00Z","run":"r-noest","event":"sprint_ended"}\n' >> "$NE_RUN2"
+"$TOOL" record --ledger "$MIX_LEDGER" --run "$NE_RUN2" --transcripts "$FIX/store" \
+  --measurement "$MEAS" --config "$CONF" --no-estimate "$NE_REASON" >/dev/null 2>&1 || true
+MIX_BLOCKS="$(grep -c '^## sprint ' "$MIX_LEDGER" || true)"
+if [ "$MIX_BLOCKS" = "2" ]; then
+  ok "the mixed ledger holds two blocks, one of them --no-estimate"
+else
+  bad "0260 AC4 -- the mixed ledger holds $MIX_BLOCKS blocks, not 2"
+fi
+MIX_EST="$("$TOOL" estimate --ledger "$MIX_LEDGER" --measurement "$MEAS" --config "$CONF" \
+  --tickets 3 --develop-gates 1 --verify-sessions 1 2>&1 || true)"
+# The expected means are computed here from both blocks' own Actual cells, never written as literals.
+for fig in usd tokens elapsed_min active_min; do
+  want="$(awk -F'|' -v f="$fig" '{ g = $2; gsub(/ /, "", g); a = $4; gsub(/ /, "", a) }
+    g == "tickets" { t += a } g == f && a ~ /^[0-9.]+$/ { v += a; n++ }
+    END { if (n == 2 && t > 0) printf "%.4f", v / t * 3 }' "$MIX_LEDGER")"
+  got="$(printf '%s\n' "$MIX_EST" | awk -v f="$fig" '$1=="ESTIMATE" && $2==f {print $3; exit}')"
+  if [ -n "$want" ] && [ -n "$got" ] \
+     && python3 -c "import sys; sys.exit(0 if abs(float('$got') - float('$want')) <= 0.51 else 1)" 2>/dev/null; then
+    ok "$fig estimate $got is the mean over both blocks ($want)"
+  else
+    bad "0260 AC4 -- the $fig estimate is '$got' where both blocks' actuals give '$want'"
+  fi
+done
+case "$(printf '%s\n' "$MIX_EST" | grep '^ESTIMATE  *usd' || true)" in
+  *"LEDGER.md 2 recorded sprint(s)"*) ok "and the label counts two blocks" ;;
+  *) bad "0260 AC4 -- the label does not count two blocks: $(printf '%s\n' "$MIX_EST" | grep '^ESTIMATE  *usd')" ;;
+esac
+
 # --- AC1/FR8 -- `record` REFUSES a failed harvest rather than recording its silence as zero ------
 # harvest() once ran harvest-usage.sh with `check=False`, read only stdout, and returned (0.0, 0)
 # when no TOTAL line matched. So `record` against a transcripts directory that does not exist

@@ -920,7 +920,10 @@ tools/sprint-ledger.sh record --ledger .tickets/LEDGER.md \
 ```
 
 The `--estimate-*` values are the ones the proposal printed and nothing else; re-deriving them here
-scores the estimate against itself. **`record` replaces its own block** — the one headed with this
+scores the estimate against itself. Where the run kept no estimate (resumed or hand-scoped, so
+there is no proposal to read), pass `--no-estimate '<reason>'` in place of every `--estimate-*`
+flag: the actuals are recorded, each estimate reading `absent` with the reason as its source (0260).
+**`record` replaces its own block** — the one headed with this
 run id — and appends only when there is none, so the latest call wins: call it at any halt you see
 coming, a `limit_hit` wait included, and always at the terminal end. It writes one block pairing all six figures, the develop
 gate's observed cost against `config.yml`'s linear prediction for that ticket count, verify cost per
