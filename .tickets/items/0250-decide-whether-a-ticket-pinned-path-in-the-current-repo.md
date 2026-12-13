@@ -2,19 +2,21 @@
 id: "0250"
 title: decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3
 type: chore
-next: queue
-status: in-progress
+next: develop
+status: ready
 qa_level: verify
 close_by: verify
-size:
+size: s
 created: 2026-11-29
 source: split
 parent: "0238"
 blocked_by: []
 relates: []
 expects:
-claimed_by: "ac8a"
-claimed_at: 2026-12-13T18:58:40Z
+  - skills/prototype/SKILL.md
+  - CHANGELOG.md
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=7e6d5f24 AC2=cb8c7548 AC3=20e5bd2f AC4=4187e15c AC5=e53c2814 AC6=9af008aa AC7=484d4d17
 ---
@@ -104,5 +106,8 @@ The slice builds the outcome's FR1 (0238) in `skills/prototype/SKILL.md`, as the
   deleted, because this slice answers it (above). Its FR1 stays as written, and this item's FR1–FR5 and
   AC1–AC7 build it. **Why:** the design step deletes the question once it is answered, but the question
   lives in the outcome file, which this pass does not hold.
+  - **resolved 2026-12-13 queue ac8a: (a), `130cc974`** — re-read 0238 against the source: its `## Open design question` asked exactly the question decided above, and no other open ticket's FRs or ACs read it. Deleted under `./claim 0238` (`5b1add27`), with a dated line in 0238's *Notes & decisions*.
+
+- **2026-12-13 (queue ac8a) — re-specified, routed `next: develop`.** The one sibling consequence is resolved (above); no decision is left open and no person needs to see a surface, so it goes to develop. ACs unchanged, so the `ac_digest:` stamp stands. Filled `size: s` (one prose edit to one skill file plus a CHANGELOG line) and `expects:` (`skills/prototype/SKILL.md`, `CHANGELOG.md`), both left empty by the split.
 
 ## QA evidence
