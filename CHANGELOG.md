@@ -18,6 +18,10 @@ the release session, because only a whole-release view can say it.
 - On Windows, `queue` gives a backlog a `.gitattributes` that keeps its scripts' line endings LF, and this plugin's own checkout does the same.
 - On macOS, `./claim` no longer exits 2 when an item's `expects:` or the `--touches` paths number two or more, and `./reopen` now runs at all: it did not parse under macOS `/bin/sh`, and a reason spanning lines is accepted. A project takes the fix by re-syncing its backlog scripts.
 
+### Did not change
+
+`design`, `develop`, `verify`, `retro`, `sprint`, `prototype`, `./next`, `./close`, `./handoff` and `tools/release` are as they were.
+
 ## 0.9.61 — 2026-12-12
 
 - verify passes a non-final leg of a sliced ticket on its scripted half and defers a person-only AC to the closing verify, instead of holding the whole row at `waiting`.
