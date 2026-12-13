@@ -2,8 +2,8 @@
 id: "0260"
 title: Let sprint-ledger record actuals when the run logged no estimate
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -17,11 +17,12 @@ expects:
   - tools/sprint-ledger.sh
   - tests/sprint-ledger.test.sh
   - skills/sprint/SKILL.md
-claimed_by: "32da"
-claimed_at: 2026-12-13T19:23:48Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=3d0b24c7 AC2=5e7387e3 AC3=67df5292 AC4=7b767a6a
+closed: 2026-12-13
 ---
 
 ## Problem
@@ -38,10 +39,10 @@ entry at all, and its actuals are lost to every later estimate. Seen in a consum
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a run log and transcripts, when `record` runs with `--no-estimate 'resumed without the proposal'` and no `--estimate-*` flag, then it exits 0 and the appended block's six figure rows each read `absent` in the Estimate cell, carry `absent — resumed without the proposal` in the source cell, and hold the same Actual cells a with-estimate record of that log writes. **Red if** any Estimate cell holds a number, `0`, or `no prior` (tests/sprint-ledger.test.sh).
-- [ ] AC2 — Given `record` without `--no-estimate` and with one of `--estimate-tickets`, `--estimate-tokens`, `--estimate-usd`, `--estimate-source` omitted, when it runs, then it exits non-zero naming that flag and appends no sprint block, as before this ticket (tests/sprint-ledger.test.sh).
-- [ ] AC3 — Given `record` with `--no-estimate` plus any `--estimate-*` flag, or with `--no-estimate ''`, when it runs, then it exits non-zero, its message names `--no-estimate`, and it appends no sprint block (tests/sprint-ledger.test.sh).
-- [ ] AC4 — Given a ledger holding one block recorded with an estimate and one recorded with `--no-estimate`, when `estimate` runs, then its per-ticket means equal those computed over both blocks' actuals and its label counts two blocks. **Red if** the `absent` block is skipped (tests/sprint-ledger.test.sh).
+- [x] AC1 — Given a run log and transcripts, when `record` runs with `--no-estimate 'resumed without the proposal'` and no `--estimate-*` flag, then it exits 0 and the appended block's six figure rows each read `absent` in the Estimate cell, carry `absent — resumed without the proposal` in the source cell, and hold the same Actual cells a with-estimate record of that log writes. **Red if** any Estimate cell holds a number, `0`, or `no prior` (tests/sprint-ledger.test.sh).
+- [x] AC2 — Given `record` without `--no-estimate` and with one of `--estimate-tickets`, `--estimate-tokens`, `--estimate-usd`, `--estimate-source` omitted, when it runs, then it exits non-zero naming that flag and appends no sprint block, as before this ticket (tests/sprint-ledger.test.sh).
+- [x] AC3 — Given `record` with `--no-estimate` plus any `--estimate-*` flag, or with `--no-estimate ''`, when it runs, then it exits non-zero, its message names `--no-estimate`, and it appends no sprint block (tests/sprint-ledger.test.sh).
+- [x] AC4 — Given a ledger holding one block recorded with an estimate and one recorded with `--no-estimate`, when `estimate` runs, then its per-ticket means equal those computed over both blocks' actuals and its label counts two blocks. **Red if** the `absent` block is skipped (tests/sprint-ledger.test.sh).
 
 ## QA plan
 

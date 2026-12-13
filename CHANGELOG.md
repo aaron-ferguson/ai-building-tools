@@ -21,6 +21,7 @@ the release session, because only a whole-release view can say it.
 ### Did not change
 
 `design`, `develop`, `verify`, `retro`, `sprint`, `prototype`, `./next`, `./close`, `./handoff` and `tools/release` are as they were.
+- A sprint that kept no estimate can still record its actuals in LEDGER.md: `tools/sprint-ledger.sh record --no-estimate '<reason>'` writes each estimate as `absent` with the reason as its source, and later estimates learn from those actuals. Leaving out an `--estimate-*` flag without that declaration is still refused (0260).
 
 ## 0.9.61 — 2026-12-12
 

@@ -23,7 +23,6 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0260 | Let sprint-ledger record actuals when the run logged no estimate | verify | in-progress |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | develop | ready |  |
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | develop | ready |  |
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | develop | ready |  |
