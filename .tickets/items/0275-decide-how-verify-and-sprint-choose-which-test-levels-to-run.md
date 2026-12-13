@@ -158,3 +158,22 @@ full-suite gate.
   `review:` block. `expects:` gains `skills/queue/templates/config.yml` (FR4). No sibling
   consequence: no other open item's FR or AC changes (searched open items for full-suite and gate
   wording 2026-12-13; 0214's artifact gates are a different mechanism).
+- 2026-12-13 — develop de41: **built** in 8641f621. Where each FR landed:
+  FR1–FR3 → `skills/verify/SKILL.md` Step 2, the paragraph directly under the level table (*`qa_level`
+  is the floor, and only this pass discharges it*). FR5/FR6 verify half → the next paragraph
+  (*Dispatched with no ticket as `full-gate <sha>`*): an invocation form was needed for a ticketless
+  dispatch, and Step 1's "No backlog ticket at all" path already admits a pass that closes nothing.
+  FR5/FR6 supervisor half → `skills/sprint/SKILL.md` Step 6, a paragraph before *The tail is `retro`,
+  and then `queue`*, plus one sentence on the release-checklist paragraph. FR4 →
+  `skills/queue/templates/config.yml` `commands.full_gate`, commented as optional; citation
+  `cicd-conventions.md` *The local gate and CI run one command* re-read and resolves.
+- 2026-12-13 — develop de41: `tests/skill-size.test.sh` touched, not named in `expects:`. verify's
+  SKILL.md grew 49,567 → 51,050 bytes, past its argued-at 45,522 + 5,000 margin, so its reason was
+  re-argued (relocating the full-gate paragraph rejected on (a); the floor rule on every pass's path)
+  and `argued_at` moved with it, per that file's header. First draft of the reason carried figures
+  and `0275`; the guard's no-number check (0035 FR6) red it, so the reason names neither. sprint
+  SKILL.md is 84,175, inside its 87,396 bound. No new guard, per the QA plan and `CLAUDE.md` *Tests*;
+  so no mutation claims are made, run or reasoned.
+- 2026-12-13 — develop de41: checked, not changed: `skills/sprint/outcome.schema.json` `tickets` has
+  no `minItems` and is described "Empty for a stage that holds no row" (read); `.tickets/close`
+  untouched. Whole suite 52/52 green at 8641f621, `git status` clean before the run.
