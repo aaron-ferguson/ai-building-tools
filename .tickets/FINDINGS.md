@@ -53,3 +53,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
+- 2026-12-13 — sprint run-20261213T205406Z: supervisor ran 10.3 turns/cycle against a budget of 3. Two extra turns came from a harness Stop hook demanding a push of a stage's claim commit while that stage was still running (the supervisor's turn ends after dispatch, the stage commits its claim, the hook fires). Step 4 only pushes after an outcome; pushing claim commits inside the waiter would avoid those turns.
