@@ -173,3 +173,28 @@ full-suite gate.
 - 2026-12-13 — develop de41: checked, not changed: `skills/sprint/outcome.schema.json` `tickets` has
   no `minItems` and is described "Empty for a stage that holds no row" (read); `.tickets/close`
   untouched. Whole suite 52/52 green at 8641f621, `git status` clean before the run.
+
+## QA evidence
+
+verify 289a, 2026-12-13, at b3b78d6a (build 8641f621). `qa_level: verify`.
+Conventions: ../ai-building-conventions
+Commands run, verbatim: `tests/item-ac-form.test.sh`; `for t in tests/*.test.sh; do "$t" > /dev/null 2>&1 && echo "PASS $t" || echo "FAIL $t"; done` (the configured `unit_by_file` form, so every file reports).
+Copy executed: the installed skill 0.9.62 ran this pass; the repo copy at 8641f621 is the one that was checked.
+`./next --ac-digest 0275 --check`: `0275: ac_digest matches`.
+Dirty set at Step 2: empty. At the verdict it held only this pass's own scratch output directory, which was removed. Intersection with the evidence set: empty, so not advisory.
+
+| Row | How checked | Result |
+|---|---|---|
+| AC1 | Walked `skills/verify/SKILL.md` Step 2: the table's `e2e` row is "the above, plus the journeys the QA plan names" (cumulative: lint, typecheck, unit, integration as configured), and the floor paragraph says to run the narrowest `commands.e2e` invocation that executes every named journey, record that exact command, and not run the full e2e suite for the ticket. With no journey named, `commands.e2e` runs as configured, never less. No other line in the file requires the full e2e suite per ticket. The unit row's "never a substitute set of files" is scoped to `unit`. | one reading, pass |
+| AC2 | Same paragraph: "No later run — a sprint-end full gate, a pre-push hook, a CI job — discharges a ticket's level, and no ticket closes on the promise of one." | pass |
+| AC3 | Same paragraph: one slice of a higher level is allowed where only that level observes the change (browser layout is named), recorded with which slice and why; it "replaces no declared-level command and does not raise `qa_level`"; closing rests on "evidence produced at its declared level in its own pass". | pass |
+| AC4 | `skills/sprint/SKILL.md` Step 6, new paragraph: "exactly one ticketless `verify`" after the last scope ticket and before the tail (or before stopping when no tail is due), at the work branch's head SHA, in a worktree; "Never one per ticket, and none with the key absent or nothing closed." The verify half (Step 2, *Dispatched with no ticket as `full-gate <sha>`*) runs `commands.full_gate` once in a worktree at that SHA. | pass |
+| AC5 | Sprint paragraph: "A red reopens nothing"; escalation names the SHA and the failing specs; the release checklist marks the push to `main` outstanding and blocked. The release-checklist paragraph adds that the full gate's line comes first: "red and the push to `main` blocked on it". No reading shows the push as unblocked on a red. | pass |
+| AC6 | `skills/queue/templates/config.yml` `commands:` holds `full_gate`, commented "Optional", described as "the one command its pre-push hook or CI runs before the shared branch reaches main". Citation `cicd-conventions.md` *The local gate and CI run one command* resolves (line 20). | pass |
+| AC7 | `tests/item-ac-form.test.sh`: `8 passed, 0 failed`, exit 0. Whole suite per file: 52 lines `PASS`, 0 `FAIL` (`grep -c PASS` = 52). Mutation: `tests/skill-size.test.sh` verify bound reverted 51050 → 45522 gave `FAIL skills/verify/SKILL.md is 51050 bytes, 5528 past the 45522 bytes …` / `44 passed, 1 failed`. Restored by path (`git diff --quiet` clean), then the control run gave `45 passed, 0 failed`. | pass |
+| QA plan: schema | `skills/sprint/outcome.schema.json` is unchanged since 5d1f58ac. `tickets` has no `minItems`, so an empty array is valid for a ticketless outcome. | pass |
+| QA plan: close | `.tickets/close` is unchanged since 5d1f58ac. | pass |
+| NFRs | None declared. No auth, data, logging or UI surface is touched. Newly reachable: the ticketless `full-gate <sha>` invocation. It claims, closes and reopens nothing, and it runs in a worktree, so it adds no destructive route. Always-on core rules checked against the diff: no company material, and paths are repo-relative. | pass |
+
+ACs 1–6 are reviewer walks through prose, with no guard by design (`CLAUDE.md` *Tests*). So no mutation applies to them, and they rest on the reading recorded above.
+Minor wording note, not a failure: sprint's "Every escalation names the ticket" (Step 2) predates a ticketless escalation. The full-gate escalation names a SHA instead.
