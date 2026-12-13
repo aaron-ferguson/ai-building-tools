@@ -1140,7 +1140,8 @@ root. Three things it cannot say, because they are specific to a run rather than
 it: the item's path from the repo root, with `:<line>` of the AC where an AC is named —
 `.tickets/items/0032-stop-the-monte-carlo-odds-tests-timing-out.md:57` for 0032 AC2 — which
 the terminal opens on a click. A bare id sends the person searching for the file to read the
-criterion the report is asking them to judge (the user's request, 2026-10-10).
+criterion the report is asking them to judge (the user's request, 2026-10-10). The supervisor's
+status and notification lines name tickets the same way, and every other repo file it mentions too.
 
 **The supervisor parks findings about its own tooling with `./park`, before the hand-off
 line.** Every other stage parks what surprised it; this run is no different. An escalation about
