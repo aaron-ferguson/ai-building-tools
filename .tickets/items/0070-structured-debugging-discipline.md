@@ -13,7 +13,7 @@ blocked_by: []
 relates: ["0069"]
 expects:
   - skills/develop/SKILL.md
-  - references/DIAGNOSING.md
+  - references/DIAGNOSING.md  # new
 claimed_by:
 claimed_at:
 touches:
@@ -159,3 +159,4 @@ anywhere, and `/develop`'s single line for bugs assumes the hard part is already
     at this pass (2026-12-13), so AC7's green is a build-time check, not a pre-existing red. Every
     criterion line re-read against the `- [ ] ACn — ` form by hand, since
     `tests/item-ac-form.test.sh` skips rows at `next: design`.
+- **2026-12-13 (queue) — `expects:` repaired, contract unchanged.** `./next --drift` reported a path that exists nowhere; FR1 names `references/DIAGNOSING.md` as a new reference file, so that entry is marked `# new`. ACs untouched, so the `ac_digest:` value is unchanged; the commit goes through `./capture --restamp`, the scripted commit for an unclaimed item's edit.
