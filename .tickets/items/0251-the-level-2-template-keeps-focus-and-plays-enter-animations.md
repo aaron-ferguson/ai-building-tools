@@ -2,21 +2,24 @@
 id: "0251"
 title: the level-2 template keeps focus and plays enter animations once (0208)
 type: chore
-next: design
-status: in-progress
+next: develop
+status: ready
 qa_level: verify
 close_by: verify
-size:
+size: s
 created: 2026-11-29
 source: split
 parent: "0238"
 blocked_by: []
 relates: []
 expects:
-claimed_by: "c0e1"
-claimed_at: 2026-12-13T18:46:54Z
+  - skills/prototype/assets/prototype-template.html
+  - skills/prototype/SKILL.md
+  - tests/prototype-template-render.test.sh # new
+claimed_by:
+claimed_at:
 touches:
-ac_digest:
+ac_digest: AC1=8564245c AC2=f0cc5704 AC3=60450131 AC4=f26f84a5 AC5=503d98b6 AC6=3f9a01cb
 ---
 
 ## Outcome
@@ -25,14 +28,102 @@ Slice S2 of 0238. The outcome, the problem and the NFRs belong to the outcome: [
 
 ## Functional requirements
 
-None of its own: the FRs it builds belong to the outcome.
+The outcome's FR1 is S1's (0250). This slice's own, from the design pass of 2026-12-13:
+
+- FR1 — `render()` in `skills/prototype/assets/prototype-template.html` keeps keyboard focus across a
+  re-render of the same view. Before it clears `#main`, it records the focused element's `data-key`
+  and, for a text field, its selection range. After it rebuilds, it focuses the element carrying the
+  same `data-key` and restores the range. When no element carries that key, focus goes to the view's
+  `h1`, which takes `tabindex="-1"`. Focus never falls to `<body>`.
+- FR2 — The view's enter animation plays once per view. `render()` compares a view key
+  (`state.view` plus `state.itemId`) with the key it rendered last. It puts the animation class on
+  the new `.view` node only when the key differs. The CSS runs the `fade` keyframes on that class,
+  not on bare `.view`. When the view changes, focus moves to the new view's `h1` (FR1's fallback),
+  following `accessibility-conventions.md` → *Keyboard and Focus*: "Route changes move focus to a
+  sensible landmark".
+- FR3 — The template ships a working layer (modal or sheet) built on its existing
+  `.modal-backdrop` / `.modal-box` primitive, driven from `state` (`state.layer`) so `render()` draws
+  it. Opening it plays its enter animation once, and moves focus into the layer, to its first
+  focusable control, on the open only. A re-render while it is open keeps focus by FR1 and does not
+  replay the animation. Tab and Shift+Tab stay inside the layer. Escape and the close control close
+  it, and focus goes back to the control that opened it. The reference detail view opens one,
+  containing a stepper (a −/+ pair around a count) whose clicks mutate `db` and call `render()`.
+  That is 0208's failing case, kept in the template as a worked example.
+- FR4 — The template's reference markup puts a `data-key` on every control a re-render must keep
+  focus on. `skills/prototype/SKILL.md`'s level-2 bullet about "mutate `db` in the handler and call
+  `render()`" adds one sentence: give such controls a stable `data-key`, and open layers through
+  `state.layer`. That bullet is in the level-2 section, away from the configuration table and
+  level-3 section that S1 (0250) edits.
+- FR5 — A behaviour test, `tests/prototype-template-render.test.sh`, loads a copy of the template in
+  headless Chrome with an injected probe and checks FR1–FR3 against the probe's output. It carries
+  the announce-on-abort block. With no headless Chrome on the machine, it prints a `SKIP` line naming
+  the missing browser and counts the run as skipped, not passed. It greps no prose.
 
 ## Acceptance criteria
 
-None yet: this slice is unspecified, and design writes them.
+- [ ] AC1 — Given the template on its detail view with focus on the "Mark Active" button, when the button is clicked and `render()` runs, then `document.activeElement` is the rebuilt button with the same `data-key`, not `<body>`.
+- [ ] AC2 — Given a re-render that keeps `state.view` and `state.itemId` unchanged, when it completes, then the new `.view` node carries no animation (computed `animation-name` is `none`). Given a `navTo` to a different view, then the new `.view` node runs `fade` and focus is on its `h1`.
+- [ ] AC3 — Given the reference layer is open with focus on its stepper's "+", when "+" is clicked three times, then the count reads three higher, focus is still on "+", and the layer's enter animation does not run again after the first open.
+- [ ] AC4 — Given the reference layer is open, when Tab is pressed from its last focusable control, then focus moves to its first one. When Escape is pressed, the layer closes and focus is on the control that opened it.
+- [ ] AC5 — Given a machine with headless Chrome, when `tests/prototype-template-render.test.sh` runs against the template as built, then it passes and its tally covers AC1–AC4. Given the template with FR1's focus restore removed, then it reds. Given no Chrome, then it prints `SKIP` and does not count a pass.
+- [ ] AC6 — Given `skills/prototype/SKILL.md` after the change, when its level-2 section is read, then the `render()` bullet tells the builder to give focus-holding controls a stable `data-key` and to open layers through `state.layer`. The configuration table and level-3 section are unchanged by this slice.
 
 ## Notes & decisions
 
 - Split from 0238 on 2026-11-29 (`./capture --split`). Its notes and QA evidence from before the split stay in the outcome.
+
+### Design — 2026-12-13, design c0e1
+
+**Question, sharpened.** The slice came with no *Open design question*. 0238 carried only its
+evidence: quantum-catan 0014's `sheetFresh` one-shot flag, focus restore by `data-key`, and autofocus
+only when a layer opens. So the question became: should the template keep its wipe-and-rebuild
+`render()` and gain focus restore plus a one-shot enter animation? Or should it stop rebuilding
+(targeted updates or DOM diffing)? Or should it only document the pattern in `SKILL.md`?
+
+**Observed, 2026-12-13.** I loaded a copy of the template at HEAD in headless Chrome
+(`google-chrome --headless=new --dump-dom` with an injected probe), opened the detail view, focused
+`#act` and clicked it. Result: focus `act -> BODY`, and the new `.view` node's computed
+`animation-name` was `fade`. That confirms both defects in this repo's own template, not only in the
+quantum-catan copy. The reason is in the code: `render()` sets `#main.innerHTML = ''`
+(`skills/prototype/assets/prototype-template.html:339`), and `.view` runs `fade` unconditionally
+(`skills/prototype/assets/prototype-template.html:76`). The template ships `.modal-backdrop` CSS
+(lines 176–180) but no modal behaviour. That is why 0208's case (a sheet with steppers) had nothing
+in the template to start from.
+
+**Decision: keep wipe-and-rebuild, and add focus restore by `data-key`, a view-key gate on the
+enter animation, and a state-driven layer helper** (FR1–FR5).
+
+**Rejected:**
+- *Targeted updates or a DOM differ.* This would win only if builders needed partial updates for
+  speed, and no finding says so. It would break the one contract `skills/prototype/SKILL.md` teaches
+  (mutate `db`, call `render()`). It would also add a dependency, or a hand-rolled differ, to a
+  throwaway file.
+- *Document only.* Every builder would re-invent the fix, which is what quantum-catan 0014 had to
+  do. And focus loss is an accessibility defect (`accessibility-conventions.md` → *Keyboard and
+  Focus*: focus moves into a modal, is trapped, and returns). A template that ships the bug by
+  default fails the standard every time someone forgets the note.
+- *Native `<dialog>` with `showModal()` for the layer.* Prior art decides this one: the template
+  already ships `.modal-backdrop`, and `SKILL.md` tells builders to reuse it. A `<dialog>` that
+  `render()` wipes would also lose its open state on every rebuild, which is the very defect being
+  fixed. `unverified — that current browsers return focus to the opener when a <dialog> closes —
+  model knowledge, not checked 2026-12-13; does not change the answer, because prior art and the
+  wipe rule decide against <dialog> either way`.
+
+**Trade-off accepted.** Focus survives only on controls the builder has given a `data-key`. A
+control without one loses focus to the view's `h1`, not to `<body>`. That is a sensible landmark,
+but it is still a jump. The FR4 sentence and the keyed reference markup are what keep builders from
+forgetting.
+
+**Criteria accounting.** The slice arrived unspecified, so FR1–FR5 and AC1–AC6 are all new. The
+outcome's FR1 is S1's and is untouched. **`qa_level: verify` stays.** The mechanical check is named
+(AC5's test plus the headless probe). No runner from the pyramid applies to an HTML asset, since the
+suite is shell scripts. **`close_by: verify` stays**, because AC6 needs an independent read. Size:
+`s`, one develop leg. FR1–FR4 are about 60 lines of the template's script and CSS plus one sentence
+in `SKILL.md`, and FR5 is one test file, so no split is requested.
+
+**Sibling consequences: none.** S1 (0250) is held by design token `4a72` at the time of this pass,
+and nothing here changes what it must say. The two slices share `skills/prototype/SKILL.md` but in
+different sections (FR4, AC6). That is a file-scope overlap for `develop`'s claim to see through
+`expects:`, not a sibling consequence.
 
 ## QA evidence
