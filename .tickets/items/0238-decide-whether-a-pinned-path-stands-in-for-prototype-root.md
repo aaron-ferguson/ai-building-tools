@@ -3,7 +3,7 @@ id: "0238"
 title: Make prototype levels 2 and 3 work inside a consuming project
 type: chore
 next:
-status: active
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,8 +17,8 @@ expects:
   - skills/prototype/SKILL.md
   - skills/prototype/assets/prototype-template.html
 ac_digest:
-claimed_by:
-claimed_at:
+claimed_by: "c52e"
+claimed_at: 2026-12-13T18:58:33Z
 touches:
 slice:
 ---
