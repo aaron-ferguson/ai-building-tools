@@ -29,7 +29,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | develop | ready |  |
 | 0070 | Add a structured, feedback-loop-first debugging discipline | develop | ready |  |
 | 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | develop | ready |  |
-| 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | in-progress |  |
+| 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | waiting |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
 the graph rather than this cache. Everything that *writes* it is governed by `CONCURRENCY.md` in
