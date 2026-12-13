@@ -23,6 +23,7 @@ touches:
   - skills/verify/SKILL.md
   - skills/sprint/SKILL.md
   - skills/queue/templates/config.yml
+  - tests/skill-size.test.sh
 slice:
 ac_digest: AC1=f74b88a6 AC2=7f3aac07 AC3=61238309 AC4=09fac94a AC5=c79c0c2a AC6=31815eb2 AC7=f934cc56
 ---
