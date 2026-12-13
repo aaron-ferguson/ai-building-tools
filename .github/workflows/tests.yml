@@ -1,0 +1,61 @@
+name: tests
+
+# The scripts run wherever a session does, so the suite runs on all three. A Windows session runs
+# them under Git Bash, which is what `shell: bash` is on the Windows runner.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Set git identity and line endings
+        run: |
+          git config --global core.autocrlf false
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          git config --global init.defaultBranch main
+      - uses: actions/checkout@v4
+        with:
+          path: ai-building-tools
+          fetch-depth: 0
+      # The suite reads the conventions from the sibling checkout named in .tickets/config.yml.
+      - uses: actions/checkout@v4
+        with:
+          repository: aaron-ferguson/ai-building-conventions
+          path: ai-building-conventions
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Make python3 resolve
+        run: |
+          if ! python3 -c '' 2>/dev/null; then
+            mkdir -p "$HOME/bin"
+            printf '#!/bin/sh\nexec python "$@"\n' > "$HOME/bin/python3"
+            chmod +x "$HOME/bin/python3"
+            echo "$HOME/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Run every suite
+        working-directory: ai-building-tools
+        run: |
+          red=""
+          for t in tests/*.test.sh; do
+            "$t" > "$RUNNER_TEMP/out" 2>&1 < /dev/null || {
+              red="$red $t"
+              echo "::group::$t is red"; tail -60 "$RUNNER_TEMP/out"; echo "::endgroup::"
+            }
+          done
+          [ -z "$red" ] || { echo "red:$red"; exit 1; }

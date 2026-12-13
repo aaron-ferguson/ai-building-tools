@@ -943,7 +943,12 @@ else
           'Return a minimal valid stage outcome: stage "retro", empty arrays for commits and tickets, 0 for cost_usd and findings_parked, null for conventions_resolved and escalation.' \
           < /dev/null 2>/dev/null || true)"
   printf '%s' "$got" > "$FIX/probe-got.json"
-  if valid "$FIX/probe-got.json"; then
+  # A CLI that is installed but not signed in cannot dispatch, like one that is absent.
+  if printf '%s' "$got" | grep -qiE 'failed to authenticate|not logged in|please run .?/login'; then
+    skip "AC22 — \`claude\` is not signed in; the nested-dispatch premise under AC1 is UNVERIFIED in this run"
+  elif [ -z "$got" ] && ! claude auth status >/dev/null 2>&1; then
+    skip "AC22 — \`claude\` is not signed in; the nested-dispatch premise under AC1 is UNVERIFIED in this run"
+  elif valid "$FIX/probe-got.json"; then
     ok "a nested claude -p returned a schema-valid outcome using the real schema file"
   else
     bad "AC22 — the probe did not return a schema-valid outcome; either the schema file is broken or the CLI cannot dispatch on this host. Got: $got"

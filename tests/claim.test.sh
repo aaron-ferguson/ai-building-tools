@@ -44,8 +44,28 @@ FAIL=0
 FIX=""
 
 cleanup() { [ -n "$FIX" ] && rm -rf "$FIX" "$FIX.wt"; return 0; }
-trap 'announce_abort cleanup' EXIT
-trap cleanup INT TERM
+cleanup_all() { cleanup; rm -rf "$SHIM"; }
+trap 'announce_abort cleanup_all' EXIT
+trap cleanup_all INT TERM
+
+# macOS awk refuses a line break in a `-v` value; Linux awk accepts it, so a Linux run alone cannot
+# see the defect. This stand-in refuses it everywhere, then runs the real awk.
+SHIM="$(mktemp -d)"
+cat > "$SHIM/awk" <<SHIM
+#!/bin/sh
+NL='
+'
+prev=""
+for a in "\$@"; do
+  if [ "\$prev" = "-v" ]; then
+    case "\$a" in *"\$NL"*) echo "awk: newline in string" >&2; exit 2 ;; esac
+  fi
+  prev="\$a"
+done
+exec "$(command -v awk)" "\$@"
+SHIM
+chmod +x "$SHIM/awk"
+PATH="$SHIM:$PATH"
 
 # --- fixture ----------------------------------------------------------------------------------
 # $1 header row, $2 separator row, $3 the single data row, $4 the id that row carries, $5 the
@@ -1256,6 +1276,22 @@ out="$(run_claim 0284)" && rc=0 || rc=$?
 assert_rc "exits 0 — a report, not a refusal" "$rc" 0 "$out"
 assert_contains "the overlap names src/x.js and its holder" "$out" 'COLLIDES  0284 | src/x.js — held by 0283 [hh11]'
 assert_not_contains "the comment's words are not read as a path" "$out" 'src/x.js transient'
+
+echo "two or more paths reach awk on macOS: claim seeds them and re-scopes to them"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0290 | Two paths | develop | ready | 0000 |' 0290 'expects:
+  - src/one.ts
+  - src/two.ts'
+out="$(run_claim 0290)" && rc=0 || rc=$?
+assert_rc "claim exits 0" "$rc" 0 "$out"
+assert_contains "touches: holds both expects: paths" "$(cat "$FIX/.tickets/items/0290-fixture.md")" 'touches:
+  - src/one.ts
+  - src/two.ts'
+assert_not_contains "awk was never handed a line break" "$out" 'newline in string'
+out="$(cd "$FIX" && .tickets/claim 0290 tok0 --touches src/three.ts src/four.ts 2>&1)" && rc=0 || rc=$?
+assert_rc "the holder's re-scope exits 0" "$rc" 0 "$out"
+assert_contains "touches: holds both new paths" "$(cat "$FIX/.tickets/items/0290-fixture.md")" 'touches:
+  - src/three.ts
+  - src/four.ts'
 
 echo "$PASS passed, $FAIL failed"
 TALLIED=1

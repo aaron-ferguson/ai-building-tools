@@ -45,8 +45,28 @@ FAIL=0
 FIX=""
 
 cleanup() { [ -n "$FIX" ] && rm -rf "$FIX"; return 0; }
-trap 'announce_abort cleanup' EXIT
-trap cleanup INT TERM
+cleanup_all() { cleanup; rm -rf "$SHIM"; }
+trap 'announce_abort cleanup_all' EXIT
+trap cleanup_all INT TERM
+
+# macOS awk refuses a line break in a `-v` value; Linux awk accepts it, so a Linux run alone cannot
+# see the defect. This stand-in refuses it everywhere, then runs the real awk.
+SHIM="$(mktemp -d)"
+cat > "$SHIM/awk" <<SHIM
+#!/bin/sh
+NL='
+'
+prev=""
+for a in "\$@"; do
+  if [ "\$prev" = "-v" ]; then
+    case "\$a" in *"\$NL"*) echo "awk: newline in string" >&2; exit 2 ;; esac
+  fi
+  prev="\$a"
+done
+exec "$(command -v awk)" "\$@"
+SHIM
+chmod +x "$SHIM/awk"
+PATH="$SHIM:$PATH"
 
 # --- assertions -------------------------------------------------------------------------------
 # The shape tests/handoff.test.sh carries: every assertion reports what it matched against, always
@@ -623,8 +643,8 @@ grep -q '^| 0011 |' "$FIX/.tickets/DONE.md" && bad "and the slice's" || ok "and 
 # --- 0243 S3: waiting has a scripted exit (FR22), and a waiting slice parks no sibling (FR6) -----
 echo "0243 AC12 — a waiting slice parks no sibling, and ./reopen --resume is its exit"
 sl_fixture design develop
-sed -i 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0011-slice.md"
-sed -i 's/^| 0010 | Outcome | design | ready |/| 0010 | Outcome | design | waiting |/' "$FIX/.tickets/QUEUE.md"
+sed -i.bak 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0011-slice.md" && rm "$FIX/.tickets/items/0011-slice.md.bak"
+sed -i.bak 's/^| 0010 | Outcome | design | ready |/| 0010 | Outcome | design | waiting |/' "$FIX/.tickets/QUEUE.md" && rm "$FIX/.tickets/QUEUE.md.bak"
 git -C "$FIX" commit -qam "0011 waits"
 sl_run next develop
 sl_is "./next develop offers 0012 beside the waiting 0011" "$(sl_out | grep '^TAKE' | cut -c1-14)" "TAKE      0012"
@@ -645,8 +665,8 @@ sl_is "and changes nothing" "$(sl_commits)|$(sl_sum 0011)|$(cksum < "$FIX/.ticke
 
 echo "0243 FR22 — --resume is for any ticket, and takes the stage it is given"
 sl_fixture develop develop
-sed -i 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0020-slice.md"
-sed -i 's/^| 0020 | Plain | develop | ready |/| 0020 | Plain | develop | waiting |/' "$FIX/.tickets/QUEUE.md"
+sed -i.bak 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0020-slice.md" && rm "$FIX/.tickets/items/0020-slice.md.bak"
+sed -i.bak 's/^| 0020 | Plain | develop | ready |/| 0020 | Plain | develop | waiting |/' "$FIX/.tickets/QUEUE.md" && rm "$FIX/.tickets/QUEUE.md.bak"
 git -C "$FIX" commit -qam "0020 waits"
 sl_run reopen 0020 --resume design && sl_rc=0 || sl_rc=$?
 sl_is "an unsliced ticket resumes at the stage given" "$sl_rc|$(sl_fm 0020 next)|$(sl_fm 0020 status)" "0|design|ready"
@@ -655,6 +675,15 @@ sl_run reopen 0020 --resume nowhere && sl_rc=0 || sl_rc=$?
 [ "$sl_rc" -ne 0 ] && ok "a stage that is not one is refused" || bad "a stage that is not one is refused"
 
 echo
+echo "a reason holding a line break is recorded, on macOS awk too"
+scaffold '| 0102 | Another row | develop | ready |  |'
+commit_fixture
+out="$(run_reopen 0101 top 'first line of the reason
+second line of the reason')" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_contains "both lines are in the item" "$(cat "$(BL)/items/0101-fixture.md")" 'first line of the reason
+second line of the reason'
+
 echo "reopen: $PASS passed, $FAIL failed"
 TALLIED=1
 [ "$FAIL" -eq 0 ]

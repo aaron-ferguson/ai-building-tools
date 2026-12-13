@@ -30,10 +30,10 @@ trap announce_abort EXIT
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 TOOL="$ROOT/skills/sprint/preflight"
 WORK="$(mktemp -d)"
-trap 'announce_abort rm -rf "$WORK"' EXIT
-
 PASS=0
 FAIL=0
+trap 'announce_abort rm -rf "$WORK"' EXIT
+
 ok()  { PASS=$((PASS+1)); printf '  ok   %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
 check() { if eval "$2"; then ok "$1"; else bad "$1"; printf '%s\n' "$OUT" | sed 's/^/         | /'; fi; }

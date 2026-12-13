@@ -29,6 +29,9 @@ announce_abort() {
   exit "$abort_status"
 }
 trap announce_abort EXIT
+
+# `sed -i` takes a different argument on BSD and GNU sed, so edit through a temporary file.
+sed_i() { for _f; do :; done; sed "$@" > "$_f.tmp" && cat "$_f.tmp" > "$_f" && rm "$_f.tmp"; }
 # copy-begin: saw-prefix
 # A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
 saw()         { printf '%s\n' "$1" | sed '1s/^/         saw: /; 1!s/^/              /'; }
@@ -167,7 +170,7 @@ assert_eq "./next --drift reports nothing afterwards" "$drc $(grep -c '^DRIFT' "
 echo "FR8 — a waiting item keeps its status: a person clears waiting, never a script"
 fresh
 item_md 0007 Seven design waiting '["0004"]' > "$(BL)/items/0007-seven.md"
-sed -i 's/^| 0007 | Seven | design | blocked |/| 0007 | Seven | design | waiting |/' "$(BL)/QUEUE.md"
+sed_i 's/^| 0007 | Seven | design | blocked |/| 0007 | Seven | design | waiting |/' "$(BL)/QUEUE.md"
 git -C "$FIX/repo" commit -q -am "0007 waiting"
 run 0004 "not doing it"
 assert_eq "0007's blocked_by: is empty" "$(fm 0007 blocked_by)" '[]'
@@ -178,8 +181,9 @@ assert_eq "./next --drift reports nothing afterwards" "$drc $(grep -c '^DRIFT' "
 echo "FR8 — the absorbing item never names itself, and a block-form list is read"
 fresh
 item_md 0006 Six develop blocked '' > "$(BL)/items/0006-six.md"
-sed -i 's/^blocked_by: $/blocked_by:\n  - "0004"/' "$(BL)/items/0006-six.md"
-sed -i 's/^| 0006 | Six | develop | ready |/| 0006 | Six | develop | blocked |/' "$(BL)/QUEUE.md"
+sed_i 's/^blocked_by: $/blocked_by:\
+  - "0004"/' "$(BL)/items/0006-six.md"
+sed_i 's/^| 0006 | Six | develop | ready |/| 0006 | Six | develop | blocked |/' "$(BL)/QUEUE.md"
 git -C "$FIX/repo" commit -q -am "0006 blocked by 0004"
 run 0004 "merged" --into 0006
 assert_eq "exits 0" "$RC" 0
@@ -196,7 +200,7 @@ assert_eq "0005 names 0006 once" "$(fm 0005 blocked_by)" '["0006"]'
 
 echo "FR8 — an item with no row is withdrawn, and says so"
 fresh
-sed -i '/^| 0004 /d' "$(BL)/QUEUE.md"
+sed_i '/^| 0004 /d' "$(BL)/QUEUE.md"
 git -C "$FIX/repo" commit -q -am "0004 has no row"
 run 0004 "a project"
 assert_eq "exits 0" "$RC" 0

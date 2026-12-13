@@ -166,6 +166,11 @@ markdown, the backlog is text, and the scripts under `.tickets/` and the guards 
 are POSIX `sh` with `grep`, `awk` and `python3` — all of which a machine running Claude Code
 already has.
 
+**macOS, Linux and Windows are all supported; on Windows the scripts run under Git Bash** (Git for
+Windows), not PowerShell or `cmd`, and need `python3` on its PATH. Keep the backlog's line endings
+LF: `queue` writes a `.gitattributes` there for that. `.github/workflows/tests.yml` runs every suite
+on all three.
+
 **`/sprint` is the exception, and it is a real dependency: it requires the `claude` CLI on
 PATH**, authenticated, and able to be dispatched from inside the session doing the supervising. It
 drives the loop by launching each stage as its own `claude -p` subprocess, so there is no fallback
