@@ -3,7 +3,7 @@ id: "0214"
 title: Add a profile-declared gate that a stage refuses to pass without its artifact
 type: feature
 next: design
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -14,8 +14,8 @@ parent:
 blocked_by: []
 relates: ["0100", "0101"]
 expects: skills/queue/SKILL.md, skills/queue/templates/item.md, skills/queue/templates/close, skills/develop/SKILL.md, skills/verify/SKILL.md, references/CONVENTIONS.md, references/TRACKER.md, tests/
-claimed_by:
-claimed_at:
+claimed_by: "1727"
+claimed_at: 2026-12-13T18:48:29Z
 touches:
 ---
 
