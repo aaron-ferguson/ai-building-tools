@@ -3,7 +3,7 @@ id: "0251"
 title: the level-2 template keeps focus and plays enter animations once (0208)
 type: chore
 next: design
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 size:
@@ -13,8 +13,8 @@ parent: "0238"
 blocked_by: []
 relates: []
 expects:
-claimed_by:
-claimed_at:
+claimed_by: "c0e1"
+claimed_at: 2026-12-13T18:46:54Z
 touches:
 ac_digest:
 ---
