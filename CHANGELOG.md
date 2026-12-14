@@ -16,6 +16,10 @@ the release session, because only a whole-release view can say it.
 
 - verify treats a ticket's qa_level as a floor only its own pass discharges: at e2e it runs just the QA plan's named journeys, and a sprint whose config sets commands.full_gate runs that full gate once in a ticketless verify before its tail, escalating a red and blocking the push to main without reopening any ticket (0275).
 
+### Did not change
+
+`design`, `develop`, `retro`, `prototype`, `queue`'s skill text, and every backlog script (`./next`, `./claim`, `./close`, `./handoff`, `./park`, `./rank`, `./reopen`, `./withdraw`) are as they were; `queue`'s `config.yml` template gains only the optional `commands.full_gate` key.
+
 ## 0.9.63 — 2026-12-13
 
 - On Windows, `./migrate` can move a legacy backlog to `.tickets/`, and the sprint ledger can run `harvest-usage.sh`; both failed there.
