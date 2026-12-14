@@ -116,10 +116,11 @@ carries no model field, and each assistant turn of the transcript carries `messa
 # resolve-run-model
 python3 - "$RUN_PROBE_UUID" <<'PY'
 import glob, json, os, sys
+sys.stdout.reconfigure(newline="\n")
 paths = glob.glob(os.path.expanduser("~/.claude/projects/*/" + sys.argv[1] + ".jsonl"))
 models = set()
 for path in paths:
-    for line in open(path):
+    for line in open(path, encoding="utf-8"):
         msg = json.loads(line).get("message")
         # "<synthetic>" marks a turn the CLI wrote itself, such as an API error; no model answered it.
         if isinstance(msg, dict) and msg.get("role") == "assistant" and msg.get("model") not in (None, "<synthetic>"):
@@ -497,8 +498,9 @@ backlog directory*).
 # design-windows: every design session this run dispatched, open until its outcome is logged
 python3 -c '
 import json, sys
+sys.stdout.reconfigure(newline="\n")
 state = {}
-for line in open(sys.argv[1]):
+for line in open(sys.argv[1], encoding="utf-8"):
     try:
         e = json.loads(line)
     except ValueError:
@@ -782,8 +784,9 @@ The read, which fails on a dispatch that carries none rather than reporting one 
 # model-per-session
 python3 - "$RUN_LOG" <<'PY'
 import json, sys
+sys.stdout.reconfigure(newline="\n")
 missing = []
-for line in open(sys.argv[1]):
+for line in open(sys.argv[1], encoding="utf-8"):
     event = json.loads(line)
     if event.get("event") != "dispatch":
         continue
@@ -920,7 +923,10 @@ tools/sprint-ledger.sh record --ledger .tickets/LEDGER.md \
 ```
 
 The `--estimate-*` values are the ones the proposal printed and nothing else; re-deriving them here
-scores the estimate against itself. **`record` replaces its own block** — the one headed with this
+scores the estimate against itself. Where the run kept no estimate (resumed or hand-scoped, so
+there is no proposal to read), pass `--no-estimate '<reason>'` in place of every `--estimate-*`
+flag: the actuals are recorded, each estimate reading `absent` with the reason as its source (0260).
+**`record` replaces its own block** — the one headed with this
 run id — and appends only when there is none, so the latest call wins: call it at any halt you see
 coming, a `limit_hit` wait included, and always at the terminal end. It writes one block pairing all six figures, the develop
 gate's observed cost against `config.yml`'s linear prediction for that ticket count, verify cost per
@@ -1137,7 +1143,8 @@ root. Three things it cannot say, because they are specific to a run rather than
 it: the item's path from the repo root, with `:<line>` of the AC where an AC is named —
 `.tickets/items/0032-stop-the-monte-carlo-odds-tests-timing-out.md:57` for 0032 AC2 — which
 the terminal opens on a click. A bare id sends the person searching for the file to read the
-criterion the report is asking them to judge (the user's request, 2026-10-10).
+criterion the report is asking them to judge (the user's request, 2026-10-10). The supervisor's
+status and notification lines name tickets the same way, and every other repo file it mentions too.
 
 **The supervisor parks findings about its own tooling with `./park`, before the hand-off
 line.** Every other stage parks what surprised it; this run is no different. An escalation about

@@ -14,6 +14,27 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.63 — 2026-12-13
+
+- On Windows, `./migrate` can move a legacy backlog to `.tickets/`, and the sprint ledger can run `harvest-usage.sh`; both failed there.
+- On Windows, `tools/release` and the sprint preflight can read a file at a git revision, which Git Bash rewrote into a path, and the skills' Python reads and writes UTF-8 with LF line endings.
+
+### Did not change
+
+`design`, `develop`, `verify`, `retro`, `prototype`, `./next`, `./claim`, `./close`, `./handoff`, `./park`, `./rank`, `./reopen` and `./withdraw` are as they were.
+
+## 0.9.62 — 2026-12-13
+
+- On macOS, `./park` no longer drops a `t` from the start or end of an entry.
+- On Windows, `queue` gives a backlog a `.gitattributes` that keeps its scripts' line endings LF, and this plugin's own checkout does the same.
+- On macOS, `./claim` no longer exits 2 when an item's `expects:` or the `--touches` paths number two or more, and `./reopen` now runs at all: it did not parse under macOS `/bin/sh`, and a reason spanning lines is accepted. A project takes the fix by re-syncing its backlog scripts.
+- Every stage and the `sprint` supervisor name the repo's own files — tickets, references, skills, tests — as paths from the repo root, with `:<line>` where a line is meant, in status, escalation and notification lines as well as reports.
+- A sprint that kept no estimate can still record its actuals in LEDGER.md: `tools/sprint-ledger.sh record --no-estimate '<reason>'` writes each estimate as `absent` with the reason as its source, and later estimates learn from those actuals. Leaving out an `--estimate-*` flag without that declaration is still refused (0260).
+
+### Did not change
+
+`design`, `develop`, `verify`, `retro`, `prototype`, `./next`, `./close`, `./handoff` and `tools/release` are as they were.
+
 ## 0.9.61 — 2026-12-12
 
 - verify passes a non-final leg of a sliced ticket on its scripted half and defers a person-only AC to the closing verify, instead of holding the whole row at `waiting`.

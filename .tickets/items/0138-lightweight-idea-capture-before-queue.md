@@ -2,9 +2,10 @@
 id: "0138"
 title: Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it
 type: chore
-next: design
+next: develop
 status: ready
-qa_level: verify
+qa_level: unit
+close_by: verify
 size: m
 created: 2026-09-09
 source: user
@@ -13,7 +14,12 @@ blocked_by: []
 relates: ["0059", "0057", "0128"]
 expects:
   - skills/queue/SKILL.md
-  - skills/queue/templates/item.md
+  - skills/queue/templates/capture
+  - skills/queue/templates/next
+  - tests/capture.test.sh
+  - tests/next.test.sh
+  - CHANGELOG.md
+ac_digest: AC1=aec276f1 AC2=23fbf736 AC3=6237742a AC4=889cc26f AC5=9ef57bc4 AC6=206a8305 AC7=842e75d7 AC8=43c70b83
 claimed_by:
 claimed_at:
 touches:
@@ -55,74 +61,90 @@ without waiting for `0057`'s formal template — so a captured idea that turns o
 workflow, not a single feature, needs to route to that shape rather than to a single task file.
 Nothing today distinguishes those at the point of capture.
 
-## Open design question
-
-- **Question:** Should idea capture be a separate, lighter-weight skill (or an explicit lightweight
-  mode of `queue`) that runs before `queue`'s Add — writing only Problem / Why / Constraints / Open
-  questions into an `items/`-numbered file at `next: queue`, `status: ready`, untouched in
-  `QUEUE.md`, exactly mirroring Step 5's parked-finding shape — and if so, what specifically triggers
-  it instead of going straight to `queue`'s Add? Two live candidates: **(a)** a new skill (its own
-  `SKILL.md`, small, no ranking/QA/concurrency-taxonomy content, citing `references/CONCURRENCY.md`
-  rather than restating it); **(b)** a documented lightweight mode inside `queue` itself, reached
-  when the reporter states outright that sizing/ranking isn't wanted yet.
-- **Why it blocks specification:** the acceptance criteria differ by which candidate wins — (a)
-  needs a new file to exist and pass the skill-size gate; (b) needs a Step 1 table row and no new
-  file. Whether the promotion step (parked idea → real ticket) reuses `queue`'s existing "a ticket
-  sits at `next: queue`" re-specify row, or needs its own, also depends on the answer.
-- **A known defect in that reuse path, regardless of the answer:** Step 1's re-specify row states
-  the ticket being re-specified "already has a rank and keeps it," which is true for a ticket
-  bounced back from a later stage but false for one parked at capture time and never ranked at all —
-  see the `FINDINGS.md` entry filed alongside this ticket. Whatever this design settles, the
-  promotion path needs Step 3 to run for a never-ranked item.
-- **Settle it with:** `/design` — the inputs are `queue`'s own Step 2/Step 5 text, the measured cost
-  breakdown, and `0059`'s unresolved batching question. Nothing needs to be seen.
-
 ## Functional requirements
 
-Written after the design question is settled. What is fixed regardless:
-
-- FR1 — Whichever shape wins, the resulting artifact is stored in the existing `items/` directory
-  under the existing id sequence (`max(items on disk) + 1`) — no second numbering scheme, no separate
-  `intent/` folder.
-- FR2 — The frontmatter it writes is a strict subset of `templates/item.md`'s fields (`id`, `title`,
-  `next: queue`, `status: ready`, `created`, `source`); every other field stays blank for `queue` to
-  fill at specification time, not invented early.
-- FR3 — The promotion path (captured idea → specified, ranked ticket) is named explicitly, and
-  states whether it runs Step 3's ranking walk (it must, for an item that was never ranked) —
-  correcting Step 1's re-specify row rather than leaving the new path to inherit its wrong premise.
-- FR4 — Whatever locking/commit mechanics the resulting skill needs are cited from
-  `references/CONCURRENCY.md`, never restated.
+- FR1 — The captured idea is stored in the existing `items/` directory under the existing id
+  sequence (`max(items on disk) + 1`, with `next_id` corrected to match): no second numbering
+  scheme, no separate `intent/` folder.
+- FR2 — The frontmatter a capture writes is a strict subset of `templates/item.md`'s fields (`id`,
+  `title`, `next: queue`, `status: ready`, `created`, `source`); every other field stays blank for
+  `queue` to fill at specification time, never invented early.
+- FR3 — The promotion path (parked idea → specified, ranked ticket) is named in `queue` Step 1 as its
+  own row, **Promote**: Step 2's specification, then Step 3's ranking walk run for the first time,
+  then `./capture --promote` (FR7). The Re-specify row's "it already has a rank and keeps it" is
+  limited to a `next: queue` ticket **that has a `QUEUE.md` row**, so the parked case no longer
+  inherits that premise.
+- FR4 — Every locking and commit mechanic the park and promote paths need is cited from
+  `references/CONCURRENCY.md` (and carried by the scripts), never restated in `SKILL.md`.
+- FR5 — **The shape is a mode of `queue`, not a new skill.** No `skills/*/SKILL.md` file is added.
+  `queue` Step 1 gains a **Park** row whose trigger is the reporter stating outright that the idea is
+  to be written down but not yet specified, sized or ranked ("just note it", "don't spec it yet");
+  Add stays the default for an ambiguous intent, as Step 1 already says.
+- FR6 — `./capture --park <draft>` writes a parked item: it accepts a draft whose `## Problem`
+  section is non-empty and that carries no `- [ ] AC` line; mints the id per FR1; writes the item
+  with FR2's frontmatter; writes **no** `QUEUE.md` row, **no** `RANKING.md` entry and **no**
+  `ac_digest:`; commits by pathspec under the backlog lock; prints the id as the last line. It
+  refuses, changing nothing and leaving no lock, a draft that carries an AC line, a non-empty
+  `parent:`, `next:` other than `queue`, `status:` other than `ready`, a non-empty frontmatter field
+  outside FR2's subset, or an empty or missing `## Problem`.
+- FR7 — `./capture --promote <id> <top|above:<row-id>|below:<row-id>> [--ranking <file>]` gives a
+  parked item its row: it stamps `ac_digest:` from `./next --ac-digest`, inserts the row at the
+  position, appends the ranking reasoning to `RANKING.md`, and commits item, queue and ranking in one
+  commit under the lock. It refuses, changing nothing, an id that already has a row, an item with a
+  non-empty `parent:`, an item with no `- [ ] AC1 —` line, a claimed item, or an item whose `next:`
+  is not `queue`.
+- FR8 — `./next --parked` lists every parked item — `next: queue`, no `QUEUE.md` row, empty
+  `parent:`, status neither `done` nor `withdrawn` — one per line as id and title, so a parked idea
+  is findable for promotion without opening `items/`. With none, it prints nothing and exits 0.
+- FR9 — `queue` Step 5's "If you cannot specify it, do not rank it" writes its Problem-only item
+  through `./capture --park`, naming the script rather than describing a by-hand write.
+- FR10 — Capture does not decide how big the idea is. Whether a promoted idea is one ticket or an
+  outcome with slices (0243's two-level shape) is decided by Step 2 at promotion, exactly as for any
+  Add; `--park` writes no `size:` and no `## Progress`.
 
 ## Non-functional requirements
 
 | Dimension | Requirement for this item | Convention |
 |---|---|---|
-| Documentation | Whichever shape wins is a shipped artefact read by every project installing this plugin, so it is written generically, not for this repo's instance | `documentation-conventions.md` |
-| Progressive delivery | Ships to every machine on the next version bump and install | `progressive-delivery-conventions.md` |
+| Documentation | The Park and Promote rows are shipped prose read by every project installing this plugin, so they are written generically, not for this repo's instance | `documentation-conventions.md` |
+| Progressive delivery | Ships to every machine on the next version bump and install; `CHANGELOG.md` `## Unreleased` carries the note | `progressive-delivery-conventions.md` |
+| Maintainability | `skills/queue/SKILL.md` is over the size goal already; the two Step 1 rows are offset by FR9 shortening Step 5's parked-item text to a script citation, and any net growth is recorded per `tests/skill-size.test.sh` | `CONVENTIONS_CORE.md` |
+| Testing | Every refusal and write in FR6–FR8 is a behaviour test asserting the resulting state; no new guard greps prose (`CLAUDE.md`, *Tests*) | `testing-conventions.md` |
 
 ## Acceptance criteria
 
-Cannot be written until the design question is settled.
+- [ ] AC1 — Given a fixture backlog and a draft with a non-empty `## Problem` and no AC line, when `./capture --park <draft>` runs, then `items/<max+1>-*.md` exists with `next: queue`, `status: ready` and FR2's fields set and every other frontmatter field blank, `next_id` is corrected, `QUEUE.md` and `RANKING.md` are byte-identical to before, exactly one commit was added, and the minted id is the last line printed (guard: `tests/capture.test.sh`).
+- [ ] AC2 — Given each of a draft with an AC line, with a non-empty `parent:`, with `next:` other than `queue`, with `status:` other than `ready`, with a non-empty field outside FR2's subset, and with an empty `## Problem`, when `./capture --park` runs on it, then it exits non-zero with a message naming that cause, the fixture is byte-identical and no lock remains (guard: `tests/capture.test.sh`).
+- [ ] AC3 — Given a parked item to which criteria have since been added, when `./capture --promote <id> top --ranking <file>` runs, then the item's row is the first row of `QUEUE.md`, its `ac_digest:` equals `./next --ac-digest <id>`, `RANKING.md` ends with the file's text, and item, queue and ranking changed in one commit (guard: `tests/capture.test.sh`).
+- [ ] AC4 — Given each of an id that already has a row, an item with a non-empty `parent:`, an item with no AC1, a claimed item, and an item whose `next:` is not `queue`, when `./capture --promote` runs on it, then it exits non-zero naming the cause and the fixture is byte-identical (guard: `tests/capture.test.sh`).
+- [ ] AC5 — Given a fixture holding one parked item, one ranked `next: queue` row, one child with a `parent:`, and one rowless `done` item, when `./next --parked` runs, then it prints exactly the parked item's id and title; and given a fixture with no parked item, it prints nothing and exits 0 (guard: `tests/next.test.sh`).
+- [ ] AC6 — Given `skills/queue/SKILL.md` Step 1, when a reader reads its table, then a Park row triggers on the reporter stating the idea is not yet to be specified, sized or ranked and names `./capture --park`, a Promote row for a rowless `next: queue` item names Step 2, then Step 3, then `./capture --promote`, and the Re-specify row's "already has a rank" applies only to a ticket with a `QUEUE.md` row.
+- [ ] AC7 — Given the change, when `skills/` and `skills/queue/SKILL.md` Step 5 are read, then no new `skills/*/SKILL.md` exists, Step 5's Problem-only item names `./capture --park`, and the park and promote paths cite `references/CONCURRENCY.md` for locking rather than restating it.
+- [ ] AC8 — Given the change, when `CHANGELOG.md` is read, then `## Unreleased` carries one note for the Park/Promote behaviour; and when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, it exits 0.
 
 ## QA plan
 
-- **Level:** verify — provisional. Both candidate shapes are prose/skill-file changes with no test
-  runner in this project; the checks will be scoped greps and a path check, matching how `0057` and
-  similar prose-and-template tickets in this backlog are checked.
-- **Why this level:** shared across both candidates.
-- **Specific checks:** settled by the design pass; `tests/skill-size.test.sh` and
-  `tests/citations.test.sh` apply regardless if a new skill file is the outcome.
+- **Level:** unit — FR6–FR8 are script behaviour, and this project's `unit` command is the whole
+  `tests/*.test.sh` suite (`config.yml`, `commands.unit`).
+- **Why this level:** AC1–AC5 are discharged by behaviour tests in `tests/capture.test.sh` and
+  `tests/next.test.sh`; AC6 and AC7 are readings of shipped prose, which this repo deliberately does
+  not guard with greps (`CLAUDE.md`, *Tests*) — hence `close_by: verify`, not `develop`.
+- **Specific checks:** the two test files above red before green; `tests/skill-size.test.sh` and
+  `tests/citations.test.sh` green after the `SKILL.md` edit; `ls skills` unchanged.
 
 ## Out of scope
 
-- **Resolving `0059`'s batching question.** Related, not this ticket's to settle — cite its verdict
-  once it lands rather than re-deriving it here.
-- **Shipping `0057`'s project template.** This ticket only needs the project *shape* to exist as
-  precedent (`0128`), not the formal template landed.
-- **Any change to how `queue` ranks or specifies a ticket once it's already at `next: queue` and has
-  FRs.** Only the pre-specification moment is in scope.
+- **Resolving `0059`'s batching question.** Settled (`0059` *Notes & decisions*, 2026-09-10: the two
+  stages get different conditions); it is about batching verification across tickets and does not
+  bear on splitting one item's capture from its specification.
+- **Shipping `0057`'s project template.** `0057` is withdrawn; 0243's outcome/slice shape is the live
+  precedent, and FR10 leaves that choice to promotion.
+- **Any change to how `queue` ranks or specifies a ticket once it already has a row.** FR3 only
+  narrows the Re-specify row's wording to the case it was always true of.
+- **A separate idea-capture skill.** Rejected below.
 
 ## Notes & decisions
+
 
 - Routed to `design` on trigger 1: which shape wins (new skill vs. mode of `queue`) is a real
   decision with incompatible downstream ACs, not a detail discoverable by reading code.
@@ -132,3 +154,67 @@ Cannot be written until the design question is settled.
 - `relates`: `0059` (the batching axis this is adjacent to but distinct from), `0057` (the project
   template this depends on for the workflow-vs-feature split), `0128` (live evidence the project
   shape already works informally, ahead of `0057` landing).
+
+### 2026-12-13 — Design decision (design 1f6e): a Park mode of `queue`, not a new skill
+
+**Answer: candidate (b).** Idea capture is a documented mode of `queue`: a Step 1 **Park** row, which
+`./capture --park` writes, and a **Promote** row, which runs Step 2, then Step 3, then
+`./capture --promote`. The trigger is the reporter stating outright that the idea is not yet to be
+specified, sized or ranked. Add stays the default.
+
+**What decided it was fact, not taste.** Each was re-read on 2026-12-13:
+
+- **The cost premise for a separate skill is mis-attributed and small.** The Problem quotes "191,752
+  tokens/turn, 85% of cost in context handling" as `queue`'s. It is the session-wide one-skill-per-
+  session measurement, and the same sentence opens both `skills/queue/SKILL.md:23-24` and
+  `skills/design/SKILL.md:22-23`. It is not a price of capture. What a capture actually pays extra
+  for loading `queue` is its `SKILL.md`: 58,988 bytes ≈ 14,600 tokens at 4.038 bytes/token, so
+  ≈ USD 0.09 once at USD 6.25/MTok cache write plus ≈ USD 0.007 a turn at USD 0.50/MTok read. The
+  constants are from `tests/skill-size.test.sh:26-35`. That is a few cents per idea.
+- **The shape already exists in `queue`, and only its write path is missing.** Step 5 item 2 already
+  defines the Problem-only, rowless item at `next: queue`, and Step 8 already has the
+  `PARKED — next: queue, status: ready` hand-off line. But `./capture` refuses any draft with no
+  `- [ ] AC1 —` line (`skills/queue/templates/capture:405`), and Step 2 says never to mint by hand
+  (`skills/queue/SKILL.md:271`). So no sanctioned write produces that shape today. On 2026-12-13 no
+  item on disk had `next: queue` and no `QUEUE.md` row. Making it reachable takes a mode flag. It
+  does not take a skill.
+- **A parked item cannot be claimed or found.** `./claim` refuses an id with no row unless the id is
+  an epic's child (`skills/queue/templates/claim:455`). `./next --drive` reports such an item only as a
+  `NOTE` (`skills/queue/templates/next:2385`). That is why promotion is a script that works on the
+  unclaimed item, the way `--restamp` does (FR7), and why `--parked` lists parked items (FR8).
+
+**Rejected — (a) a new skill.** It adds an eighth slash command and an entry in every session's skill
+listing. It would also have to restate or cite Add's rules on id minting, the template and locking,
+when FR4 asks for one owner of each. The natural name, `/capture`, is already the personal-knowledge-
+base skill that `queue`'s own description sends commitments to, so a second meaning would collide.
+All of that buys about USD 0.09 per capture. For (a) to win, captures would need to be frequent
+enough that the per-capture load mattered, or the Park row would need to pull in enough of `queue` to
+make the skill's load the real cost. Neither holds.
+
+**Rejected — leave it as it is** (the Step 5 shape with no front door). The shape is unwritable, as
+shown above. A parked idea is also invisible once written, and the Re-specify row would skip ranking
+it.
+
+**Trade-off accepted:** a person parking one idea still loads all of `queue`, about 14.6k tokens. That
+is cents, and it is paid in exchange for one owner of the capture rules.
+
+**Criteria accounting (the ticket arrived partly specified):**
+- FR1, FR2 and FR4 are confirmed unchanged in substance.
+- FR3 is confirmed and made concrete. It names a Promote row, and it narrows the Re-specify row to
+  tickets that have a row.
+- FR5–FR10 are added.
+- AC1–AC8 are added. There were none before.
+- `qa_level` changes from `verify` to `unit`, because the deliverable is now script behaviour with
+  tests.
+- `close_by` is `verify`, because AC6 and AC7 are readings.
+- `size` stays `m`.
+
+The FINDINGS entry that FR3 cites was absorbed into `0057` (since withdrawn), and that defect is still
+at `skills/queue/SKILL.md:162`.
+
+**The 0128 question in the Problem ("how big is this idea") is deferred to promotion (FR10).** Since
+0243, an outcome with slices is an ordinary Add result, so nothing about size has to be known at
+capture.
+
+**Checked:** no external fact is involved. There is no sibling consequence: `0057` is withdrawn,
+`0059` and `0128` are done, and this pass wrote nothing outside this item.

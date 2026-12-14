@@ -83,9 +83,9 @@ $3"; fi
 BL() { printf '%s' "$FIX/repo/.tickets"; }
 BUF() { printf '%s' "$FIX/repo/.tickets/FINDINGS.md"; }
 HELD() { printf '%s' "$FIX/repo/.tickets/FINDINGS-HELD.md"; }
-fingerprint() { (cd "$(BL)" && find . -path ./.lock -prune -o -type f -print | sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
+fingerprint() { (cd "$(BL)" && find . -path ./.lock -prune -o -type f -print | LC_ALL=C sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
 commits() { git -C "$FIX/repo" rev-list --count HEAD; }
-committed_paths() { git -C "$FIX/repo" show --name-only --format= HEAD | sort | tr '\n' ' '; }
+committed_paths() { git -C "$FIX/repo" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' '; }
 # The preamble: every line up to and including the `---` rule, which is where entries begin.
 header_of_buf() { awk '{ print } /^---$/ { exit }' "$1"; }
 
@@ -263,7 +263,7 @@ diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
   git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
   git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
   git -C "$1" switch -q "$3"; }
-branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 echo "FR56, 0257 AC5 — on a branch behind main's backlog it refuses up front"
 fresh
 git -C "$FIX/repo" switch -q -c side

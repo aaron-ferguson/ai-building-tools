@@ -406,7 +406,7 @@ assert_contains "the claim is released"     "$item" 'claimed_by:
 claimed_at:
 touches:'
 assert_contains "the close is committed" "$(git -C "$FIX" log -1 --format=%s)" 'Close 0001 [ab12]'
-paths="$(git -C "$FIX" log -1 --name-only --format= | grep . | sort | tr '\n' ' ')"
+paths="$(git -C "$FIX" log -1 --name-only --format= | grep . | LC_ALL=C sort | tr '\n' ' ')"
 expect="$BL/DONE.md $BL/QUEUE.md $BL/items/0001-fixture.md "
 if [ "$paths" = "$expect" ]; then ok "commits exactly the three paths"; saw_on_pass "$paths"; else
   bad "commits exactly the three paths"; echo "         expected: $expect"; saw "$paths"; fi
@@ -555,7 +555,7 @@ assert_contains  "AC4 — it is reported as reconciled" "$(printf '%s' "$out" | 
 unblocked_dep="$(cat "$FIX/$BL/items/0025-fixture.md")"
 assert_contains  "FR7 — an already-unblocked dependent is untouched"     "$unblocked_dep" 'status: ready'
 refute_contains  "FR7 — and not reported as freed"                       "$(printf '%s' "$out" | grep 'reconciled' || true)" '0025'
-paths="$(git -C "$FIX" log -1 --name-only --format= | grep . | sort | tr '\n' ' ')"
+paths="$(git -C "$FIX" log -1 --name-only --format= | grep . | LC_ALL=C sort | tr '\n' ' ')"
 expect="$BL/DONE.md $BL/QUEUE.md $BL/items/0020-fixture.md $BL/items/0021-fixture.md $BL/items/0024-fixture.md "
 if [ "$paths" = "$expect" ]; then ok "commits only the row it closed and the rows it freed"; saw_on_pass "$paths"; else
   bad "commits only the row it closed and the rows it freed"; echo "         expected: $expect"; saw "$paths"; fi
@@ -1051,6 +1051,8 @@ mkitem_light 0069 develop in-progress '"ab12"' 'close_by: develop'
 mkdir -p "$FIX/bin"
 printf '#!/bin/sh\nexit 0\n' > "$FIX/bin/check-the-thing"
 chmod +x "$FIX/bin/check-the-thing"
+# A Windows checkout ignores the file mode, so the index is told directly.
+git -C "$FIX" add bin/check-the-thing && git -C "$FIX" update-index --chmod=+x bin/check-the-thing
 sed -i.bak 's|tests/guard.test.sh|bin/check-the-thing|g' "$FIX/$BL/items/0069-fixture.md"
 rm -f "$FIX/$BL/items/0069-fixture.md.bak"
 commit_fixture
@@ -1356,14 +1358,14 @@ commit_fixture
 WT="$FIX.wt"
 git -C "$FIX" worktree add -q --detach "$WT"
 before_head="$(git -C "$WT" rev-parse HEAD)"
-before_sums="$(find "$WT/$BL" -type f | sort | xargs cksum)"
+before_sums="$(find "$WT/$BL" -type f | LC_ALL=C sort | xargs cksum)"
 out="$( (cd "$WT" && "$BL/close" 0036 ab12) 2>&1 )" && rc=0 || rc=$?
 assert_rc_nonzero "exits non-zero" "$rc" "$out"
 assert_contains "names a linked worktree" "$out" 'linked worktree'
 assert_contains "cites CONCURRENCY.md" "$out" 'CONCURRENCY.md'
-assert_contains "names the primary checkout to run from" "$out" "$(cd "$FIX" && pwd -P)"
+assert_contains "names the primary checkout to run from" "$out" "$(git -C "$FIX" rev-parse --show-toplevel)"
 assert_eq "no commit lands on the worktree's HEAD" "$(git -C "$WT" rev-parse HEAD)" "$before_head"
-assert_eq "the worktree's backlog is byte-identical" "$(find "$WT/$BL" -type f | sort | xargs cksum)" "$before_sums"
+assert_eq "the worktree's backlog is byte-identical" "$(find "$WT/$BL" -type f | LC_ALL=C sort | xargs cksum)" "$before_sums"
 
 # --- 0160 — a verify close records the conventions it was made against --------------------------
 # A verify session closed four tickets while returning `conventions_resolved: null`, and nothing
@@ -1448,7 +1450,7 @@ cl="$(cat "$FIX/CHANGELOG.md" 2>/dev/null || true)"
 assert_contains "CHANGELOG.md carries the note as an entry" "$cl" '- A session closing a ticket now records what changed (0001).'
 under="$(awk '/^## Unreleased/ { u = 1; next } /^## / { u = 0 } u' "$FIX/CHANGELOG.md" 2>/dev/null || true)"
 assert_contains "under ## Unreleased"                       "$under" 'A session closing a ticket now records what changed'
-paths="$(git -C "$FIX" log -1 --name-only --format= | grep . | sort | tr '\n' ' ')"
+paths="$(git -C "$FIX" log -1 --name-only --format= | grep . | LC_ALL=C sort | tr '\n' ' ')"
 expect="$BL/DONE.md $BL/QUEUE.md $BL/items/0001-fixture.md CHANGELOG.md "
 if [ "$paths" = "$expect" ]; then ok "the note and the DONE.md row are in one commit"; saw_on_pass "$paths"; else
   bad "the note and the DONE.md row are in one commit"; echo "         expected: $expect"; saw "$paths"; fi
@@ -1624,7 +1626,7 @@ diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
   git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
   git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
   git -C "$1" switch -q "$3"; }
-branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 echo "0242 AC68, 0257 AC5 — a close on 'feature' behind main's backlog refuses, keeps the row, adds no commit"
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0280 | Off branch | verify | in-progress | 0000 |'
 mkitem 0280 verify in-progress '"ab12"' '[]'
@@ -1754,7 +1756,7 @@ sl_is "the epic is done" "$(sl_fm 0010 status)" "done"
 sl_is "the epic's row has left QUEUE.md" "$(sl_cell 0010 2)" ""
 grep -q '^| 0010 | Outcome |' "$FIX/.tickets/DONE.md" && ok "and is in DONE.md" || bad "and is in DONE.md"
 sl_is "all in one commit" "$(sl_commits)" "$((sl_n + 1))"
-sl_is "which carries the epic, the slice and both tables" "$(git -C "$FIX" show --name-only --format= HEAD | sort | tr '\n' ' ')" ".tickets/DONE.md .tickets/QUEUE.md .tickets/items/0010-outcome.md .tickets/items/0012-slice.md "
+sl_is "which carries the epic, the slice and both tables" "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" ".tickets/DONE.md .tickets/QUEUE.md .tickets/items/0010-outcome.md .tickets/items/0012-slice.md "
 
 # --- 0271 AC1/AC2 — the double gate: a freed dependent carrying ## Waiting on goes waiting -------
 # The representation 0271 chose for a row gated on a ticket AND a person: `status: blocked`, the

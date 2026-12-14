@@ -34,6 +34,9 @@ announce_abort() {
 }
 trap announce_abort EXIT
 
+# `sed -i` takes a different argument on BSD and GNU sed, so edit through a temporary file.
+sed_i() { for _f; do :; done; sed "$@" > "$_f.tmp" && cat "$_f.tmp" > "$_f" && rm "$_f.tmp"; }
+
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 # The harness runs the TEMPLATE copy below, never .tickets/<script>: a mutation applied to
 # the installed copy lands a real diff and reddens nothing.
@@ -4270,7 +4273,7 @@ echo "0242 FR61 — a held row is checked too: expects: is queue's prediction wh
 scaffold
 add_row 0431 'Held, ghost path' develop in-progress 0000
 add_ticket_held 0431 develop in-progress '[]' '' ghost/held.md '"dd44"'
-sed -i 's|^  - ghost/held.md  # new$|  - ghost/held.md|' "$FIX/.tickets/items/0431-fixture.md"
+sed_i 's|^  - ghost/held.md  # new$|  - ghost/held.md|' "$FIX/.tickets/items/0431-fixture.md"
 seal
 out="$(run_next --drift)" && rc=0 || rc=$?
 assert_contains "the held row's path is reported" "$out" 'DRIFT     0431 | expects: ghost/held.md exists nowhere'
@@ -4387,7 +4390,7 @@ assert_not_contains "not the outcome" "$out" 'TAKE      0010'
 out="$(run_next design)"
 assert_contains     "./next design takes 0012, under a row whose Next reads develop" "$out" 'TAKE      0012 | Slice 0012 |'
 add_child 0011 develop in-progress 0010
-sed -i 's/^claimed_by:$/claimed_by: aa11/' "$FIX/.tickets/items/0011-fixture.md"
+sed_i 's/^claimed_by:$/claimed_by: aa11/' "$FIX/.tickets/items/0011-fixture.md"
 seal
 out="$(run_next develop)"
 assert_contains     "a held child is skipped, and the next ranked outcome taken" "$out" 'TAKE      0020 |'
@@ -4407,7 +4410,8 @@ assert_contains     "and is named" "$out" 'DRIFT     0013 | parent: 0010, whose 
 epic_fixture
 add_row 0012 "Slice 0012" design ready ""
 add_child 0014 develop ready 0011
-sed -i 's/^- \[ \] S2 — 0012 — the second slice$/&\n- [ ] S3 — 0015 — a slice with no file/' "$FIX/.tickets/items/0010-fixture.md"
+sed_i 's/^- \[ \] S2 — 0012 — the second slice$/&\
+- [ ] S3 — 0015 — a slice with no file/' "$FIX/.tickets/items/0010-fixture.md"
 seal
 out="$(run_next --drift)" && rc=0 || rc=$?
 assert_rc_nonzero   "a malformed family exits non-zero" "$rc" "$out"
@@ -4427,7 +4431,8 @@ assert_contains     "the row caches the first open child's stage (FR15)" "$out" 
 scaffold
 add_row 0030 "Legacy project child" develop ready 0031
 add_item 0030 ready '[]'
-sed -i 's/^blocked_by:/parent: "0031"\nblocked_by:/' "$FIX/.tickets/items/0030-fixture.md"
+sed_i 's/^blocked_by:/parent: "0031"\
+blocked_by:/' "$FIX/.tickets/items/0030-fixture.md"
 add_child 0031 develop ready 0032
 add_child 0032 develop ready ""
 seal
@@ -4441,13 +4446,13 @@ s3_fixture() {
   epic_fixture
   add_child 0011 "$1" "$2" 0010
   add_child 0012 "$3" "$4" 0010
-  sed -i 's#^  - some/file.md  \# new$#  - other/file.md  \# new#' "$FIX/.tickets/items/0012-fixture.md"
-  sed -i "s/^| 0010 | Outcome | develop | ready |/| 0010 | Outcome | $1 | $2 |/" "$FIX/.tickets/QUEUE.md"
+  sed_i 's#^  - some/file.md  \# new$#  - other/file.md  \# new#' "$FIX/.tickets/items/0012-fixture.md"
+  sed_i "s/^| 0010 | Outcome | develop | ready |/| 0010 | Outcome | $1 | $2 |/" "$FIX/.tickets/QUEUE.md"
 }
-s3_hold() { sed -i "s/^claimed_by:\$/claimed_by: $2/" "$FIX/.tickets/items/$1-fixture.md"; }
+s3_hold() { sed_i "s/^claimed_by:\$/claimed_by: $2/" "$FIX/.tickets/items/$1-fixture.md"; }
 s3_done() {
-  sed -i 's/^status: .*/status: done/; s/^next: .*/next:/' "$FIX/.tickets/items/$1-fixture.md"
-  sed -i "s/^- \[ \] \(S[0-9]* — $1 —\)/- [x] \1/" "$FIX/.tickets/items/0010-fixture.md"
+  sed_i 's/^status: .*/status: done/; s/^next: .*/next:/' "$FIX/.tickets/items/$1-fixture.md"
+  sed_i "s/^- \[ \] \(S[0-9]* — $1 —\)/- [x] \1/" "$FIX/.tickets/items/0010-fixture.md"
   add_done "$1"
 }
 
@@ -4469,14 +4474,14 @@ out="$(run_next develop)"
 assert_not_contains "nor while 0011 is held at verify"             "$out" 'TAKE      0012'
 out="$(run_next --drive --propose)" && rc=0 || rc=$?
 assert_not_contains "and --drive keeps 0012 out of the gate"       "$out" 'develop 0012'
-sed -i 's#^  - other/file.md  \# new$#  - some/file.md  \# new#' "$FIX/.tickets/items/0012-fixture.md"
+sed_i 's#^  - other/file.md  \# new$#  - some/file.md  \# new#' "$FIX/.tickets/items/0012-fixture.md"
 seal
 out="$(run_next --drive)" && rc=0 || rc=$?
 assert_contains     "a gate formed for another outcome leaves 0012 out, though they share a file" "$out" 'DISPATCH  develop 0020'
 assert_not_contains "and 0012 does not join it"                     "$out" 'DISPATCH  develop 0020 0012'
 s3_fixture develop ready develop in-progress
 s3_hold 0012 bb12
-sed -i 's/^| 0010 | Outcome | develop | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
+sed_i 's/^| 0010 | Outcome | develop | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
 seal
 out="$(run_next develop)"
 assert_not_contains "a held later slice holds the lane against an earlier one" "$out" 'TAKE      0011'
@@ -4494,7 +4499,7 @@ out="$(run_next develop)"
 assert_contains     "with 0011 at queue, 0012 is offered"           "$out" 'TAKE      0012'
 s3_fixture verify ready develop ready
 s3_done 0011
-sed -i 's/^| 0010 | Outcome | verify | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
+sed_i 's/^| 0010 | Outcome | verify | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
 seal
 out="$(run_next develop)"
 assert_contains     "with 0011 done, 0012 is offered"               "$out" 'TAKE      0012'
@@ -4521,7 +4526,7 @@ assert_contains     "a scope naming the outcome brings its slices"  "$out" 'DISP
 echo "0243 AC5 — verify passing a slice leads straight to design on the next, with no develop between"
 s3_fixture verify ready design ready
 s3_done 0011
-sed -i 's/^| 0010 | Outcome | verify | ready |/| 0010 | Outcome | design | ready |/' "$FIX/.tickets/QUEUE.md"
+sed_i 's/^| 0010 | Outcome | verify | ready |/| 0010 | Outcome | design | ready |/' "$FIX/.tickets/QUEUE.md"
 seal
 out="$(run_next --drive --completed verify:0011)" && rc=0 || rc=$?
 assert_rc           "exits 0 — a dispatch"                          "$rc" 0 "$out"
@@ -4540,7 +4545,7 @@ seal
 out="$(run_next --drive)" && rc=0 || rc=$?
 assert_contains     "develop 0012 is dispatched past the waiting 0011" "$out" 'DISPATCH  develop 0012'
 s3_fixture design waiting design waiting
-sed -i '/^| 0020 |/d' "$FIX/.tickets/QUEUE.md"; rm "$FIX/.tickets/items/0020-fixture.md"
+sed_i '/^| 0020 |/d' "$FIX/.tickets/QUEUE.md"; rm "$FIX/.tickets/items/0020-fixture.md"
 seal
 out="$(run_next --drive)" && rc=0 || rc=$?
 assert_rc           "with nothing else, the waiting slice is escalated" "$rc" 4 "$out"
@@ -4676,10 +4681,10 @@ assert_not_contains "and no escalation"                             "$out" 'ESCA
 echo "0256 AC13 — a sibling minted under the epic after the scope was named is dispatched"
 split_epic queue ready '- [x] S1 — 0011 — the kept slice
 - [ ] S2 — 0012 — the split-off slice'
-sed -i 's/^status: .*/status: done/; s/^next: .*/next:/' "$FIX/.tickets/items/0011-fixture.md"
+sed_i 's/^status: .*/status: done/; s/^next: .*/next:/' "$FIX/.tickets/items/0011-fixture.md"
 add_done 0011
 add_child 0012 develop ready 0010
-sed -i 's/^| 0010 | Outcome | queue | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
+sed_i 's/^| 0010 | Outcome | queue | ready |/| 0010 | Outcome | develop | ready |/' "$FIX/.tickets/QUEUE.md"
 seal
 out="$(run_next --drive --scope 0010)" && rc=0 || rc=$?
 assert_rc           "exits 0 — a dispatch"                          "$rc" 0 "$out"

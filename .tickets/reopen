@@ -465,7 +465,7 @@ if [ -n "$RESUME" ]; then
     n=$((n + 1))
     [ "$n" -lt 30 ] || { echo "could not commit the resume (git busy) — the files are edited but uncommitted" >&2; exit 1; }
   done
-  echo "resumed $ID: next $rs_stage, status ready${rs_epic:+ (its row is $rs_epic's)}"
+  echo "resumed $ID: next $rs_stage, status ready${rs_epic:+ (its row is that of $rs_epic)}"
   exit 0
 fi
 if [ -n "$SLICE_STAGE" ]; then
@@ -558,7 +558,10 @@ if [ "$(fm_value "$item" close_by)" = "develop" ]; then
   RESET_CLOSE_BY=1
   note="$note; close_by: develop → verify — a reopen is for an independent verify"
 fi
-awk -v note="$note" -v reset="$RESET_CLOSE_BY" -v stage="$NEW_STAGE" '
+# The note holds the person's reason, which may span lines, and macOS awk refuses a line break in a
+# -v value, so it goes through the environment.
+REOPEN_NOTE="$note" awk -v reset="$RESET_CLOSE_BY" -v stage="$NEW_STAGE" '
+  BEGIN { note = ENVIRON["REOPEN_NOTE"] }
   NR == 1 && /^---$/ { fm = 1; print; next }
   fm && /^---$/ { fm = 0; print; next }
   fm {

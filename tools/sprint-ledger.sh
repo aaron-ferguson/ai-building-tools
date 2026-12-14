@@ -73,6 +73,8 @@
 #                                   --estimate-tokens N --estimate-usd N
 #                                   --estimate-source <string>
 #                                   [--done <DONE.md>]   default: DONE.md beside --ledger
+#              or, in place of every --estimate-* flag, --no-estimate '<reason>' (0260): a run that
+#              logged no estimate still records its actuals, each Estimate cell reading `absent`
 #
 #   tools/sprint-ledger.sh spend     <capture> --estimate <usd> [--runs <dir>]
 #              one key=value line (0266 FR5): spent_usd, estimate_usd, crossed (yes/no/unknown),
@@ -98,9 +100,12 @@ fi
 
 HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
+export PYTHONUTF8=1
 exec python3 - "$HERE" "$@" <<'PY'
 import json, os, re, subprocess, sys
 from datetime import datetime, timezone
+
+sys.stdout.reconfigure(newline="\n")
 
 HERE = sys.argv[1]
 HARVEST = os.path.join(HERE, "harvest-usage.sh")
@@ -122,6 +127,10 @@ TAIL_STAGES = ("retro", "queue")
 TAIL_FIGURES = ["tail_tokens", "tail_usd"]
 LEDGER_FIGURES = FIGURES + TAIL_FIGURES + list(LEGACY_FIGURES)
 NO_PRIOR = "no prior"
+# 0260: the Estimate cell of a run recorded with `--no-estimate`. A different fact from NO_PRIOR --
+# that one says no ledger history existed to estimate from, this one says no estimate was made --
+# and never a number, since a figure nobody estimated is exactly what 0135 refuses to forge.
+ABSENT = "absent"
 # Every character a generated ledger line may hold -- tests/sprint-ledger.test.sh's privacy guard.
 LEDGER_CHARSET = r"^[A-Za-z0-9 .,%|:@/_#()=-]*$"
 # How much of a failed harvest's own output a refusal quotes back. Bounded because harvest
@@ -527,7 +536,7 @@ def harvest(transcripts, session_ids):
     cannot tell the two apart without the count, and the count is on its own line."""
     if not session_ids:
         return {"usd": 0.0, "ctx": 0, "turns": 0, "unpriced": 0}
-    cmd = [HARVEST, transcripts]
+    cmd = ["sh", HARVEST, transcripts]
     for sid in session_ids:
         cmd += ["--session", sid]
     try:
@@ -569,7 +578,7 @@ def windows(transcripts, session_ids):
     An unpriced window maps to None, so it is labelled rather than written as a zero."""
     if not session_ids:
         return {}
-    cmd = [HARVEST, transcripts, "--by-session"]
+    cmd = ["sh", HARVEST, transcripts, "--by-session"]
     for sid in session_ids:
         cmd += ["--session", sid]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -699,7 +708,7 @@ def record(opts):
         "tokens": ctx,
         "usd": usd,
     }
-    est = {
+    est = {figure: ABSENT for figure in FIGURES} if opts["no_estimate"] is not None else {
         "tickets": opts["estimate_tickets"],
         "active_min": opts["estimate_active"],
         "elapsed_min": opts["estimate_elapsed"],
@@ -725,6 +734,9 @@ def record(opts):
     out.append("|---|---|---|---|")
     for figure in FIGURES:
         src = "confirmed scope @ %s" % stamp if figure == "tickets" else opts["estimate_source"]
+        # 0260: the declared reason is the provenance, on every row, stamped when it was declared.
+        if opts["no_estimate"] is not None:
+            src = "%s — %s @ %s" % (ABSENT, opts["no_estimate"], stamp)
         # The label rides on the rows it is about -- usd and tokens are the two the harvest
         # produces -- so a reader of one row never has to find it somewhere else in the block.
         if unpriced_note and figure in ("usd", "tokens"):
@@ -894,7 +906,7 @@ def write_block(path, run_id, block):
     heading = "## sprint %s -- " % run_id
     start = next((i for i, line in enumerate(lines) if line.startswith(heading)), None)
     if start is None:
-        with open(path, "a") as fh:
+        with open(path, "a", newline="\n") as fh:
             fh.write(block)
         return
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
@@ -902,7 +914,7 @@ def write_block(path, run_id, block):
         end -= 1
     if start > 0 and not lines[start - 1].strip():
         start -= 1
-    with open(path, "w") as fh:
+    with open(path, "w", newline="\n") as fh:
         fh.write("".join(lines[:start]) + block + "".join(lines[end:]))
 
 
@@ -912,13 +924,14 @@ def parse(argv):
             "transcripts": None, "tickets": 0, "develop_gates": 1, "verify_sessions": 1,
             "retro": False, "queue": False, "estimate_tickets": None, "estimate_active": NO_PRIOR,
             "estimate_elapsed": NO_PRIOR, "estimate_interruptions": NO_PRIOR,
-            "estimate_tokens": None, "estimate_usd": None, "estimate_source": None, "done": None}
+            "estimate_tokens": None, "estimate_usd": None, "estimate_source": None, "done": None,
+            "no_estimate": None, "passed_estimate": []}
     ints = {"--tickets": "tickets", "--develop-gates": "develop_gates",
             "--verify-sessions": "verify_sessions", "--estimate-tickets": "estimate_tickets",
             "--estimate-tokens": "estimate_tokens"}
     strs = {"--ledger": "ledger", "--measurement": "measurement", "--config": "config",
             "--run": "run", "--transcripts": "transcripts", "--estimate-source": "estimate_source",
-            "--done": "done"}
+            "--done": "done", "--no-estimate": "no_estimate"}
     # 0253 FR6: the time estimates, each accepting `no-prior` -- the one value the estimate can
     # honestly print for them before the ledger holds one.
     no_prior_ok = {"--estimate-active": "estimate_active", "--estimate-elapsed": "estimate_elapsed",
@@ -934,6 +947,10 @@ def parse(argv):
             i += 1
             if i >= len(argv):
                 die("%s needs a value" % a)
+            # 0260: which estimate flags were PASSED, since the time ones default to NO_PRIOR and
+            # their values alone cannot tell an omission from an explicit `no-prior`.
+            if a.startswith("--estimate-"):
+                opts["passed_estimate"].append(a)
             if a in ints:
                 opts[ints[a]] = int(argv[i])
             elif a in strs:
@@ -1662,13 +1679,31 @@ elif mode == "record":
     #
     # The three time flags (0253) are absent from this list deliberately. Their default is NO_PRIOR,
     # a declaration that no prior exists -- the honest label AC2 requires -- rather than a figure.
+    #
+    # 0260: `--no-estimate '<reason>'` is the one way past that refusal, and it is a declaration,
+    # never a default -- so it must carry a reason, and it cannot stand beside a figure it denies.
+    if opts["no_estimate"] is not None:
+        if not opts["no_estimate"].strip():
+            die("--no-estimate needs a reason: the declaration is the estimate's provenance, and an "
+                "empty one sources nothing")
+        # The reason lands inside a table cell, where a `|` or a line break would end the row and
+        # drop the figures after it from every later read of the ledger.
+        if re.search(r"[|\r\n]", opts["no_estimate"]):
+            die("--no-estimate's reason cannot hold '|' or a line break: it is written into a "
+                "LEDGER.md table cell")
+        if opts["passed_estimate"]:
+            die("--no-estimate declares no estimate was made, so it cannot be passed with %s; "
+                "drop one or the other" % ", ".join(opts["passed_estimate"]))
+        print(record(opts))
+        sys.exit(0)
     for flag, key in (("--estimate-tickets", "estimate_tickets"),
                       ("--estimate-tokens", "estimate_tokens"),
                       ("--estimate-usd", "estimate_usd"),
                       ("--estimate-source", "estimate_source")):
         if opts[key] is None:
             die("record needs %s: a figure nobody estimated is not an estimate, and a default "
-                "would forge one" % flag)
+                "would forge one. A run that made no estimate records with --no-estimate "
+                "'<reason>' in place of every --estimate-* flag" % flag)
     print(record(opts))
 else:
     die("unknown mode: %s (expected estimate, record, tail-cap, effort, reading, outcome, envelope, loops, or spend)" % mode)

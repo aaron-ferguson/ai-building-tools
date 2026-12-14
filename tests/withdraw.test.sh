@@ -29,6 +29,9 @@ announce_abort() {
   exit "$abort_status"
 }
 trap announce_abort EXIT
+
+# `sed -i` takes a different argument on BSD and GNU sed, so edit through a temporary file.
+sed_i() { for _f; do :; done; sed "$@" > "$_f.tmp" && cat "$_f.tmp" > "$_f" && rm "$_f.tmp"; }
 # copy-begin: saw-prefix
 # A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
 saw()         { printf '%s\n' "$1" | sed '1s/^/         saw: /; 1!s/^/              /'; }
@@ -82,7 +85,7 @@ $3"; fi
 BL() { printf '%s' "$FIX/repo/.tickets"; }
 # Every file under the backlog, the lock directory included: a refusal that half-wrote one, or left
 # a .lock, changes this.
-fingerprint() { (cd "$(BL)" && find . -path ./.lock -prune -o -type f -print | sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
+fingerprint() { (cd "$(BL)" && find . -path ./.lock -prune -o -type f -print | LC_ALL=C sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
 commits() { git -C "$FIX/repo" rev-list --count HEAD; }
 data_ids() { awk -F'|' '/^\|/ { n++; if (n > 2) { v = $2; gsub(/ /, "", v); printf "%s ", v } }' "$(BL)/QUEUE.md"; }
 fm() { awk -v k="$2" 'NR == 1 { next } /^---$/ { exit } index($0, k ":") == 1 { v = substr($0, length(k) + 2); sub(/^ /, "", v); print v; exit }' "$(BL)/items/$1-"*.md; }
@@ -139,7 +142,7 @@ assert_eq "0005's blocked_by: names 0006" "$(fm 0005 blocked_by)" '["0006"]'
 assert_eq "next_id is unchanged (config.yml byte-identical)" "$(cksum < "$(BL)/config.yml")" "$cfg"
 assert_eq "one commit" "$(commits)" "$((before + 1))"
 assert_eq "the commit names QUEUE.md and the three items it wrote" \
-  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sort | tr '\n' ' ')" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" \
   ".tickets/QUEUE.md .tickets/items/0004-four.md .tickets/items/0005-five.md .tickets/items/0007-seven.md "
 assert_contains "the commit carries the trailer" "$(git -C "$FIX/repo" log -1 --format=%B)" "Co-Authored-By: "
 assert_eq "leaves no lock" "$(ls -d "$(BL)/.lock" 2>/dev/null || true)" ""
@@ -167,7 +170,7 @@ assert_eq "./next --drift reports nothing afterwards" "$drc $(grep -c '^DRIFT' "
 echo "FR8 — a waiting item keeps its status: a person clears waiting, never a script"
 fresh
 item_md 0007 Seven design waiting '["0004"]' > "$(BL)/items/0007-seven.md"
-sed -i 's/^| 0007 | Seven | design | blocked |/| 0007 | Seven | design | waiting |/' "$(BL)/QUEUE.md"
+sed_i 's/^| 0007 | Seven | design | blocked |/| 0007 | Seven | design | waiting |/' "$(BL)/QUEUE.md"
 git -C "$FIX/repo" commit -q -am "0007 waiting"
 run 0004 "not doing it"
 assert_eq "0007's blocked_by: is empty" "$(fm 0007 blocked_by)" '[]'
@@ -178,8 +181,9 @@ assert_eq "./next --drift reports nothing afterwards" "$drc $(grep -c '^DRIFT' "
 echo "FR8 — the absorbing item never names itself, and a block-form list is read"
 fresh
 item_md 0006 Six develop blocked '' > "$(BL)/items/0006-six.md"
-sed -i 's/^blocked_by: $/blocked_by:\n  - "0004"/' "$(BL)/items/0006-six.md"
-sed -i 's/^| 0006 | Six | develop | ready |/| 0006 | Six | develop | blocked |/' "$(BL)/QUEUE.md"
+sed_i 's/^blocked_by: $/blocked_by:\
+  - "0004"/' "$(BL)/items/0006-six.md"
+sed_i 's/^| 0006 | Six | develop | ready |/| 0006 | Six | develop | blocked |/' "$(BL)/QUEUE.md"
 git -C "$FIX/repo" commit -q -am "0006 blocked by 0004"
 run 0004 "merged" --into 0006
 assert_eq "exits 0" "$RC" 0
@@ -196,7 +200,7 @@ assert_eq "0005 names 0006 once" "$(fm 0005 blocked_by)" '["0006"]'
 
 echo "FR8 — an item with no row is withdrawn, and says so"
 fresh
-sed -i '/^| 0004 /d' "$(BL)/QUEUE.md"
+sed_i '/^| 0004 /d' "$(BL)/QUEUE.md"
 git -C "$FIX/repo" commit -q -am "0004 has no row"
 run 0004 "a project"
 assert_eq "exits 0" "$RC" 0
@@ -293,7 +297,7 @@ diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
   git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
   git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
   git -C "$1" switch -q "$3"; }
-branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 echo "FR56, 0257 AC5 — on a branch behind main's backlog it refuses up front"
 fresh
 git -C "$FIX/repo" switch -q -c side

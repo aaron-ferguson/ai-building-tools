@@ -23,12 +23,14 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0260 | Let sprint-ledger record actuals when the run logged no estimate | design | ready |  |
-| 0238 | Make prototype levels 2 and 3 work inside a consuming project | design | ready |  |
-| 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | design | ready |  |
-| 0069 | Add a live domain-model and decision-record discipline to design and develop | design | ready |  |
-| 0070 | Add a structured, feedback-loop-first debugging discipline | design | ready |  |
-| 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | design | ready |  |
+| 0274 | Hold the findings gate off while an in-scope row is re-entering queue | develop | ready |  |
+| 0238 | Make prototype levels 2 and 3 work inside a consuming project | develop | ready |  |
+| 0276 | Decide how queue's script re-sync tells an older install from a newer backlog | design | ready |  |
+| 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | develop | ready |  |
+| 0069 | Add a live domain-model and decision-record discipline to design and develop | develop | ready |  |
+| 0070 | Add a structured, feedback-loop-first debugging discipline | develop | ready |  |
+| 0275 | Decide how verify and sprint choose which test levels to run, and when | design | ready |  |
+| 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | develop | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads

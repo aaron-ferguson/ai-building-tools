@@ -86,11 +86,11 @@ git -C "$REL" add -A && git -C "$REL" -c user.name=t -c user.email=t@example.inv
 cp "$HOOK" "$REL/.githooks/pre-push"
 REC="$FIX/record.json"
 printf '{"version":2,"plugins":{"p@m":[{"scope":"user","installPath":"%s","version":"0.0.1","gitCommitSha":"x"}]}}\n' "$FIX" > "$REC"
-git -C "$REL" config core.hooksPath /elsewhere
+git -C "$REL" config core.hooksPath elsewhere
 if out="$("$ROOT/tools/release" --record "$REC" --plugin p@m --checkout "$REL" 2>&1)"; then
   bad "release ran over a shadowing hooksPath: $out"
 else
-  case "$out" in *"core.hooksPath is '/elsewhere'"*) ok "refusal names the shadowing path" ;; *) bad "unexpected refusal: $out" ;; esac
+  case "$out" in *"core.hooksPath is 'elsewhere'"*) ok "refusal names the shadowing path" ;; *) bad "unexpected refusal: $out" ;; esac
 fi
 
 echo "tools/release step 0 installs the hook where none is configured"

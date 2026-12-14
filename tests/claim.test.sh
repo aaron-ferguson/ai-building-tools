@@ -44,8 +44,28 @@ FAIL=0
 FIX=""
 
 cleanup() { [ -n "$FIX" ] && rm -rf "$FIX" "$FIX.wt"; return 0; }
-trap 'announce_abort cleanup' EXIT
-trap cleanup INT TERM
+cleanup_all() { cleanup; rm -rf "$SHIM"; }
+trap 'announce_abort cleanup_all' EXIT
+trap cleanup_all INT TERM
+
+# macOS awk refuses a line break in a `-v` value; Linux awk accepts it, so a Linux run alone cannot
+# see the defect. This stand-in refuses it everywhere, then runs the real awk.
+SHIM="$(mktemp -d)"
+cat > "$SHIM/awk" <<SHIM
+#!/bin/sh
+NL='
+'
+prev=""
+for a in "\$@"; do
+  if [ "\$prev" = "-v" ]; then
+    case "\$a" in *"\$NL"*) echo "awk: newline in string" >&2; exit 2 ;; esac
+  fi
+  prev="\$a"
+done
+exec "$(command -v awk)" "\$@"
+SHIM
+chmod +x "$SHIM/awk"
+PATH="$SHIM:$PATH"
 
 # --- fixture ----------------------------------------------------------------------------------
 # $1 header row, $2 separator row, $3 the single data row, $4 the id that row carries, $5 the
@@ -584,15 +604,15 @@ scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0036 | Worktree row | develop | ready | 000
 WT="$FIX.wt"
 git -C "$FIX" worktree add -q --detach "$WT"
 before_head="$(git -C "$WT" rev-parse HEAD)"
-before_sums="$(find "$WT/.tickets" -type f | sort | xargs cksum)"
+before_sums="$(find "$WT/.tickets" -type f | LC_ALL=C sort | xargs cksum)"
 out="$( (cd "$WT" && .tickets/claim 0036 tok0) 2>&1 )" && rc=0 || rc=$?
 assert_rc_nonzero "exits non-zero" "$rc" "$out"
 assert_contains "names a linked worktree" "$out" 'linked worktree'
 assert_contains "cites CONCURRENCY.md" "$out" 'CONCURRENCY.md'
-assert_contains "names the primary checkout to run from" "$out" "$(cd "$FIX" && pwd -P)"
+assert_contains "names the primary checkout to run from" "$out" "$(git -C "$FIX" rev-parse --show-toplevel)"
 assert_eq "no commit lands on the worktree's HEAD" "$(git -C "$WT" rev-parse HEAD)" "$before_head"
 assert_eq "the worktree's backlog is byte-identical" \
-  "$(find "$WT/.tickets" -type f | sort | xargs cksum)" "$before_sums"
+  "$(find "$WT/.tickets" -type f | LC_ALL=C sort | xargs cksum)" "$before_sums"
 
 # --- 0234 AC27, AC28 — one develop session at a time ------------------------------------------
 # A develop claim refuses while another develop row is held by a DIFFERENT token; the holder's own
@@ -834,7 +854,7 @@ assert_eq "touches: holds path/a and path/b" "$(touches_block 0265)" 'touches:
 assert_row "the row reads in-progress" '| 0265 | Build it | develop | in-progress | 0000 |'
 assert_eq "one commit on top of the fixture" "$(git -C "$FIX" log --oneline | wc -l | tr -d ' ')" 2
 assert_eq "that commit is the claim" "$(git -C "$FIX" log -1 --format=%s)" 'Claim 0265 [tok0]'
-assert_eq "and carries both files" "$(git -C "$FIX" show --name-only --format= HEAD | sort | tr '\n' ' ')" '.tickets/QUEUE.md .tickets/items/0265-fixture.md '
+assert_eq "and carries both files" "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" '.tickets/QUEUE.md .tickets/items/0265-fixture.md '
 assert_eq "the tree is clean" "$(git -C "$FIX" status --porcelain)" ''
 assert_contains "the report says the scope was declared" "$out" 'touches: is set from --touches (2 paths)'
 assert_not_contains "and does not ask for it to be set" "$out" 'set it before'
@@ -876,9 +896,9 @@ assert_eq "no lock is left" "$([ -e "$FIX/.tickets/.lock" ] && echo held || echo
 # Every fixture above starts on `main` (FR57). These move to a work branch, or name another shared
 # branch, and assert 0257 FR8: the write refuses only when the shared branch carries a backlog
 # commit HEAD lacks, and then up front — no commit, byte-identical backlog, no lock taken.
-backlog_sums() { find "$FIX/.tickets" -type f | sort | xargs cksum; }
+backlog_sums() { find "$FIX/.tickets" -type f | LC_ALL=C sort | xargs cksum; }
 commits() { git -C "$FIX" rev-list --count HEAD; }
-branches() { git -C "$FIX" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branches() { git -C "$FIX" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 # commit_on <branch> <path>: one commit on <branch> touching <path>, then back to where HEAD was
 commit_on() {
   co_back="$(git -C "$FIX" symbolic-ref --short HEAD)"
@@ -1015,20 +1035,12 @@ echo "0245 AC1/AC2 — ./claim with no token mints four hex digits on a PATH wit
 scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0286 | No xxd | develop | ready | 0000 |' 0286
 NOXXD="$FIX.wt/noxxd-bin"
 mkdir -p "$NOXXD"
-NOXXD_PATH=""
-old_ifs="$IFS"; IFS=:
-for d in $PATH; do
-  if [ -e "$d/xxd" ]; then
-    for f in "$d"/*; do
-      n="${f##*/}"
-      [ "$n" = xxd ] || [ -e "$NOXXD/$n" ] || ln -s "$f" "$NOXXD/$n"
-    done
-    d="$NOXXD"
-  fi
-  NOXXD_PATH="${NOXXD_PATH:+$NOXXD_PATH:}$d"
-done
-IFS="$old_ifs"
-assert_eq "the fixture PATH resolves no xxd" "$(PATH="$NOXXD_PATH" command -v xxd || echo none)" none
+# An `xxd` that fails, first on PATH: claim must mint its token without it. A PATH with xxd taken
+# out meant mirroring whole system directories, which Git Bash cannot do with symlinks.
+printf '#!/bin/sh\necho "xxd was called" >&2\nexit 127\n' > "$NOXXD/xxd"
+chmod +x "$NOXXD/xxd"
+NOXXD_PATH="$NOXXD:$PATH"
+assert_eq "the fixture PATH puts the failing xxd first" "$(PATH="$NOXXD_PATH" command -v xxd)" "$NOXXD/xxd"
 out="$(cd "$FIX" && PATH="$NOXXD_PATH" .tickets/claim 0286 2>&1)" && rc=0 || rc=$?
 assert_rc "exits 0" "$rc" 0 "$out"
 tok="$(printf '%s\n' "$out" | sed -n 's/^claimed 0286 with token \(.*\)$/\1/p')"
@@ -1256,6 +1268,22 @@ out="$(run_claim 0284)" && rc=0 || rc=$?
 assert_rc "exits 0 — a report, not a refusal" "$rc" 0 "$out"
 assert_contains "the overlap names src/x.js and its holder" "$out" 'COLLIDES  0284 | src/x.js — held by 0283 [hh11]'
 assert_not_contains "the comment's words are not read as a path" "$out" 'src/x.js transient'
+
+echo "two or more paths reach awk on macOS: claim seeds them and re-scopes to them"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0290 | Two paths | develop | ready | 0000 |' 0290 'expects:
+  - src/one.ts
+  - src/two.ts'
+out="$(run_claim 0290)" && rc=0 || rc=$?
+assert_rc "claim exits 0" "$rc" 0 "$out"
+assert_contains "touches: holds both expects: paths" "$(cat "$FIX/.tickets/items/0290-fixture.md")" 'touches:
+  - src/one.ts
+  - src/two.ts'
+assert_not_contains "awk was never handed a line break" "$out" 'newline in string'
+out="$(cd "$FIX" && .tickets/claim 0290 tok0 --touches src/three.ts src/four.ts 2>&1)" && rc=0 || rc=$?
+assert_rc "the holder's re-scope exits 0" "$rc" 0 "$out"
+assert_contains "touches: holds both new paths" "$(cat "$FIX/.tickets/items/0290-fixture.md")" 'touches:
+  - src/three.ts
+  - src/four.ts'
 
 echo "$PASS passed, $FAIL failed"
 TALLIED=1

@@ -79,6 +79,22 @@ on the line after its tally, so a file that dies early prints `ABORTED` with its
 never exits 0. A new file copies the block from a sibling; `tests/abort-announce.test.sh` reds until
 it does (0169).
 
+## Portability traps
+
+Scripts and suites run on macOS, Linux and Windows (Git Bash). The pre-push hook tests only the
+machine pushing, so read the CI run on `main` after every push. Each of these has been red here:
+
+- **macOS awk** refuses a line break in a `-v` value: pass it through the environment.
+- **BSD sed** reads `[ \t]` as including a `t`: use `[[:blank:]]`.
+- **Sort order** follows the locale: `| LC_ALL=C sort` wherever output is compared.
+- **Git Bash** rewrites a `<rev>:<path>` argument into a Windows path list: use `git ls-tree`, then
+  `cat-file blob`.
+- **Python on Windows** writes CRLF, may not default to UTF-8, and reads `USERPROFILE`, not `HOME`:
+  set `newline="\n"` and `PYTHONUTF8=1`.
+- **Git Bash** has no `pgrep`, `pkill` or `ps -o`; a symlinked `.exe` is a copy without its DLLs;
+  `chmod +x` does not set git's index mode; and a directory holding a running script cannot be
+  renamed.
+
 ## Concurrency
 
 Several sessions work this backlog at once. `references/CONCURRENCY.md` governs every write;

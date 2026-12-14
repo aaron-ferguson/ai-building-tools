@@ -37,6 +37,12 @@ than an omission. Everything routed to disk is *required* to be there — by the
 by 0039 FR14 — so a second channel would only gate a file you can already open. The report's last act
 is to name the paths; you open one, or you ask the session, which is still running.
 
+**Every file of the repo's own that a person reads about is a link**: a ticket, a reference, a
+skill, a test, named by its path from the repo root, with `:<line>` where a line is meant — in the
+report, a verdict, an escalation, a status or notification line alike. A bare id or a bare filename
+sends the person to ask for the path, which is what happened with 0264's brief mid-sprint (the user's
+request, 2026-12-13).
+
 A skill file could not implement a switch in any case. It instructs a session; it does not define how
 that session was invoked.
 

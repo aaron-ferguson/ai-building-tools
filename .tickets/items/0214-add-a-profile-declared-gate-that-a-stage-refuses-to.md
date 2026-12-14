@@ -2,7 +2,7 @@
 id: "0214"
 title: Add a profile-declared gate that a stage refuses to pass without its artifact
 type: feature
-next: design
+next: develop
 status: ready
 qa_level: verify
 close_by: verify
@@ -13,10 +13,21 @@ source: user
 parent:
 blocked_by: []
 relates: ["0100", "0101"]
-expects: skills/queue/SKILL.md, skills/queue/templates/item.md, skills/queue/templates/close, skills/develop/SKILL.md, skills/verify/SKILL.md, references/CONVENTIONS.md, references/TRACKER.md, tests/
+expects:
+  - references/ARTIFACT-GATES.md  # new
+  - skills/queue/SKILL.md
+  - skills/queue/templates/close
+  - skills/queue/templates/handoff
+  - skills/queue/templates/capture
+  - skills/queue/templates/next
+  - skills/develop/SKILL.md
+  - skills/verify/SKILL.md
+  - references/TRACKER.md
+  - tests/artifact-gate.test.sh  # new
 claimed_by:
 claimed_at:
 touches:
+ac_digest: AC1=e2ea7fad AC2=291e3dc1 AC3=16470853 AC4=1771099a AC5=6d77ca4a AC6=5b68e076 AC7=a9c8663c AC8=3d4b5a88
 ---
 
 ## Problem
@@ -25,51 +36,78 @@ A company profile can already say facts about an organization that these skills 
 
 The skills must stay company-agnostic: this repo is public and `company: none`. So the mechanism has to be generic — the profile names the gate, the skills only know "a profile-declared gate" — and a project with no profile, or a profile declaring no gate, must behave exactly as it does today.
 
-## Open design question
-
-- **Question:** Where does a profile declare a gate, and what does each stage do with it? Specifically: (a) the declaration shape — a gate name, a trigger question `queue` asks, the item-frontmatter field holding the artifact link, and the stage it blocks; (b) whether `close` and `next` can enforce it, given scripts resolve nothing from a company profile today, or whether `queue` copies the resolved gate into `config.yml` the way it records `conventions.path`; (c) what a gate whose profile cannot be read does.
-- **Why it blocks specification:** AC for "refuses to close" cannot name what `close` reads until (b) is settled, and the two candidate answers (script reads profile vs. config.yml cache) give different failure modes.
-- **Settle it with:** `/design`
-
 ## Functional requirements
 
-Provisional — `design` confirms or rewrites these when it settles the question above.
+Settled by design 1727 on 2026-12-13 (*Notes & decisions*). Called an **artifact gate** throughout, because "gate" alone already names the develop gate (`gate_max_rows`) and the findings gate in `.tickets/config.yml`.
 
-- FR1 — A profile can declare one or more required gates, each with a name, a trigger question, an item-frontmatter field, and the stage it blocks. The shape is documented once in `references/`, with no company-specific example.
-- FR2 — `queue`, on Add, asks each declared gate's trigger question and, on yes, requires the field to be filled before the ticket leaves `next: queue`.
-- FR3 — The implementing code, not only prose: `close` (and `next`, where it offers a row) refuse a ticket whose triggered gate field is empty at the blocked stage, naming the gate.
-- FR4 — `develop` and `verify` state the gate in their closing steps by citing the reference, not restating it.
-- FR5 — A project whose profile declares no gate behaves byte-for-byte as before.
+- FR1 — The declaration shape is documented once, in a new `references/ARTIFACT-GATES.md`, with no company-specific example. A gate has four keys: `name` and `field` (each `^[a-z][a-z0-9_]*$`), `blocks` (one of `queue`, `design`, `develop`, `verify`) and `question` (the trigger question, quoted). `field` may not be a key `skills/queue/templates/item.md` already defines. The same reference states where a profile declares gates (one fenced `yaml` block under a heading the reference names) and the cached form below.
+- FR2 — **The cache is the contract.** `queue` resolves the company profile named in the project's `CLAUDE.md` and writes its gates to `.tickets/config.yml` as an `artifact_gates:` block (a list of maps, the four keys each exactly once), rewriting the block whenever it differs from the profile and reporting the change — the same resolve-then-write-back `references/TRACKER.md` rung 2 does for a tracker. A profile declaring no gate leaves no `artifact_gates:` block. No script reads the profile or `CLAUDE.md`.
+- FR3 — `queue`, on Add, asks each cached gate's `question` and writes the gate's `field` into the new item's frontmatter: empty on yes (triggered, artifact not yet produced), `n/a` on no. It does not require the artifact before the item leaves `next: queue` unless that gate's `blocks` is `queue`.
+- FR4 — **Enforcement is in the scripts.** A move *passes* a gate when it takes an item from the gate's `blocks` stage or an earlier one (order `queue` < `design` < `develop` < `verify`) to a later stage or to `done`. Every backlog script that writes such a move — today `handoff`, `close` (including a `close_by: develop` close, which passes both `develop` and `verify`) and `capture` (a draft or split child created past the stage) — refuses it, writing nothing and taking no lock, when the item's `field` is absent (refusal names the gate and says it was never answered) or empty (names the gate and the field to fill). Any other value, `n/a` included, passes. A move backwards or within a stage is never checked.
+- FR5 — `next`, where it prints a row sitting at a gate's `blocks` stage whose `field` is absent or empty, adds one line naming the unmet gate and its field. It does not hide or skip the row: the work at that stage may be what produces the artifact.
+- FR6 — **Fail closed (Security).** An `artifact_gates:` block the scripts cannot parse to the FR1 shape — an unknown key, a missing or repeated key, a value outside its pattern, a `field` colliding with an item key — makes every FR4 script refuse every forward move and makes `next` exit non-zero, each naming the offending line, never defaulting to "no gate". This is `next`'s existing stance on a bad `gate_max_rows`.
+- FR7 — A profile `queue` cannot read, where `CLAUDE.md` names a company, stops `queue` per `companies/_template.md`'s fail-closed resolution, cited and not restated; a profile whose gate block is not the FR1 shape stops it the same way, and in both cases `config.yml` is left as it was.
+- FR8 — `develop` and `verify` name the artifact gate in their closing steps by citing `references/ARTIFACT-GATES.md`, restating neither the keys nor the rule.
+- FR9 — A `config.yml` with no `artifact_gates:` block behaves byte-for-byte as before in every changed script.
 
 ## Non-functional requirements
 
 | Dimension | Requirement for this item | How it would red | Convention |
 |---|---|---|---|
-| Security | A gate whose declaration cannot be read or parsed blocks the stage rather than passing it | a fixture with a malformed declaration; `close` must exit non-zero | `security-conventions.md` |
-| Privacy & data | No company, client or industry material in any changed file, the ticket, or the commit | grep of the diff and message for the profile's own names returns nothing | `data-privacy-conventions.md` |
-| Documentation | The declaration shape lives in one reference file and every skill cites it | a second copy of the field list in a skill fails the drift guard | `documentation-conventions.md` |
+| Security | A gate block that cannot be parsed blocks every forward move rather than passing it (FR6) | AC5: a fixture with a malformed block; the move must exit non-zero | `security-conventions.md` |
+| Privacy & data | No company, client or industry material in any changed file, the ticket, or the commit | verify reads the diff and the commit message for any organization's names or gate content | `data-privacy-conventions.md` |
+| Documentation | The declaration shape lives in `references/ARTIFACT-GATES.md` only, and every skill cites it | verify reads each changed skill for a restated key list; no prose guard (`CLAUDE.md`, *Tests*) | `documentation-conventions.md` |
 
 ## Acceptance criteria
 
-Provisional until `design` lands; each names what reds it.
-
-- [ ] AC1 — Given a fixture profile declaring a gate on field `X` blocking `verify`, when `close` runs on a triggered ticket with `X` empty, it exits non-zero and names the gate. Red: removing the check makes the close succeed.
-- [ ] AC2 — Given the same ticket with `X` filled, `close` succeeds. Red: a check that refuses on mere presence of the gate fails this.
-- [ ] AC3 — Given a fixture with no profile, or a profile declaring no gate, the suite's existing outputs for `close` and `next` are unchanged. Red: any new line in either output.
-- [ ] AC4 — Given a gate declaration that is malformed, the stage blocks and says why. Red: a parser that defaults to "no gate" on error passes it.
+- [ ] AC1 — Given a fixture `config.yml` with one artifact gate on field `x_record` blocking `verify` and a ticket at `next: verify` whose `x_record:` is empty, when `close` runs, then it exits non-zero, names the gate and `x_record`, and leaves the tree unchanged. Red: removing the check lets the close succeed (`tests/artifact-gate.test.sh`).
+- [ ] AC2 — Given the AC1 fixture with `x_record:` set to a path, and again with it set to `n/a`, when `close` runs, then it succeeds. Red: a check that refuses whenever a gate is declared fails this (`tests/artifact-gate.test.sh`).
+- [ ] AC3 — Given the AC1 fixture with the `x_record:` key absent, when `close` runs, then it exits non-zero and says the gate was never answered. Red: a check that treats an absent key as `n/a` passes it (`tests/artifact-gate.test.sh`).
+- [ ] AC4 — Given a gate blocking `develop` and an item at `next: develop` with the field empty, when `handoff <id> <token> verify` runs, then it refuses; given the same gate and an item at `next: verify` with the field empty, `handoff <id> <token> develop` (a move backwards) is not refused on the gate; and given a `capture` draft at `next: verify` with the field empty, `capture` refuses. Red: enforcing in `close` alone lets the handoff and the capture through (`tests/artifact-gate.test.sh`).
+- [ ] AC5 — Given an `artifact_gates:` block with an unknown key, and separately one with a `field` colliding with `next`, when `close`, `handoff` and `next` run, then each exits non-zero naming the offending line. Red: a parser that defaults to "no gate" on error lets the close succeed (`tests/artifact-gate.test.sh`).
+- [ ] AC6 — Given the AC1 fixture, when `next` lists the ticket, then its output carries one line naming the gate and `x_record`, and the row is still listed. Red: removing the annotation, or skipping the row (`tests/artifact-gate.test.sh`).
+- [ ] AC7 — Given a `config.yml` with no `artifact_gates:` block, when the existing suite runs, then every file in `tests/*.test.sh` is green with no expected output changed. Red: any new line in `close`, `handoff`, `capture` or `next` output reds an existing case.
+- [ ] AC8 — Given `references/ARTIFACT-GATES.md` and the changed `queue`, `develop` and `verify` skills, when verify reads them, then the four keys and the pass rule appear in the reference only, each skill cites it, and no organization's name or gate appears in any changed file or the commit. Red: a reading finding a restated key list or company material.
 
 ## QA plan
 
-- **Why that level:** the changed artifacts are skills, templates and a close script; the repo has no test runner, so each AC names a scripted assertion in `tests/*.test.sh`.
-- **Specific checks:** a new `tests/profile-gate.test.sh` covering AC1–AC4 with fixture profiles; the full existing suite for FR5.
+- **Why that level:** the enforcement is shell scripts with a behaviour test; FR3, FR7 and FR8 are skill prose, which this repo does not guard by grep (`CLAUDE.md`, *Tests*), so AC8 is a reading.
+- **Specific checks:** a new `tests/artifact-gate.test.sh` with fixture `config.yml` and item files for AC1–AC6, carrying the announce-on-abort block from a sibling; the full suite for AC7; a reading for AC8.
 
 ## Out of scope
 
 - Any specific gate. What a gate is called, what it asks and what artifact it demands is the profile's content and never this repo's.
 - Reading a company profile for anything other than gate declarations.
-- Retrofitting existing backlogs.
+- A migration for existing backlogs. Once a gate is declared, an open item without its field is refused at the gate (FR4) until someone answers it; that is the fail-closed intent, and the refusal says how.
+- Checking that a filled field's artifact exists or is adequate. The scripts check presence; the artifact's content is the blocked stage's reading.
+- A pointer to `references/ARTIFACT-GATES.md` from `companies/_template.md` in the conventions repo. That repo is another backlog; once this ships, a finding there is the route.
 
 ## Notes & decisions
 
+
 - 2026-10-20: Captured from a request to make an organization's pre-pilot AI documentation requirement mechanical instead of prose. Routed to `design` because decision (b) — script reads the profile, or `queue` caches the gate in `config.yml` — blocks writing the enforcement ACs. Company-specific content was deliberately left out of this ticket; it lives in that company's profile.
 - 2026-10-20: Minted as 0204 and renumbered to 0214 on rebase — another session had issued 0204 upstream (`0204-route-a-queue-completion-that-re-specifies-a-waiti.md`). Citations to 0204 for this work are this ticket.
+- 2026-12-13, design 1727 — **decided: `queue` resolves the profile and caches the gates in `config.yml`; the scripts read only `config.yml`.** Question (b). Decided on fact, not taste:
+  - **Prior art.** Both profile- and project-level facts the scripts or skills need are already handled this way. `references/TRACKER.md` rung 2 fills the `tracker:` block from the profile and writes it back to `config.yml`. `references/CONVENTIONS.md` rung 1 reads `conventions.path` from the same file. Every script that reads settings reads `config.yml` with `awk`: `shared_branch` in `skills/queue/templates/close:171`, `gate_max_rows` in `skills/queue/templates/next:96`.
+  - **Rejected: scripts read the profile.** The profile path is declared only as a comment line in `CLAUDE.md` (`# profile: <path>`, `companies/_template.md` in the conventions repo), so it has no machine contract. The profile is free-form markdown in a private repo outside the project. Its path is per machine, the case `references/CONVENTIONS.md` warns against writing into a backlog. A script would need a markdown parser and a path resolver it does not have. On any machine without the company repo it would fail every gated move, even with a correct cache in hand.
+  - **Cost accepted:** the cache can go stale. A gate added to the profile is not enforced until `queue` next runs and rewrites the block. A gate removed keeps refusing until then too, which is fail-closed. Staleness is visible in git history, and `queue` runs often.
+- 2026-12-13, design 1727 — **decided (a), the shape:** four keys, cached as `artifact_gates:` (FR1/FR2). The gate's artifact link lives in a frontmatter key that the gate names. An item records three states in that key: absent (never asked), empty (triggered, artifact missing) and `n/a` (asked, not triggered), so an unanswered gate is distinguishable from a declined one (AC3).
+  - **Rejected: absent means no.** A skipped question would then pass silently.
+  - **Cost accepted:** anyone can write `n/a`. That carries the same trust as every other frontmatter field, and git attributes it.
+  - **Name:** "artifact gate", not "gate", because `config.yml` already uses gate for `gate_max_rows` and the findings gate.
+  - **"Blocks" means the stage cannot be left:** AC1's `close` exits `verify`. FR4 therefore covers every script that moves an item forward, and that includes `capture`, which can create an item past a stage (`skills/queue/templates/capture:410`).
+- 2026-12-13, design 1727 — **decided (c):** fail closed at both ends. An unreadable profile stops `queue` by the conventions' own fail-closed resolution (FR7). A malformed cache stops every script (FR6), following the precedent of `next` stopping on a bad `gate_max_rows`. The ticket's own Security NFR already required this.
+- 2026-12-13, design 1727 — **accounting against the provisional criteria:**
+  - FR1 is confirmed and given a concrete shape.
+  - FR2 is changed. The artifact is required before the gate's `blocks` stage is left, not before `next: queue`, and the question-asking moves to FR3.
+  - FR3 is changed. Enforcement now reaches `handoff` and `capture` as well as `close`, and `next` annotates rather than refuses (FR5), because the blocked stage may be what produces the artifact.
+  - FR4 becomes FR8 and FR5 becomes FR9.
+  - FR6 and FR7 are added.
+  - AC1 and AC2 are confirmed, and AC2 gains `n/a`.
+  - Old AC3 becomes AC7.
+  - Old AC4 becomes AC5, now concrete.
+  - AC3, AC4, AC6 and AC8 are added.
+  - The Documentation NFR's "drift guard" is replaced by a reading (AC8), because `CLAUDE.md` *Tests* forbids a new guard that greps prose.
+  - `qa_level: verify` and `close_by: verify` are re-read and kept. AC8 is a reading, so the light tier is not open to this item.
+  - `expects:` now lists the scripts FR4 and FR5 name and the new reference, and drops `references/CONVENTIONS.md` and `skills/queue/templates/item.md`, which no FR changes.
+- **2026-12-13 (queue) — `expects:` repaired, contract unchanged.** `./next --drift` reported a path that exists nowhere; FR1 names `references/ARTIFACT-GATES.md` as new and the QA plan names `tests/artifact-gate.test.sh` as new, so each entry is marked `# new` (block-list form, one entry per line, so the mark is per entry). ACs untouched, so the `ac_digest:` value is unchanged; the commit goes through `./capture --restamp`, the scripted commit for an unclaimed item's edit.

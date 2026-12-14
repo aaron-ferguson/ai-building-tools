@@ -1,0 +1,70 @@
+---
+id: "0274"
+title: Hold the findings gate off while an in-scope row is re-entering queue
+type: bug
+next: develop
+status: ready
+qa_level: unit
+close_by: verify
+qa_manual:
+size: s
+created: 2026-12-13
+source: agent (consuming project, via retro)
+parent:
+blocked_by: []
+relates: []
+expects:
+  - skills/queue/templates/next
+  - tests/next.test.sh
+claimed_by:
+claimed_at:
+touches:
+slice:
+ac_digest: AC1=716e33c8 AC2=4457f6b4 AC3=7dd74d21
+---
+
+## Problem
+
+Traitors-and-Allies sprint run-20261212T073909Z, parked 2026-12-12: after develop handed in-scope
+0104 (that project's id) to `next: queue`, `./next --drive` printed `NOTE … dispatching queue to
+repair the contract` and then exited `5`, dispatching the findings tail mid-scope. The repair rode on
+the tail's queue sweep instead of its own in-scope dispatch. `sprint` Step 6 says the gate defers while
+any `--scope` ticket is still dispatchable.
+
+Cause, read in `skills/queue/templates/next` on 2026-12-13: the in-scope queue re-entry arm calls
+`findings_gate gate` before `DISPATCH  queue <id>`, and `scope_live` counts a scope row live only at
+`next:` `design|develop|verify`. A scope row at `next: queue`, `ready` — the very row about to be
+dispatched — reads as finished scope, so a crossed gate fires instead of deferring.
+
+## Functional requirements
+
+- FR1 — A crossed findings gate defers (prints the deferral `NOTE`, dispatches the re-entry) when the
+  `--completed` row is in `--scope`, was handed to `next: queue`, `ready` by verify, develop or design,
+  and the queue re-entry arm would dispatch it.
+- FR2 — A scope whose every row is closed, or at `next: queue` with no in-scope re-entry being
+  dispatched, still fires the gate as today.
+
+## Acceptance criteria
+
+- [ ] AC1 — Given a fixture whose buffer is over `findings_threshold`, `--scope A` and A handed by
+  develop to `next: queue`, `ready`, when `./next --drive --scope A --completed develop:A` runs, then it
+  prints `DISPATCH  queue A`, exits 0 and prints the deferral `NOTE` (`tests/next.test.sh`). Red:
+  today's `scope_live` — it exits 5 with `DISPATCH  retro, then queue`.
+- [ ] AC2 — Given the same buffer and a scope whose only row is closed, when `--drive` runs, then it
+  exits 5 (`tests/next.test.sh`). Red: a fix that defers unconditionally.
+- [ ] AC3 — Given the suite, when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, then it is
+  green.
+
+## QA plan
+
+- **Specific checks:** AC1 and AC2's reds, run as mutations against `skills/queue/templates/next`.
+
+## Out of scope
+
+- Changing which stages `scope_live` counts for any site other than the queue re-entry.
+
+## Notes & decisions
+
+- 2026-12-13 — retro: **filed** from `.tickets/FINDINGS.md` (2026-12-12, Traitors-and-Allies sprint).
+  Filed, not held: observed in a consuming project. A rule that exists (sprint Step 6) and did not fire,
+  because the script disagrees with it — so the fix is the script, not more prose.

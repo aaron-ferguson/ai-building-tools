@@ -1,0 +1,3 @@
+# Every script here runs under /bin/sh, which cannot read CRLF line endings, so a Windows checkout
+# must keep LF whatever core.autocrlf says.
+* text=auto eol=lf

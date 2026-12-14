@@ -45,8 +45,28 @@ FAIL=0
 FIX=""
 
 cleanup() { [ -n "$FIX" ] && rm -rf "$FIX"; return 0; }
-trap 'announce_abort cleanup' EXIT
-trap cleanup INT TERM
+cleanup_all() { cleanup; rm -rf "$SHIM"; }
+trap 'announce_abort cleanup_all' EXIT
+trap cleanup_all INT TERM
+
+# macOS awk refuses a line break in a `-v` value; Linux awk accepts it, so a Linux run alone cannot
+# see the defect. This stand-in refuses it everywhere, then runs the real awk.
+SHIM="$(mktemp -d)"
+cat > "$SHIM/awk" <<SHIM
+#!/bin/sh
+NL='
+'
+prev=""
+for a in "\$@"; do
+  if [ "\$prev" = "-v" ]; then
+    case "\$a" in *"\$NL"*) echo "awk: newline in string" >&2; exit 2 ;; esac
+  fi
+  prev="\$a"
+done
+exec "$(command -v awk)" "\$@"
+SHIM
+chmod +x "$SHIM/awk"
+PATH="$SHIM:$PATH"
 
 # --- assertions -------------------------------------------------------------------------------
 # The shape tests/handoff.test.sh carries: every assertion reports what it matched against, always
@@ -100,7 +120,7 @@ BL() { printf '%s' "$FIX/.claude/backlog"; }
 
 # A refusal that edits half a file and then exits non-zero satisfies "refuses"; it does not
 # satisfy "changes nothing". Fingerprint every backlog file, the lock directory included.
-fingerprint() { find "$(BL)" -type f | sort | xargs cksum; }
+fingerprint() { find "$(BL)" -type f | LC_ALL=C sort | xargs cksum; }
 
 assert_unchanged() {
   if [ "$2" = "$(fingerprint)" ]; then ok "$1"; else
@@ -252,7 +272,7 @@ claimed_by:
 '
 assert_not_contains "the stale touches: entry is gone" "$ITEM" '  - src/one.ts'
 assert_eq "git show --name-only HEAD lists exactly the three files" \
-  "$(git -C "$FIX" show --name-only --format= HEAD | sort)" \
+  "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort)" \
   "$(printf '%s\n' .claude/backlog/DONE.md .claude/backlog/QUEUE.md .claude/backlog/items/0101-fixture.md)"
 assert_contains "the commit names the reopen" "$(git -C "$FIX" log -1 --format=%s)" 'Reopen 0101'
 assert_contains "the commit carries the Co-Authored-By trailer" \
@@ -428,7 +448,7 @@ assert_not_contains "the item no longer reads close_by: develop" "$ITEM" 'close_
 assert_contains "the last notes line carries the reason" "$(notes_last)" 'fixture reason'
 assert_contains "the last notes line records the reset" "$(notes_last)" 'close_by: develop → verify'
 assert_eq "git show --name-only HEAD lists exactly the item, QUEUE.md and DONE.md" \
-  "$(git -C "$FIX" show --name-only --format= HEAD | sort)" \
+  "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort)" \
   "$(printf '%s\n' .claude/backlog/DONE.md .claude/backlog/QUEUE.md .claude/backlog/items/0101-fixture.md)"
 
 echo "AC64 — the reopened ticket, claimed and with QA evidence written, closes at verify"
@@ -478,7 +498,7 @@ diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
   git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
   git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
   git -C "$1" switch -q "$3"; }
-branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 echo "0242 AC69, 0257 AC5 — a reopen on 'feature' behind main's backlog refuses, keeps the row in DONE.md"
 scaffold '| 0102 | Another row | develop | ready |  |'
 commit_fixture
@@ -623,8 +643,8 @@ grep -q '^| 0011 |' "$FIX/.tickets/DONE.md" && bad "and the slice's" || ok "and 
 # --- 0243 S3: waiting has a scripted exit (FR22), and a waiting slice parks no sibling (FR6) -----
 echo "0243 AC12 — a waiting slice parks no sibling, and ./reopen --resume is its exit"
 sl_fixture design develop
-sed -i 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0011-slice.md"
-sed -i 's/^| 0010 | Outcome | design | ready |/| 0010 | Outcome | design | waiting |/' "$FIX/.tickets/QUEUE.md"
+sed -i.bak 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0011-slice.md" && rm "$FIX/.tickets/items/0011-slice.md.bak"
+sed -i.bak 's/^| 0010 | Outcome | design | ready |/| 0010 | Outcome | design | waiting |/' "$FIX/.tickets/QUEUE.md" && rm "$FIX/.tickets/QUEUE.md.bak"
 git -C "$FIX" commit -qam "0011 waits"
 sl_run next develop
 sl_is "./next develop offers 0012 beside the waiting 0011" "$(sl_out | grep '^TAKE' | cut -c1-14)" "TAKE      0012"
@@ -634,7 +654,7 @@ sl_is "./reopen 0011 --resume succeeds" "$sl_rc" "0"
 sl_is "0011 is at next: design, ready" "$(sl_fm 0011 next)|$(sl_fm 0011 status)" "design|ready"
 sl_is "the epic's row shows it" "$(sl_cell 0010 4)|$(sl_cell 0010 5)" "design|ready"
 sl_is "in one commit" "$(sl_commits)" "$((sl_c0 + 1))"
-sl_is "which carries the item and QUEUE.md only" "$(git -C "$FIX" show --name-only --format= HEAD | sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/items/0011-slice.md "
+sl_is "which carries the item and QUEUE.md only" "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/items/0011-slice.md "
 sl_is "and leaves the tree clean" "$(git -C "$FIX" status --porcelain)" ""
 sl_c0="$(sl_commits)"; sl_s0="$(sl_sum 0011)"; sl_q0="$(cksum < "$FIX/.tickets/QUEUE.md")"
 sl_run reopen 0011 --resume && sl_rc=0 || sl_rc=$?
@@ -645,8 +665,8 @@ sl_is "and changes nothing" "$(sl_commits)|$(sl_sum 0011)|$(cksum < "$FIX/.ticke
 
 echo "0243 FR22 — --resume is for any ticket, and takes the stage it is given"
 sl_fixture develop develop
-sed -i 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0020-slice.md"
-sed -i 's/^| 0020 | Plain | develop | ready |/| 0020 | Plain | develop | waiting |/' "$FIX/.tickets/QUEUE.md"
+sed -i.bak 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0020-slice.md" && rm "$FIX/.tickets/items/0020-slice.md.bak"
+sed -i.bak 's/^| 0020 | Plain | develop | ready |/| 0020 | Plain | develop | waiting |/' "$FIX/.tickets/QUEUE.md" && rm "$FIX/.tickets/QUEUE.md.bak"
 git -C "$FIX" commit -qam "0020 waits"
 sl_run reopen 0020 --resume design && sl_rc=0 || sl_rc=$?
 sl_is "an unsliced ticket resumes at the stage given" "$sl_rc|$(sl_fm 0020 next)|$(sl_fm 0020 status)" "0|design|ready"
@@ -655,6 +675,15 @@ sl_run reopen 0020 --resume nowhere && sl_rc=0 || sl_rc=$?
 [ "$sl_rc" -ne 0 ] && ok "a stage that is not one is refused" || bad "a stage that is not one is refused"
 
 echo
+echo "a reason holding a line break is recorded, on macOS awk too"
+scaffold '| 0102 | Another row | develop | ready |  |'
+commit_fixture
+out="$(run_reopen 0101 top 'first line of the reason
+second line of the reason')" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_contains "both lines are in the item" "$(cat "$(BL)/items/0101-fixture.md")" 'first line of the reason
+second line of the reason'
+
 echo "reopen: $PASS passed, $FAIL failed"
 TALLIED=1
 [ "$FAIL" -eq 0 ]
