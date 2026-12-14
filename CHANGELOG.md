@@ -14,8 +14,14 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.63 — 2026-12-13
+
 - On Windows, `./migrate` can move a legacy backlog to `.tickets/`, and the sprint ledger can run `harvest-usage.sh`; both failed there.
 - On Windows, `tools/release` and the sprint preflight can read a file at a git revision, which Git Bash rewrote into a path, and the skills' Python reads and writes UTF-8 with LF line endings.
+
+### Did not change
+
+`design`, `develop`, `verify`, `retro`, `prototype`, `./next`, `./claim`, `./close`, `./handoff`, `./park`, `./rank`, `./reopen` and `./withdraw` are as they were.
 
 ## 0.9.62 — 2026-12-13
 
