@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.64 — 2026-12-14
+
 - verify treats a ticket's qa_level as a floor only its own pass discharges: at e2e it runs just the QA plan's named journeys, and a sprint whose config sets commands.full_gate runs that full gate once in a ticketless verify before its tail, escalating a red and blocking the push to main without reopening any ticket (0275).
 
 ### Did not change
