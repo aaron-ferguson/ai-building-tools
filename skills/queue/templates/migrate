@@ -30,7 +30,18 @@
 
 set -eu
 
-DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+# Windows will not rename a directory while a script inside it is open, so move the backlog from
+# a copy of this script that lives outside it.
+if [ "${MIGRATE_COPY:-}" != "$0" ]; then
+  MIGRATE_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+  MIGRATE_COPY="$(mktemp)"
+  cp "$0" "$MIGRATE_COPY"
+  export MIGRATE_DIR MIGRATE_COPY
+  exec sh "$MIGRATE_COPY" "$@"
+fi
+trap 'rm -f "$MIGRATE_COPY"' EXIT
+
+DIR="$MIGRATE_DIR"
 TOKEN="${1:-}"
 COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
 

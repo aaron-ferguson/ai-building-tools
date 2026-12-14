@@ -81,7 +81,7 @@ $3"; fi
 BL() { printf '%s' "$FIX/repo/.tickets"; }
 # Every file under the backlog, the lock directory included: a refusal that half-wrote one, or left
 # a .lock, changes this.
-fingerprint() { (cd "$(BL)" && find . -path ./.lock -prune -o -type f -print | sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
+fingerprint() { (cd "$(BL)" && find . -path ./.lock -prune -o -type f -print | LC_ALL=C sort | xargs cksum; ls -d .lock 2>/dev/null || true); }
 commits() { git -C "$FIX/repo" rev-list --count HEAD; }
 data_ids() { awk -F'|' '/^\|/ { n++; if (n > 2) { v = $2; gsub(/ /, "", v); printf "%s ", v } }' "$(BL)/QUEUE.md"; }
 
@@ -134,7 +134,7 @@ assert_eq "sets next_id: 9" "$(grep '^next_id:' "$(BL)/config.yml")" "next_id: 9
 assert_eq "inserts the row directly above 0003" "$(data_ids)" "0001 0008 0003 "
 assert_eq "makes exactly one commit" "$(commits)" "$((before + 1))"
 assert_eq "the commit names only QUEUE.md, config.yml and the item" \
-  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sort | tr '\n' ' ')" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" \
   ".tickets/QUEUE.md .tickets/config.yml .tickets/items/0008-make-the-thing-work-properly.md "
 assert_eq "prints the new id last" "$(printf '%s\n' "$OUT" | tail -1)" "0008"
 assert_contains "the commit carries the trailer" "$(git -C "$FIX/repo" log -1 --format=%B)" "Co-Authored-By: "
@@ -243,7 +243,7 @@ diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
   git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
   git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
   git -C "$1" switch -q "$3"; }
-branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 echo "0242 FR56, 0257 AC5 — refused up front on a branch behind main's backlog"
 fresh
 git -C "$FIX/repo" switch -q -c feature
@@ -328,7 +328,7 @@ assert_contains "its S3 line is appended to the outcome's ## Progress" "$(cat "$
 assert_eq "and no QUEUE.md row is added" "$(data_ids)" "0001 0003 0010 "
 assert_eq "all in one commit" "$(commits)" "$((before + 1))"
 assert_eq "which carries the item, the outcome and config.yml (the row is unchanged: 0011 is still first open)" \
-  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sort | tr '\n' ' ')" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" \
   ".tickets/config.yml .tickets/items/0010-outcome.md .tickets/items/0013-third-slice.md "
 assert_eq "and leaves the tree clean" "$(git -C "$FIX/repo" status --porcelain)" ""
 assert_contains "and the item keeps its parent:" "$(cat "$(BL)/items/0013-third-slice.md")" 'parent: "0010"'
@@ -385,9 +385,9 @@ before="$(commits)"
 run --split 0003
 assert_eq "exits 0" "$RC" 0
 assert_eq "makes exactly one commit" "$(commits)" "$((before + 1))"
-assert_eq "children 0008, 0009 and 0010 are on disk" "$(ls "$(BL)/items" | sed -n 's/^\(00[01][0-9]\)-.*/\1/p' | sort | tr '\n' ' ')" "0001 0003 0007 0008 0009 0010 "
+assert_eq "children 0008, 0009 and 0010 are on disk" "$(ls "$(BL)/items" | sed -n 's/^\(00[01][0-9]\)-.*/\1/p' | LC_ALL=C sort | tr '\n' ' ')" "0001 0003 0007 0008 0009 0010 "
 assert_eq "the commit carries the three children, the outcome, config.yml and DONE.md (the row already read develop/ready)" \
-  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sed 's|^.tickets/||; s|^\(items/[0-9]*\)-.*|\1|' | sort | tr '\n' ' ')" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sed 's|^.tickets/||; s|^\(items/[0-9]*\)-.*|\1|' | LC_ALL=C sort | tr '\n' ' ')" \
   "DONE.md config.yml items/0003 items/0008 items/0009 items/0010 "
 assert_eq "S1's child carries AC1 with its pre-split digest" "$(entries 0008) " "$(pick "$pre" AC1)"
 assert_eq "S2's child carries AC2 and AC3 with their pre-split digests" "$(entries 0009) " "$(pick "$pre" 'AC2 AC3')"
@@ -544,7 +544,7 @@ assert_contains "FR2 (cited only by the sibling's AC) moved to it" "$s" "- FR2 �
 assert_contains "FR1 stays in the child" "$c" "- FR1 — the first, kept"
 assert_not_contains "and FR2 left it" "$c" "- FR2 —"
 assert_eq "the commit carries the child, the sibling, the parent and config.yml" \
-  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sed 's|^.tickets/||; s|^\(items/[0-9]*\)-.*|\1|' | sort | tr '\n' ' ')" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | sed 's|^.tickets/||; s|^\(items/[0-9]*\)-.*|\1|' | LC_ALL=C sort | tr '\n' ' ')" \
   "config.yml items/0010 items/0011 items/0013 "
 assert_eq "next_id follows the minted sibling" "$(grep '^next_id:' "$(BL)/config.yml")" "next_id: 14"
 assert_eq "QUEUE.md gains no row" "$(data_ids)" "0001 0003 0010 "

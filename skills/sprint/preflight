@@ -31,6 +31,7 @@
 # skills/sprint/SKILL.md forbids them without approval.
 
 set -eu
+export PYTHONUTF8=1
 
 die() { echo "preflight: $1" >&2; exit 2; }
 
@@ -53,6 +54,13 @@ PLUGIN_ROOT="$(CDPATH= cd -- "$SELF_DIR/../.." && pwd)"
 RELEASE="$PLUGIN_ROOT/tools/release"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+
+# git_file <rev> <path> — that file's content at <rev>. Not `git show <rev>:<path>`: Git Bash
+# rewrites a `rev:path` argument whose rev holds a slash as a Windows path list, and git then fails.
+git_file() {
+  _blob="$(git ls-tree --full-tree "$1" -- "$2" | awk '{ print $3 }')"
+  [ -n "$_blob" ] && git cat-file blob "$_blob"
+}
 
 json_field() { # <field>; stdin: JSON
   python3 -c 'import json,sys
@@ -239,7 +247,7 @@ checks() {
     return 0
   fi
   KEY="$THIS_PLUGIN@$THIS_PLUGIN"
-  _origin_v="$(git show "$UP:.claude-plugin/plugin.json" 2>/dev/null | json_field version)"
+  _origin_v="$(git_file "$UP" .claude-plugin/plugin.json 2>/dev/null | json_field version)"
   REC_SHA=""
   if [ ! -r "$RECORD" ]; then
     line "FINDING install-record $RECORD is missing or unreadable, so the install is unverified"
@@ -249,6 +257,7 @@ checks() {
 try: es = json.load(open(sys.argv[1])).get("plugins", {}).get(sys.argv[2]) or []
 except Exception: es = []
 es = sorted(es, key=lambda e: e.get("scope") != "user")
+sys.stdout.reconfigure(newline="\n")
 if es: print(es[0].get("version", ""), es[0].get("gitCommitSha", ""))' "$RECORD" "$KEY" 2>/dev/null || true)"
     if [ -z "$_entry" ]; then
       line "FINDING install-record $RECORD has no readable entry for $KEY, so the install is unverified"
@@ -282,7 +291,7 @@ if es: print(es[0].get("version", ""), es[0].get("gitCommitSha", ""))' "$RECORD"
     fi
   fi
 
-  if git show "$UP:CHANGELOG.md" > "$TMP/changelog" 2>/dev/null \
+  if git_file "$UP" CHANGELOG.md > "$TMP/changelog" 2>/dev/null \
      && [ -n "$(awk '/^## Unreleased[ \t]*$/ { u = 1; next } /^## / { u = 0 } u && NF' "$TMP/changelog")" ]; then
     if [ -n "$REC_SHA" ]; then
       git diff --name-only "$REC_SHA" "$UP" -- skills references > "$TMP/rules"

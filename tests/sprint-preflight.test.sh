@@ -187,11 +187,11 @@ fixture plugin
 install 0.1.0 HEAD
 push_from_second .claude-plugin/plugin.json '{"name": "ai-building-tools", "version": "0.1.1"}'
 git -C "$C" pull -q --ff-only
-REC_BEFORE="$(cat "$REC")"; INST_BEFORE="$(cd "$INST" && find . -type f | sort | xargs cat | git hash-object --stdin)"
+REC_BEFORE="$(cat "$REC")"; INST_BEFORE="$(cd "$INST" && find . -type f | LC_ALL=C sort | xargs cat | git hash-object --stdin)"
 run --repair --record "$REC"
 check "AC6 exits 0" '[ "$RC" -eq 0 ]'
 check "AC6 ASK names both versions" 'printf "%s\n" "$OUT" | grep "^FINDING install-version " | grep -q "0.1.0" && printf "%s\n" "$OUT" | grep "^FINDING install-version " | grep -q "0.1.1" && after install-version | grep -q "^ASK "'
-check "AC6 record and install directory unchanged" '[ "$(cat "$REC")" = "$REC_BEFORE" ] && [ "$(cd "$INST" && find . -type f | sort | xargs cat | git hash-object --stdin)" = "$INST_BEFORE" ]'
+check "AC6 record and install directory unchanged" '[ "$(cat "$REC")" = "$REC_BEFORE" ] && [ "$(cd "$INST" && find . -type f | LC_ALL=C sort | xargs cat | git hash-object --stdin)" = "$INST_BEFORE" ]'
 
 echo "AC7 — bytes are checked against the record's commit, never origin/main"
 fixture plugin
@@ -289,8 +289,8 @@ check "0268 AC2 prints APPLIED" 'printf "%s\n" "$OUT" | grep -q "^APPLIED re-cop
 check "0268 AC2 both files equal the template" 'cmp -s "$TPL/reopen" "$C/.tickets/reopen" && cmp -s "$TPL/rank" "$C/.tickets/rank"'
 check "0268 AC2 both are executable" '[ -x "$C/.tickets/reopen" ] && [ -x "$C/.tickets/rank" ]'
 check "0268 AC2 exactly one new commit" '[ "$(git -C "$C" rev-list --count "$HEAD_BEFORE..HEAD")" -eq 1 ]'
-check "0268 AC2 it touches exactly .tickets/rank and .tickets/reopen" '[ "$(git -C "$C" show --name-only --format= HEAD | sort | tr "\n" " ")" = ".tickets/rank .tickets/reopen " ]'
-check "0268 AC2 the project's own edit and untracked file stay out of it" '[ "$(git -C "$C" status --porcelain | sort | tr "\n" " ")" = " M .tickets/config.yml ?? .tickets/untracked.txt " ]'
+check "0268 AC2 it touches exactly .tickets/rank and .tickets/reopen" '[ "$(git -C "$C" show --name-only --format= HEAD | LC_ALL=C sort | tr "\n" " ")" = ".tickets/rank .tickets/reopen " ]'
+check "0268 AC2 the project's own edit and untracked file stay out of it" '[ "$(git -C "$C" status --porcelain | LC_ALL=C sort | tr "\n" " ")" = " M .tickets/config.yml ?? .tickets/untracked.txt " ]'
 check "0268 AC2 the RECHECK finds every script matching" 'printf "%s\n" "$OUT" | sed -n "/^RECHECK$/,\$p" | grep "^FINDING scripts " | grep -q "matches"'
 
 echo "0268 AC3 — the shared branch carrying a backlog commit HEAD lacks is ASK naming both; nothing copied"

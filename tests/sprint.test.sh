@@ -1316,7 +1316,10 @@ echo "usage: stat [-FLnq] [-f format | -l | -r | -s | -x] [-t timefmt] [file ...
 exit 1
 SHIM
   chmod +x "$BSDBIN/stat"
-  for tool in sh date sed; do ln -s "$(command -v "$tool")" "$BSDBIN/$tool"; done
+  # Wrappers rather than symlinks: Git Bash copies a symlinked program away from the DLLs it needs.
+  for tool in sh date sed; do
+    printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v "$tool")" > "$BSDBIN/$tool"; chmod +x "$BSDBIN/$tool"
+  done
   out="$( cd "$AGED" && PATH="$BSDBIN" sh "$agecheck" 2>&1 || true )"
   if [ -n "$out" ] && ! printf '%s\n' "$out" | grep -Evq '^aged [0-9]+$'; then   # the WHOLE output, one line
     ok "0232 AC3 — under a BSD-semantics stat the aged lock is classified aged with a bare integer age"
@@ -2342,6 +2345,9 @@ fi
 echo "0234 AC25/AC26 — the heartbeat's stop leaves no descendant alive, and the beat still advances"
 KIDS_DIR="$FIX/0234-heartbeat-kids"
 mkdir -p "$KIDS_DIR/.tickets/runs/.active"
+case "$(uname -s)" in
+MINGW*|MSYS*) skip "0234 AC25, 0247 AC3 — no pgrep, ps -o or zombies under Git Bash; the heartbeat stop is unverified on Windows" ;;
+*)
 cat > "$KIDS_DIR/standin" <<'STANDIN'
 sleep 1; pgrep -P "$BEAT" > kids || true
 STANDIN
@@ -2411,6 +2417,8 @@ else
 fi
 kill "$Z_HOLDER" "$Z_LIVE" 2>/dev/null || true
 wait "$Z_HOLDER" "$Z_LIVE" 2>/dev/null || true
+;;
+esac
 # 0234 AC26 (was 0170 AC2) — the stop must not cost the refresh. The 0153 AC2 run above is the same
 # extraction, stop included, so its advancing stamps are this criterion's evidence too.
 if [ "$BEAT_BAD" = 0 ] && [ "$BEAT_DISTINCT" -ge 2 ]; then
@@ -2540,7 +2548,8 @@ H187="$FIX/home187"
 mkdir -p "$H187/.claude/projects/fixture-project"
 probe187() { # <transcript lines…> — writes the probe transcript, runs the block, prints rc:output
   printf '%s\n' "$@" > "$H187/.claude/projects/fixture-project/fixture-probe-uuid.jsonl"
-  r=0; o="$(printf '%s' "$RRM" | HOME="$H187" RUN_PROBE_UUID=fixture-probe-uuid sh 2>&1)" || r=$?
+  # Python on Windows reads USERPROFILE, not HOME.
+  r=0; o="$(printf '%s' "$RRM" | HOME="$H187" USERPROFILE="$H187" RUN_PROBE_UUID=fixture-probe-uuid sh 2>&1)" || r=$?
   printf '%s:%s' "$r" "$o"
 }
 if [ -z "$RRM" ]; then

@@ -77,6 +77,7 @@
 #              3 refused before releasing anything   4 the install record could not be read
 
 set -eu
+export PYTHONUTF8=1
 
 ME="release"
 
@@ -84,6 +85,13 @@ die() { printf '%s: %s\n' "$ME" "$1" >&2; exit "${2:-1}"; }
 say() { printf '%s\n' "$1"; }
 
 # --- reading the two JSON files ----------------------------------------------------------------
+
+# git_file <repo> <rev> <path> — that file's content at <rev>. Not `git show <rev>:<path>`: Git Bash
+# rewrites a `rev:path` argument whose rev holds a slash as a Windows path list, and git then fails.
+git_file() {
+  _blob="$(git -C "$1" ls-tree "$2" -- "$3" | awk '{ print $3 }')"
+  [ -n "$_blob" ] && git -C "$1" cat-file blob "$_blob"
+}
 
 plugin_json_field() { # <file-or-"-"> <field>
   python3 -c 'import json,sys
@@ -102,6 +110,7 @@ sys.stdout.write(str(d.get(sys.argv[2], "")))' "$1" "$2"
 record_entries() { # <record-file> <plugin-key>
   python3 -c 'import json,sys
 rec, key = sys.argv[1], sys.argv[2]
+sys.stdout.reconfigure(newline="\n")
 try:
     d = json.load(open(rec))
 except OSError as e:
@@ -255,7 +264,7 @@ if not body:
     body = [no_change]
 section = ["## Unreleased", "", "## %s \u2014 %s" % (version, date), ""] + body + [""]
 out = lines[:u] + section + lines[end:]
-open(path, "w").write("\n".join(out).rstrip("\n") + "\n")' "$1" "$2" "$3"
+open(path, "w", newline="\n").write("\n".join(out).rstrip("\n") + "\n")' "$1" "$2" "$3"
 }
 
 # --- verify ------------------------------------------------------------------------------------
@@ -265,7 +274,7 @@ open(path, "w").write("\n".join(out).rstrip("\n") + "\n")' "$1" "$2" "$3"
 bump_commit_for() { # <checkout> <version>
   _found=""
   for _c in $(git -C "$1" log --format=%H -- .claude-plugin/plugin.json); do
-    _v="$(git -C "$1" show "$_c:.claude-plugin/plugin.json" 2>/dev/null | plugin_json_field - version 2>/dev/null || true)"
+    _v="$(git_file "$1" "$_c" .claude-plugin/plugin.json 2>/dev/null | plugin_json_field - version 2>/dev/null || true)"
     if [ "$_v" = "$2" ]; then _found="$_c"
     elif [ -n "$_found" ]; then break
     fi
@@ -312,7 +321,7 @@ verify_one() { # <label> <installPath> <version> <sha>; uses KEY CHECKOUT COMMIT
   # With the commit taken FROM the record, "the record equals it" would be true by construction,
   # so the second assertion becomes: the recorded sha carries the recorded version.
   if [ "$RECORD_BASIS" = "version" ]; then
-    SHA_VERSION="$(git -C "$CHECKOUT" show "$FULL_COMMIT:.claude-plugin/plugin.json" 2>/dev/null | plugin_json_field - version 2>/dev/null || true)"
+    SHA_VERSION="$(git_file "$CHECKOUT" "$FULL_COMMIT" .claude-plugin/plugin.json 2>/dev/null | plugin_json_field - version 2>/dev/null || true)"
     [ "$SHA_VERSION" = "$REC_VERSION" ] && RECORD_OK=1
   else
     [ "$REC_SHA" = "$FULL_COMMIT" ] && RECORD_OK=1
@@ -462,7 +471,7 @@ cmd_release() {
 
   # 3 — derive the next version from the remote's plugin.json, so no version is hand-picked.
   say "$ME: step 3/9 derive the next version"
-  REMOTE_VERSION="$(git -C "$CHECKOUT" show "$UPSTREAM:.claude-plugin/plugin.json" | plugin_json_field - version)"
+  REMOTE_VERSION="$(git_file "$CHECKOUT" "$UPSTREAM" .claude-plugin/plugin.json | plugin_json_field - version)"
   NEXT_VERSION="$(next_patch "$REMOTE_VERSION")"
   LOCAL_VERSION="$(plugin_json_field "$PLUGIN_FILE" version)"
   say "  acted     $UPSTREAM is at $REMOTE_VERSION, so the next version is $NEXT_VERSION"
@@ -523,7 +532,7 @@ cmd_release() {
 p, v = sys.argv[1], sys.argv[2]
 d = json.load(open(p))
 d["version"] = v
-open(p, "w").write(json.dumps(d, indent=2) + "\n")' "$PLUGIN_FILE" "$NEXT_VERSION"
+open(p, "w", newline="\n").write(json.dumps(d, indent=2) + "\n")' "$PLUGIN_FILE" "$NEXT_VERSION"
     LOCAL_VERSION="$NEXT_VERSION"
     say "  acted     bumped .claude-plugin/plugin.json to $NEXT_VERSION"
     promote_unreleased "$CHECKOUT/CHANGELOG.md" "$NEXT_VERSION" "$(date -u +%Y-%m-%d)"

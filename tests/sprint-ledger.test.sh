@@ -529,7 +529,9 @@ record_over() {
 # The expected exit status and stderr are DERIVED by running harvest-usage.sh over the same bad
 # path, never written here as literals: a guard restating the message it checks for moves with any
 # edit to it and can never separate the two (`testing-conventions.md`).
-MISSING_STORE="$FIX/store-that-does-not-exist"
+# The path as a native program prints it: Git Bash hands Python `C:/...` for `/tmp/...`.
+native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+MISSING_STORE="$(native "$FIX/store-that-does-not-exist")"
 H_RC=0; H_ERR="$("$HARVEST" "$MISSING_STORE" 2>&1 >/dev/null)" || H_RC=$?
 if [ "$H_RC" -ne 0 ] && [ -n "$H_ERR" ]; then
   ok "harvest-usage.sh itself refuses the missing store (exit $H_RC), so the swallow is on the ledger side"
@@ -2458,7 +2460,7 @@ has   "--config defaults to <repo>/.tickets/config.yml" "$out" "REVIEW 0901 reen
 printf 'bounce_max: x\n' > "$LP/ac8-x.yml"
 out="$(loops --run "$LP/ac8.jsonl" --repo "$LP/ac8" --config "$LP/ac8-x.yml")" && rc=0 || rc=$?
 rc_is "bounce_max: x exits 1" "$rc" 1
-has   "naming bounce_max, its file and the value" "$out" "bounce_max in $LP/ac8-x.yml is not a whole number of 0 or more: x"
+has   "naming bounce_max, its file and the value" "$out" "bounce_max in $(native "$LP/ac8-x.yml") is not a whole number of 0 or more: x"
 printf 'bounce_max: -1\n' > "$LP/ac8-neg.yml"
 out="$(loops --run "$LP/ac8.jsonl" --repo "$LP/ac8" --config "$LP/ac8-neg.yml")" && rc=0 || rc=$?
 rc_is "bounce_max: -1 exits 1" "$rc" 1

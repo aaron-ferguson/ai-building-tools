@@ -120,7 +120,7 @@ BL() { printf '%s' "$FIX/.claude/backlog"; }
 
 # A refusal that edits half a file and then exits non-zero satisfies "refuses"; it does not
 # satisfy "changes nothing". Fingerprint every backlog file, the lock directory included.
-fingerprint() { find "$(BL)" -type f | sort | xargs cksum; }
+fingerprint() { find "$(BL)" -type f | LC_ALL=C sort | xargs cksum; }
 
 assert_unchanged() {
   if [ "$2" = "$(fingerprint)" ]; then ok "$1"; else
@@ -272,7 +272,7 @@ claimed_by:
 '
 assert_not_contains "the stale touches: entry is gone" "$ITEM" '  - src/one.ts'
 assert_eq "git show --name-only HEAD lists exactly the three files" \
-  "$(git -C "$FIX" show --name-only --format= HEAD | sort)" \
+  "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort)" \
   "$(printf '%s\n' .claude/backlog/DONE.md .claude/backlog/QUEUE.md .claude/backlog/items/0101-fixture.md)"
 assert_contains "the commit names the reopen" "$(git -C "$FIX" log -1 --format=%s)" 'Reopen 0101'
 assert_contains "the commit carries the Co-Authored-By trailer" \
@@ -448,7 +448,7 @@ assert_not_contains "the item no longer reads close_by: develop" "$ITEM" 'close_
 assert_contains "the last notes line carries the reason" "$(notes_last)" 'fixture reason'
 assert_contains "the last notes line records the reset" "$(notes_last)" 'close_by: develop → verify'
 assert_eq "git show --name-only HEAD lists exactly the item, QUEUE.md and DONE.md" \
-  "$(git -C "$FIX" show --name-only --format= HEAD | sort)" \
+  "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort)" \
   "$(printf '%s\n' .claude/backlog/DONE.md .claude/backlog/QUEUE.md .claude/backlog/items/0101-fixture.md)"
 
 echo "AC64 — the reopened ticket, claimed and with QA evidence written, closes at verify"
@@ -498,7 +498,7 @@ diverge_main() { # diverge_main <repo> <backlog dir, repo-relative> <branch>
   git -C "$1" switch -q main; echo x >> "$1/$2/from-main.md"
   git -C "$1" add -- "$2/from-main.md"; git -C "$1" commit -q -m from-main -- "$2/from-main.md"
   git -C "$1" switch -q "$3"; }
-branch_list() { git -C "$1" branch --list --format='%(refname:short)' | sort | tr '\n' ' '; }
+branch_list() { git -C "$1" branch --list --format='%(refname:short)' | LC_ALL=C sort | tr '\n' ' '; }
 echo "0242 AC69, 0257 AC5 — a reopen on 'feature' behind main's backlog refuses, keeps the row in DONE.md"
 scaffold '| 0102 | Another row | develop | ready |  |'
 commit_fixture
@@ -654,7 +654,7 @@ sl_is "./reopen 0011 --resume succeeds" "$sl_rc" "0"
 sl_is "0011 is at next: design, ready" "$(sl_fm 0011 next)|$(sl_fm 0011 status)" "design|ready"
 sl_is "the epic's row shows it" "$(sl_cell 0010 4)|$(sl_cell 0010 5)" "design|ready"
 sl_is "in one commit" "$(sl_commits)" "$((sl_c0 + 1))"
-sl_is "which carries the item and QUEUE.md only" "$(git -C "$FIX" show --name-only --format= HEAD | sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/items/0011-slice.md "
+sl_is "which carries the item and QUEUE.md only" "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/items/0011-slice.md "
 sl_is "and leaves the tree clean" "$(git -C "$FIX" status --porcelain)" ""
 sl_c0="$(sl_commits)"; sl_s0="$(sl_sum 0011)"; sl_q0="$(cksum < "$FIX/.tickets/QUEUE.md")"
 sl_run reopen 0011 --resume && sl_rc=0 || sl_rc=$?

@@ -100,9 +100,12 @@ fi
 
 HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 
+export PYTHONUTF8=1
 exec python3 - "$HERE" "$@" <<'PY'
 import json, os, re, subprocess, sys
 from datetime import datetime, timezone
+
+sys.stdout.reconfigure(newline="\n")
 
 HERE = sys.argv[1]
 HARVEST = os.path.join(HERE, "harvest-usage.sh")
@@ -533,7 +536,7 @@ def harvest(transcripts, session_ids):
     cannot tell the two apart without the count, and the count is on its own line."""
     if not session_ids:
         return {"usd": 0.0, "ctx": 0, "turns": 0, "unpriced": 0}
-    cmd = [HARVEST, transcripts]
+    cmd = ["sh", HARVEST, transcripts]
     for sid in session_ids:
         cmd += ["--session", sid]
     try:
@@ -575,7 +578,7 @@ def windows(transcripts, session_ids):
     An unpriced window maps to None, so it is labelled rather than written as a zero."""
     if not session_ids:
         return {}
-    cmd = [HARVEST, transcripts, "--by-session"]
+    cmd = ["sh", HARVEST, transcripts, "--by-session"]
     for sid in session_ids:
         cmd += ["--session", sid]
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
@@ -903,7 +906,7 @@ def write_block(path, run_id, block):
     heading = "## sprint %s -- " % run_id
     start = next((i for i, line in enumerate(lines) if line.startswith(heading)), None)
     if start is None:
-        with open(path, "a") as fh:
+        with open(path, "a", newline="\n") as fh:
             fh.write(block)
         return
     end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
@@ -911,7 +914,7 @@ def write_block(path, run_id, block):
         end -= 1
     if start > 0 and not lines[start - 1].strip():
         start -= 1
-    with open(path, "w") as fh:
+    with open(path, "w", newline="\n") as fh:
         fh.write("".join(lines[:start]) + block + "".join(lines[end:]))
 
 
