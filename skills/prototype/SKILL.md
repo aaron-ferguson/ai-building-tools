@@ -311,7 +311,8 @@ For level 2, note the drawer's contents **once near the top** rather than per sc
 
 ## Step 5b: Publish the artifact (levels 1 and 2)
 
-Also publish an artifact, by default: `references/PROTOTYPE-ARTIFACT.md`. Level 3 gets none.
+Also publish an artifact, by default: `references/PROTOTYPE-ARTIFACT.md` (plugin root). Level 3 gets
+none.
 
 ## Step 6: Post to Jira (only if there's a ticket)
 

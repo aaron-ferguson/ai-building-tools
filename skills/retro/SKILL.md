@@ -310,6 +310,9 @@ inside it too and has no script: the forms its by-hand lock may take are
   of this toolkit's own backlog into upkeep that no product needed (the 2026-10-27 triage).
   **A pure unit of work is filed, not handed back**: you have paid to understand it and `queue` would
   pay again. Beyond what this pass can specify, defer it per Step 1 rather than leave it unmarked.
+  **First run `queue` Step 5's still-true check on it** — grep the symbol it names, not just
+  `DONE.md`: a row filed here from two findings a closed ticket had already discharged arrived with a
+  stale Problem and a control that could no longer discriminate (2026-12-14).
   **File it with `./capture`** (`queue` Step 2), never an id read off `next_id` — one written from the
   counter collided with a row created the same day. Where the person directs a hand-off file in
   place of `./capture`, **commit that file before draining the entries it carries**: under a

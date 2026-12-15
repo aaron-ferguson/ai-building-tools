@@ -14,6 +14,11 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- develop says `./claim <id> <token> --touches` replaces the declared scope, so a session widening it passes every path already held plus the new one (retro 2026-12-15).
+- queue runs Step 5's still-true check on every FR taken from a finding, amended or minted, and retro runs it before filing a row (retro 2026-12-15).
+- verify checks that a worktree's `node_modules` link resolves to the checkout's before the first run, and treats a reused e2e server as shared between worktrees when mutating (retro 2026-12-15).
+- prototype names `references/PROTOTYPE-ARTIFACT.md` as sitting at the plugin root (retro 2026-12-15).
+
 ## 0.9.64 — 2026-12-14
 
 - verify treats a ticket's qa_level as a floor only its own pass discharges: at e2e it runs just the QA plan's named journeys, and a sprint whose config sets commands.full_gate runs that full gate once in a ticketless verify before its tail, escalating a red and blocking the push to main without reopening any ticket (0275).

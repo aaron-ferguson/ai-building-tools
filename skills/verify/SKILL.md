@@ -110,7 +110,9 @@ worktree before running anything**, rather than running in the checkout and reac
 turns out to belong to nobody. The verdict has to be pinned to a SHA either way, so the ordering is the
 whole saving: `git worktree add --detach <path> <sha>` plus a `node_modules` symlink costs about ten
 seconds, against the twenty minutes a session spends attributing another window's in-progress edit to
-its own ticket — or, worse, reporting a FAIL for it.
+its own ticket — or, worse, reporting a FAIL for it. Check `readlink -f node_modules` names the
+checkout's before the first run: a link one level too high still resolves by Node's upward walk, and
+reds only a handful of tests, in the shape of another session's in-flight work.
 It is a second checkout (`CONCURRENCY.md`, *A second checkout never writes the backlog*).
 
 **Holding more than one ticket, run the level so that every file reports rather than stopping at
@@ -263,7 +265,9 @@ separate. For each AC resting on an automated check, break the behaviour it exis
 goes red, then restore it.
 
 **No mutation starts while a Step 2 reader of the same tree still runs** — a dev server, a watcher,
-an e2e `webServer` serves the mutant mid-run. Stop it first, or mutate in a second worktree.
+an e2e `webServer` serves the mutant mid-run. Stop it first, or mutate in a second worktree. **A
+second worktree isolates files, not a port**: under `reuseExistingServer`, the mutant tree's e2e run
+reuses the server the first run left up, serves the unmutated tree, and every mutation reads green.
 
 **Mutate only what is committed.** `git checkout -- <path>` restores that file to `HEAD` — not to the
 state you found it in — so running it over a fix you have not yet committed **deletes the fix**,

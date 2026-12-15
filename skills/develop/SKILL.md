@@ -176,7 +176,9 @@ is new**. Correct `expects:` where it was wrong; the next capture calibrates on 
 
 Widen `touches:` the moment the work reaches further, with `./claim <id> <your token> --touches
 <path>...` — never by hand; each argument is one entry, so `'path  # new'` keeps its note. The other
-window reads it to decide what it may safely take.
+window reads it to decide what it may safely take. **The call replaces the list, it does not append:
+pass every path already held plus the new one**, then read the field back. Passing only the new path
+released the rest to other sessions on five consumer legs, seen only at `./handoff`.
 
 **A file you break on purpose and put back is declared too, and it is the sharpest hold on the list.**
 Proving a guard red means mutating a file and restoring it, so the committed diff never shows it and
