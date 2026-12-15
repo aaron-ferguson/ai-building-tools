@@ -26,6 +26,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0274 | Hold the findings gate off while an in-scope row is re-entering queue | develop | ready |  |
 | 0277 | Resume a waiting row through a script once its person has answered | queue | ready |  |
 | 0278 | Release the backlog lock when a backlog script dies writing to a closed pipe | queue | ready |  |
+| 0279 | Decide where ./park --repo commits when the tools checkout sits on a main only a release may push | design | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | develop | ready |  |
 | 0276 | Decide how queue's script re-sync tells an older install from a newer backlog | design | ready |  |
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | develop | ready |  |
