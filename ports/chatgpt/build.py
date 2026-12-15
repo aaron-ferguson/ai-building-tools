@@ -1,5 +1,6 @@
 """Build a self-contained ChatGPT queue skill from this checkout."""
 import argparse
+import re
 from hashlib import sha256
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -13,6 +14,16 @@ Use the target project's Git root. Paths to references and templates in this ski
 start at the installed skill directory. Ensure the target checkout is writable.
 Resolve conventions before scaffolding, syncing templates, or changing a ticket.
 """
+
+
+# Claude's slash commands (`/verify`, `/ai-building-tools:verify`) do not exist in ChatGPT Work,
+# where each stage is the skill named ai-building-<stage>. A path such as skills/verify/ is left
+# alone because a word character or slash precedes its slash.
+COMMAND = re.compile(r"(?<![\w./-])/(?:ai-building-tools:)?(queue|design|prototype|develop|verify|retro|sprint)\b")
+
+
+def chatgpt_commands(text):
+    return COMMAND.sub(r"ai-building-\1", text)
 
 
 def replace_once(text, old, new):
@@ -47,7 +58,7 @@ def package_files():
     before = replace_once(before, "Stop at the first\none that resolves to a directory containing `CONVENTIONS_CORE.md`.",
                           "Select the first valid core and report inconsistent pointers as described below.")
     reference = before + Path(__file__).with_name("resolution.md").read_text() + "\n" + end + routing
-    yield f"{NAME}/SKILL.md", (header + body).encode(), 0o644
+    yield f"{NAME}/SKILL.md", chatgpt_commands(header + body).encode(), 0o644
     yield f"{NAME}/references/CONVENTIONS.md", reference.encode(), 0o644
     for folder in (QUEUE / "templates", ROOT / "references"):
         for path in sorted(folder.iterdir()):
@@ -90,7 +101,7 @@ def stage_workflow(stage):
                                "the branch and update the private plugin. Report any pending release "
                                "or fresh-session verification.\n\n---\n\n")
         body = body.split("**When Step 5 ran")[0].rstrip() + " Report pending publication or verification here.\n"
-    return header + "\n---\n\n" + host + body
+    return chatgpt_commands(header + "\n---\n\n" + host + body)
 
 
 def plugin_files():

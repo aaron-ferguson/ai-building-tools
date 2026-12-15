@@ -4,7 +4,7 @@ description: >
   Review the findings many sessions parked in FINDINGS.md and land the lessons where they will be
   read again: the skills that were used, the conventions that were cited, the project's own docs,
   or the backlog. Use when the user says "retro", "run a retro", "post-mortem", "session review",
-  "what did we learn", "what could have gone better", or invokes /retro. Runs in its own session on
+  "what did we learn", "what could have gone better", or invokes ai-building-retro. Runs in its own session on
   a cadence, never as part of the per-ticket lifecycle — no other skill invokes it. Decides *where*
   a lesson belongs rather than defaulting to CLAUDE.md, and carries a change through to durable —
   committed, and for a skill, released.
@@ -12,7 +12,7 @@ description: >
 
 Work in the target project's writable checkout. Resolve bundled paths relative to this skill directory. Read applicable project instructions, including AGENTS.md and existing CLAUDE.md. Follow references/CONVENTIONS.md for conventions lookup. Use a fresh session for each stage. Stage names in ticket fields and handoffs stay unprefixed; ask for the corresponding ai-building skill in the next session.
 
-# /ai-building-tools:retro
+# ai-building-retro
 
 Turn what many sessions learned into edits in the places that get read again.
 
@@ -26,7 +26,7 @@ conversation, and dies expensively: the next session re-derives it with none of 
 it. Knowing *where* each kind of lesson belongs, and what makes an edit durable, is itself a thing to be
 remembered.
 
-| | the lifecycle skills | `/retro` |
+| | the lifecycle skills | `ai-building-retro` |
 |---|---|---|
 | Question | did this ticket get built, checked and closed? | what did many sessions teach, and where does it go? |
 | Scope | one ticket, one session | the buffer, across every session that filled it |
@@ -418,7 +418,7 @@ If nothing surfaced, say that plainly.
 - — RETRO — next: <command>
 ```
 
-Example: `- — RETRO — next: restart, then /ai-building-tools:queue 0107`
+Example: `- — RETRO — next: restart, then ai-building-queue 0107`
 Example: `- — RETRO — next: nothing — buffer clear, 4 lessons landed`
 
 The ID slot is a dash and a command stands in for a stage: this skill holds no row. Report pending publication or verification here.

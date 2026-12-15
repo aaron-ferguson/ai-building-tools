@@ -5,19 +5,19 @@ description: >
   what the empty and error states are, whether a flow should be one step or several, whether an
   interaction is accessible. Use when the user asks "should this be a modal or a page", "where
   should this live", "what's the right pattern for X", "how do we handle the empty state", "is
-  this accessible", or invokes /design. Also use to settle a backlog item sitting at
+  this accessible", or invokes ai-building-design. Also use to settle a backlog item sitting at
   `next: design`. Returns a DECISION with reasoning, checked against the project's design,
   UI, and accessibility conventions and its design system. NOT for building an artifact — if
   the user wants a diagram, a clickable mockup, or a real component to look at, that is
-  /prototype. Tell me versus show me is the line.
+  ai-building-prototype. Tell me versus show me is the line.
 ---
 
 Work in the target project's writable checkout. Resolve bundled paths relative to this skill directory. Read applicable project instructions, including AGENTS.md and existing CLAUDE.md. Follow references/CONVENTIONS.md for conventions lookup. Use a fresh session for each stage. Stage names in ticket fields and handoffs stay unprefixed; ask for the corresponding ai-building skill in the next session.
 
-# /ai-building-tools:design
+# ai-building-design
 
 Answer a design question well enough that nobody has to answer it again. The output is a **decision**,
-not an artifact: `/prototype` builds something to look at, this works out what should be built and writes
+not an artifact: `ai-building-prototype` builds something to look at, this works out what should be built and writes
 down why.
 
 **One skill per session.** Run this skill in its own conversation; the backlog carries the handoff — the
@@ -127,7 +127,7 @@ The recommendation first, then the reasoning. Not a survey — a decision.
 to settle — the specific thing that must be *seen* — which fidelity level settles it, and why a cheaper
 one would not. Same discipline as kill criteria before a test: the prototype has a job, and you can tell
 afterwards whether it did it.
-Do not invoke `/prototype` — the user does.
+Do not invoke `ai-building-prototype` — the user does.
 
 ### When to involve a person: ask on taste, decide on fact
 
@@ -147,7 +147,7 @@ that would change it.
 
 **Unattended — no one can be asked — you prepare a person's decision and never make it.** Where the
 answer turns on taste, or is an architecture or security choice (`coding-conventions.md` → *What Not to
-Delegate to AI*) or turns on an unverified fact, and a `/sprint` dispatched you or the session is otherwise unwatched: run the spikes,
+Delegate to AI*) or turns on an unverified fact, and a `ai-building-sprint` dispatched you or the session is otherwise unwatched: run the spikes,
 read the code, lay out the options and recommend one — most of a decision's cost needs no person — then
 write it as the decision brief `templates/item.md` lays out in `## Waiting on` (Outcome, Where it
 stands, What needs you, two or more Options with pros, cons and what would have to be true, the
@@ -226,7 +226,7 @@ yours, and two sessions in one item file has no merge protocol behind it.
 
 **It has to be *seen* rather than decided** — write the ask into the ticket's `## Waiting on` section
 as the decision brief `templates/item.md` lays out (what must be looked at goes under *What to do*), release with `./handoff <id> <token> design waiting`, and stop;
-`./next --waiting` surfaces it without anyone opening the ticket. Still do not invoke `/prototype`.
+`./next --waiting` surfaces it without anyone opening the ticket. Still do not invoke `ai-building-prototype`.
 
 **Stopped without deciding** — the answer rests on a fact nobody has, or the pass ends early — release
 with `./handoff <id> <token> design ready` rather than walking away with the claim held.
@@ -280,7 +280,7 @@ Example: `0042 — DECIDED — next: develop, status: ready`
 Example: `0042 — HANDED TO QUEUE — next: design, status: in-progress` — Step 4's claimed-ticket path,
 where you wrote nothing and the row is unchanged; the line says so rather than implying you moved it.
 Example: `0042 — BLOCKED — next: design, status: waiting` — it has to be seen before it can be decided.
-Example: `- — DECIDED — next: /ai-building-tools:queue` — a standing or one-off question that holds no row.
+Example: `- — DECIDED — next: ai-building-queue` — a standing or one-off question that holds no row.
 
 A refusal is `BLOCKED`, never a quiet `DECIDED`: an answer that rests on a fact nobody has reads
 identically to a settled one once it is a line in someone's scrollback.

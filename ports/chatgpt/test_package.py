@@ -5,7 +5,7 @@ import json
 import unittest
 from zipfile import ZipFile
 
-from build import NAME, QUEUE, ROOT, STAGES, build, plugin_files
+from build import COMMAND, NAME, QUEUE, ROOT, STAGES, build, plugin_files
 
 
 class QueuePackageTest(unittest.TestCase):
@@ -47,6 +47,15 @@ class QueuePackageTest(unittest.TestCase):
                         self.assertIn(b"Routing a finding", entry)
                     else:
                         self.assertEqual(entry, path.read_bytes())
+
+    def test_no_claude_commands_in_skills(self):
+        for name, data, _ in plugin_files():
+            if name.endswith("/SKILL.md"):
+                text = data.decode()
+                self.assertNotIn("/ai-building-tools:", text, name)
+                self.assertIsNone(COMMAND.search(text), name)
+        self.assertIn("ai-building-verify", dict((n, d) for n, d, _ in plugin_files())
+                      ["ai-building-develop/SKILL.md"].decode())
 
 
 if __name__ == "__main__":

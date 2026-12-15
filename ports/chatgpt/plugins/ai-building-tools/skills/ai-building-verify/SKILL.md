@@ -4,14 +4,14 @@ description: >
   Verify a change against a backlog item's acceptance criteria and non-functional requirements
   at the QA level the item declares — unit, integration, or end-to-end. Use when the user says
   "QA this", "verify it", "check it works", "run the e2e tests on this", "does this meet the
-  criteria", or invokes /verify. Runs in its own session on a ticket `develop` left at
+  criteria", or invokes ai-building-verify. Runs in its own session on a ticket `develop` left at
   `next: verify`, and is the stage that closes it. Reads .tickets/items/ for the
   acceptance criteria and QA plan.
 ---
 
 Work in the target project's writable checkout. Resolve bundled paths relative to this skill directory. Read applicable project instructions, including AGENTS.md and existing CLAUDE.md. Follow references/CONVENTIONS.md for conventions lookup. Use a fresh session for each stage. Stage names in ticket fields and handoffs stay unprefixed; ask for the corresponding ai-building skill in the next session.
 
-# /ai-building-tools:verify
+# ai-building-verify
 
 Verify that a change satisfies what was promised. `/code-review` hunts defects in a diff; this checks a
 change against a **written contract**.
