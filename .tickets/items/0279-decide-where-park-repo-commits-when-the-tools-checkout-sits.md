@@ -46,3 +46,4 @@ repo land on a branch that repo's rules let the parking session push.
 
 - 2026-12-15 — filed by retro from a consuming project's 2026-12-14 sprint-retro finding, re-observed
   2026-12-15; next: design because the choice is which branch a cross-repo park belongs on.
+- 2026-12-15 — retro, same pass: a consuming project's retro draining this buffer commits here too, one commit per `./drain`. This pass left `main` 42 ahead of `origin/main` with nobody to approve the push, so the divergence this row describes is produced by retro as well as by `./park --repo`; the design should cover both writers.
