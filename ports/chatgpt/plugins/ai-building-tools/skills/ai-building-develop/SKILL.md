@@ -12,7 +12,7 @@ description: >
 
 Work in the target project's writable checkout. Resolve bundled paths relative to this skill directory. Read applicable project instructions, including AGENTS.md and existing CLAUDE.md. Follow references/CONVENTIONS.md for conventions lookup. Use a fresh session for each stage. Stage names in ticket fields and handoffs stay unprefixed; ask for the corresponding ai-building skill in the next session.
 
-# /develop
+# /ai-building-tools:develop
 
 Take the top `ready` item off `.tickets/QUEUE.md` and build it: implemented, committed,
 the tree left green, and the ticket set to `next: verify` so a QA session can check it against the
@@ -94,7 +94,7 @@ avoidable context cost in the backlog; open the file only for questions about *o
 Without the script, read `QUEUE.md` and apply the same rules:
 
 - **No argument → the topmost takeable `next: develop` row.** The rank is not a suggestion.
-- **An ID (`/develop 0007`)** → that ticket, but say so if you are skipping higher rows and why you
+- **An ID (`/ai-building-tools:develop 0007`)** → that ticket, but say so if you are skipping higher rows and why you
   believe that is intended.
 - **`blocked` or `waiting`** → report which and what clears it: a named ticket, or for `waiting` the
   question in its `## Waiting on` section (`./next --waiting`). Then take the next takeable row.
@@ -164,24 +164,21 @@ choosing between two of the author's own commits (`git-conventions.md`). A pass 
 tree and the next session to commit that file carries it off. On a tracker-backed backlog the API
 write is the durability instead (`CONCURRENCY.md`, *A claim must be durable the moment it is made*).
 
-By hand, under the lock, in this order — and `ready` → `in-progress` **needs** the lock, being a
-read-modify-write two sessions can both win:
+**One develop session at a time** (0234): a gate claims every row after the first with the token the
+first `./claim` printed, `./claim <id> <token>`. A refusal naming another develop holder is the
+designed wait (`CONCURRENCY.md`): claim nothing, report its id and token, stop or take other-stage work.
 
-1. **Re-read the row.** No longer `ready` → release and pick again.
-2. Set `Status` to `in-progress` as one single-line `Edit`.
-3. Write `claimed_by:`, `claimed_at:` (ISO-8601 UTC) and `touches:` into the item's frontmatter.
-   **`touches:` is `expects:` checked against the code, never copied.** Grep for the symbols this
-   ticket will alter: a ticket written weeks ago names what the work is *about* and cannot name
-   everything that *exercises* the behaviour. **`ls` the directories rather than writing the filename
-   the prose implies** — a guessed path reserves nothing and the other window cannot tell it from one
-   you are about to create, so **declare a file you will create the same way and say inline that it
-   is new**. Correct `expects:` where it was wrong; the next capture calibrates on it.
-4. **Commit by pathspec** — `git commit -m "Claim 0007 [$CLAIM]" -- <queue> <item>`, with the
-   `Co-Authored-By` trailer (`git-conventions.md`). A lifecycle commit is not exempt from it.
-5. `rm -rf .tickets/.lock` — this same turn, before any implementation work.
+**`touches:` is `expects:` checked against the code, never copied** — `./claim` seeds it from
+`expects:`, and `./claim <id> --touches <path>...` names it instead. Grep for the symbols this
+ticket will alter: a ticket written weeks ago names what the work is *about* and cannot name
+everything that *exercises* the behaviour. **`ls` the directories rather than writing the filename
+the prose implies** — a guessed path reserves nothing and the other window cannot tell it from one
+you are about to create, so **declare a file you will create the same way and say inline that it
+is new**. Correct `expects:` where it was wrong; the next capture calibrates on it.
 
-Widen `touches:` the moment the work reaches further: the other window reads it to decide what it may
-safely take.
+Widen `touches:` the moment the work reaches further, with `./claim <id> <your token> --touches
+<path>...` — never by hand; each argument is one entry, so `'path  # new'` keeps its note. The other
+window reads it to decide what it may safely take.
 
 **A file you break on purpose and put back is declared too, and it is the sharpest hold on the list.**
 Proving a guard red means mutating a file and restoring it, so the committed diff never shows it and
@@ -261,7 +258,7 @@ verified.
 `status: ready`, write the question into the *Open design question* section, release the claim, and
 stop.** Missing detail you sharpen here; a missing decision answered by the session about to build
 against it is a contract nobody agreed to, and `verify` is what discovers you invented it. Name the
-command: `/design <id>`, in its own session. **An item that disagrees with itself is this case** — a
+command: `/ai-building-tools:design <id>`, in its own session. **An item that disagrees with itself is this case** — a
 Problem section calling a behaviour correct that an FR or AC forbids. Building half to each side and
 recording it as a "deliberate asymmetry" decides it, and costs a `verify` session that can only send
 it to `design` anyway (2026-10-17, a consumer backlog).
@@ -444,6 +441,11 @@ what is wired up: which matchers exist (no `jest-dom` means no `toBeInTheDocumen
 fixtures are there, `fireEvent` or `userEvent`, what the helpers return. Each is a red-to-red round
 trip when guessed at, and they come in threes; one file read costs less than the first wrong guess.
 
+**A test this environment cannot run still has inputs it can check.** Where a spec needs a stack the
+session lacks, pass the values its helpers feed the product through the validators they will meet —
+a spec creating a game below the setup form's minimum reached a person's stack run as a deterministic
+red, a round of their time a unit-level call would have saved.
+
 Work FR by FR, committing each logical unit as it completes rather than one commit at the end, in the
 conventions' commit format, referencing the ticket ID.
 
@@ -569,6 +571,15 @@ to them in the same round — expected even on a "guard work only" hand-back (01
 the gap test a paraphrase is a gap, not a pass.
 Write the table into the build notes under *Notes & decisions*, so verify checks against it.
 
+**Where the change maps sites to guards — a registry, a table of call sites — sweep every entry before
+every hand-off**, one mutation per site, and record the tally in the build notes; a sample is not the
+sweep, and leaving it to `verify` buys a round per missed entry. **A claim that a site "already has"
+an assertion is proved by mutating that site, never by reading**, and **a carve-out from a categorical
+constraint ("no route to X", "cannot reach Y") is taken only with a recorded probe that tried the
+route** — a reasoned absence is not evidence. A per-entry sweep of 66 registry entries found nine
+guards that never drove their site, and a carve-out taken twice on reasoning broke on the next
+feature (0262).
+
 **If you mutation-check your own guards here, mutate only what is committed.** `git checkout -- <path>`
 restores that file to `HEAD` rather than to the state you found it in, so reverting a mutation over a
 fix you have not committed **deletes the fix** — silently, with no error, and the run that follows
@@ -592,6 +603,12 @@ condition to wait for is no runner **and** a clean `git status`, sustained over 
 
 ### A sliced ticket is worked a leg at a time
 
+**A slice is usually a child ticket** (0243). `./next develop` hands you the child, never its
+outcome, and you claim, build and hand it off like any ticket. Read the epic file for the outcome,
+the problem and the NFRs, and no other slice's file. One build leg per outcome runs at a time. The
+rest of this section is the legacy single-file shape: an item whose `## Progress` lines name no child
+id, until `./capture --split` migrates it.
+
 **A ticket carrying `## Progress` is one outcome worked across sessions** (`templates/item.md`): your
 work starts at the first unticked slice, and a leg is one or more consecutive slices. **Commit each
 slice as it lands** with a dated *Notes & decisions* line naming it and its SHA, so a killed leg loses
@@ -601,6 +618,19 @@ carrying a session's climb into more work (its FAIL re-entry pricing); otherwise
 end the leg, since a fresh session for a normal slice is usually cheaper as well as fresher. Never
 meter spend: no session reads its running cost (`references/TRACKER.md`). A next slice marked
 `unspecified` is `design`'s. Unticked slices you may re-split or re-order with a dated note; an AC never.
+**Scope a leg from every assignment in the item, not the `## Progress` line alone**: a "goes in S<n>"
+or "until S<n>" anywhere in its FRs, constraints or Notes is that slice's contract. A leg built to its
+ACs' literal names dropped three RPCs its item assigned it in six places, and was re-dispatched.
+
+**A child found to be more than one leg asks to be split; an outcome never does** (0256). Holding a
+child (an item whose `parent:` names an epic whose `## Progress` lists it): write the child's
+`## Progress` slice lines, two or more unticked, with every AC on exactly one line; add one dated
+*Notes & decisions* line beginning `split requested:` and saying why; release with
+`./handoff <id> <token> queue`. Write no other item; `queue` runs `./capture --split`. Holding an
+outcome (no `parent:`): do not request a split. Re-split or re-order its own unticked slices in the
+file as above; turning its slices into children, or any other change to what an outcome contains, is
+the person's — unattended, a `## Waiting on` brief and `./handoff <id> <token> <stage> waiting`, never
+a `split requested:` line.
 
 **End the leg with `./handoff <id> <token> <stage> --slice S<n>`**, S<n> its last slice: to `develop`
 when no slice in it discharges an AC (ticks them; outcome `progressed`, `slice: {done, next}`), else
@@ -613,8 +643,10 @@ an unknown slice and an `unspecified` one.
 `verify` → steps 1-6 below, unchanged, and the ticket goes to a QA session. **`close_by: develop`
 → this session closes it**: run steps 1-3, then tick each AC against the assertion you just proved
 red-then-green, and call `./close <id> <token>` in place of `./handoff`. Report the close, not
-`/verify <id>`. `close` re-checks the eligibility itself and refuses a criterion citing no committed
-guard, so a close that goes through is the gate agreeing with you rather than trusting you.
+`/ai-building-tools:verify <id>`. `close` re-checks the eligibility itself and refuses a criterion citing no committed
+guard, so a close that goes through is the gate agreeing with you rather than trusting you. **Cite a
+guard you wrote or named on a column-0 ``Guard: `path` `` line directly under the criterion**, never
+in the criterion's text, which `ac_digest` covers (0270).
 **The gate is the same one every ticket gets, never a lower one**: the project's whole suite green
 and the review checklist below, both of them, before the close. A cheap tier is cheap because it
 uses fewer sessions, not because it tests less (`docs/decisions/002-matching-rigour-to-stakes.md`,
@@ -659,9 +691,8 @@ that field's own raise-only rule below does not reach it by implication.** Lower
    nowhere else to put it, and the correction survives only as prose in *Notes & decisions*, where the
    next QA pass will run the old level anyway. Raising it is yours; lowering it is not.
 
-   By hand, under the lock, committed before you release it — the fallback where the script is not
-   installed: set `next: verify`, `status: ready`, clear all three ownership fields, take the lock for
-   the row edit and commit before releasing it. You hold neither the row nor its files any more, and
+   **There is no by-hand fallback**: a backlog missing the script is re-synced by `queue` Step 0
+   first. You hold neither the row nor its files any more, and
    the QA session claims both itself — a leftover `touches:` reserves files nobody is editing, which
    `CONCURRENCY.md` says reads as "held".
 5. **Commit the code by pathspec in or before that same step** (`CONCURRENCY.md`, *The git index is
@@ -681,10 +712,10 @@ reason, or a `blocked_by` entry naming the ticket that must land first, since `b
 never typed — clear the claim and `touches:`, and report what is left. Never hand a red tree to QA
 as though it were done.
 
-**Do not push** unless the project's instructions or `git-conventions.md` says so, or the user asks.
-Building a ticket is not authority to publish it.
+**Do not push** unless `git-conventions.md` *Pushing* grades the push as sync, the project's
+`CLAUDE.md` says so, or the user asks. Building a ticket is not authority to publish it.
 
-**Then stop and report.** Built and awaiting QA; name the command the next session runs — `/verify
+**Then stop and report.** Built and awaiting QA; name the command the next session runs — `/ai-building-tools:verify
 <id>`, in a new session. Do not invoke it here.
 
 ---
@@ -703,7 +734,7 @@ re-derives it with none of your context. **Step 7 is what makes it durable**, no
 
 `/retro` is not a lifecycle stage and not a `next` value; it runs on a cadence over many sessions'
 findings. Say whether the buffer looks worth sweeping, and name the command —
-`/retro`, in its own session.
+`/ai-building-tools:retro`, in its own session.
 
 ---
 
@@ -716,9 +747,9 @@ Triggers: **a template or skill step that had no correct answer for your case**,
 behaved unexpectedly, a scaffolding step you had to invent.
 
 **An explicit "nothing surprised me" is a complete result** — never manufacture one, since an invented
-entry is paid for by every later session. **Commit it in the same turn you write it, by pathspec**;
-uncommitted it is one `git stash` from gone. Anything whose home is obvious goes there instead.
-**The append takes the backlog lock**, being a write inside the backlog directory
+entry is paid for by every later session. Anything whose home is obvious goes there instead.
+**Park it with `./park "<entry>" [--repo <checkout>]`, never by hand.**
+The append takes the backlog lock inside the script and is committed by pathspec in the same call
 (`CONCURRENCY.md`, *Lock every write to the backlog directory*).
 
 **Route it by subject, not by where you are standing** — a finding about a skill, a reference file, a
@@ -740,7 +771,7 @@ Two things it cannot say, because they are specific to this stage:
 
 - **The ticket is not closed — say so.** A stage reporting "done" over a ticket sitting at
   `next: verify` is reporting a state it did not reach, and the QA pass is what reaches it.
-- **Name the two commands a following session runs** — `/verify <id>` to close it, and `/retro` if
+- **Name the two commands a following session runs** — `/ai-building-tools:verify <id>` to close it, and `/ai-building-tools:retro` if
   the buffer is worth sweeping. Each in its own session, and neither is invoked here.
 
 **End on the hand-off line, the very last thing printed:**

@@ -14,7 +14,7 @@ description: >
 
 Work in the target project's writable checkout. Resolve bundled paths relative to this skill directory. Read applicable project instructions, including AGENTS.md and existing CLAUDE.md. Follow references/CONVENTIONS.md for conventions lookup. Use a fresh session for each stage. Stage names in ticket fields and handoffs stay unprefixed; ask for the corresponding ai-building skill in the next session.
 
-# /design
+# /ai-building-tools:design
 
 Answer a design question well enough that nobody has to answer it again. The output is a **decision**,
 not an artifact: `/prototype` builds something to look at, this works out what should be built and writes
@@ -48,6 +48,14 @@ means another session holds it — stop and report, having spent nothing on the 
 prints is yours for the whole pass, and the script takes the lock itself (`CONCURRENCY.md`, *Claim tokens*
 and *Lock every write to the backlog directory*). A pass that spends first and claims last is two sessions
 reasoning over one ticket, and in a sprint it is a second design session dispatched onto the same row.
+**A `waiting` row whose person has answered is resumed with `./reopen <id> --resume` first**: `./claim`
+refuses it as `waiting`, and the by-hand status flip a session reached for instead is a write
+`CONCURRENCY.md` forbids. **The answered `## Waiting on` brief is then deleted, as the template says
+of it**: first move into *Notes & decisions* the person's answer, dated, and into the FRs anything
+the brief held that the decision still needs (a comparison an FR cites). Two resumed passes on one
+day each invented a different handling, a rename and a summary. **A brief answered in part** records
+the answered part as the decision (FRs, ACs, `ac_digest:`) and re-briefs only the open part, released
+`waiting` again; neither half waits for the other.
 
 Then read its **Open design question** section. That is the contract — answer *that*, not a broader topic
 you find more interesting. **A row with no such section** — 0180 arrived with its open decisions
@@ -89,6 +97,11 @@ In this order, because each can make the next unnecessary.
    agent shell; it is true, the `read` beneath it then fails, and `set -e` exits with no message —
    which changed which fix was correct. Where the answer turns on a conditional's *result*, record
    the result you observed, never the conditional you read.
+   **An external fact** — platform behaviour, a vendor's price or fee, a store or API policy, a
+   library's current interface: outside the repo, changeable without it — is checked with a tool you
+   have. One you cannot check is **unverified**, never cited as settled, and marked once, one line per
+   fact, dated with this pass's date: `unverified — <fact> — model knowledge, not checked <YYYY-MM-DD>;
+   <changes the answer | does not change the answer, because <reason>>`.
 
 **If the question touches user-facing UI, accessibility is not optional** and does not wait to be asked
 about. Check contrast on any colored-text pairing you propose, and confirm the interaction works from the
@@ -105,7 +118,10 @@ The recommendation first, then the reasoning. Not a survey — a decision.
 - **Name the trade-off you are accepting.** An answer with no stated cost has not been thought about hard
   enough.
 - **Say what it depends on.** If the answer flips on a fact you do not have, name that fact rather than
-  assuming it quietly.
+  assuming it quietly. **An unverified fact (Step 2) the choice turns on** — a different value would
+  change it — is one you do not have: attended, ask; unattended, the brief below, each such fact under
+  `### What to do` in its marker form plus where to check it. **One it does not turn on** blocks
+  nothing: record the decision, and list the fact in *Notes & decisions* in its marker form.
 
 **When the answer cannot be settled on paper**, say so and stop, then state what a prototype would have
 to settle — the specific thing that must be *seen* — which fidelity level settles it, and why a cheaper
@@ -131,7 +147,7 @@ that would change it.
 
 **Unattended — no one can be asked — you prepare a person's decision and never make it.** Where the
 answer turns on taste, or is an architecture or security choice (`coding-conventions.md` → *What Not to
-Delegate to AI*), and a `/sprint` dispatched you or the session is otherwise unwatched: run the spikes,
+Delegate to AI*) or turns on an unverified fact, and a `/sprint` dispatched you or the session is otherwise unwatched: run the spikes,
 read the code, lay out the options and recommend one — most of a decision's cost needs no person — then
 write it as the decision brief `templates/item.md` lays out in `## Waiting on` (Outcome, Where it
 stands, What needs you, two or more Options with pros, cons and what would have to be true, the
@@ -172,12 +188,37 @@ This step is most of the skill's value.
    criteria you write are that slice's: name them on its line in place of `unspecified`, so every AC
    still sits on exactly one slice.
    **Where you wrote or changed criteria, last of all**:
-   write `ac_digest:` from `./next --ac-digest <id>` into the frontmatter — the author's stamp,
+   write `ac_digest:` from `./next --ac-digest <id>` into the frontmatter, replacing the line whole (it prints the key too) — the author's stamp,
    which `close` and `--drift` refuse criteria against, so it rides in the same commit (0195).
 3. Delete the *Open design question* section, then release the row with
    `./handoff <id> <token> develop` — or `verify` when the decision is the whole deliverable and
    nothing is left to build (`qa_level: verify` or `review`). It writes the stage and clears the claim in one locked commit, so
    everything else this pass owes the item is written before it (`CONCURRENCY.md`, *The release is the final act*).
+   **The exception: a decision that changes what another item must say** goes to `queue` instead, below.
+
+**Item-scoped, held by you, and it changes another item** — write nothing outside the item you hold, not
+even an unheld sibling your own FRs name (`CONCURRENCY.md`, *A stage writes only the ticket it holds*).
+Record it in the held item under `## Notes & decisions`, headed `### Sibling consequences — <date>, design
+<token>`, one entry per affected item: its **id**; the **FR or AC there that must change, and how**;
+**why**; and its **state as you observed it** — open and unheld, held (with its token), or `done`. Then do
+steps 1–2 for your own item and release with `./handoff <id> <token> queue`, never `develop`; `queue`
+folds the entries in (its Step 1). A consequence on **another slice of the same outcome** is a sibling
+consequence too, because a slice is its own item (0243): name the slice's child id in the entry. Load the
+epic plus the slice you hold and no other slice's file. A design on a slice at `next: design` may run
+beside a develop leg on a sibling. Only a legacy single-file sliced item, not yet split with
+`./capture --split`, keeps its slices in the file you hold, so there you write the other slice yourself. A held item whose FR directs a write to
+another item is this case too: treat that write as a sibling-consequence entry, write nothing outside the
+held item, and say so in *Notes & decisions*. A decision with no sibling consequence hands off as above.
+
+**A child found to be more than one leg asks to be split; an outcome never does** (0256). Holding a
+child (an item whose `parent:` names an epic whose `## Progress` lists it): write the child's
+`## Progress` slice lines, two or more unticked, with every AC on exactly one line; add one dated
+*Notes & decisions* line beginning `split requested:` and saying why; release with
+`./handoff <id> <token> queue`. Write no other item; `queue` runs `./capture --split`. Holding an
+outcome (no `parent:`): do not request a split. It may re-split or re-order its own unticked slices in
+the file; turning its slices into children, or any other change to what an outcome contains, is the
+person's — unattended, a `## Waiting on` brief and `./handoff <id> <token> <stage> waiting`, never a
+`split requested:` line.
 
 **Item-scoped, and held by another** (`./claim` refused, or `claimed_by:` names a token you did not mint)
 — hand `queue` the answer and the *Notes & decisions* entry, writing nothing yourself. The token is not
@@ -207,9 +248,9 @@ Triggers: **a template or skill step that had no correct answer for your case**,
 behaved unexpectedly, a scaffolding step you had to invent.
 
 **An explicit "nothing surprised me" is a complete result** — never manufacture one, since an invented
-entry is paid for by every later session. **Commit it in the same turn you write it, by pathspec**;
-uncommitted it is one `git stash` from gone. Anything whose home is obvious goes there instead.
-**The append takes the backlog lock**, being a write inside the backlog directory
+entry is paid for by every later session. Anything whose home is obvious goes there instead.
+**Park it with `./park "<entry>" [--repo <checkout>]`, never by hand.**
+The append takes the backlog lock inside the script and is committed by pathspec in the same call
 (`CONCURRENCY.md`, *Lock every write to the backlog directory*).
 
 **Route it by subject, not by where you are standing** — a finding about a skill, a reference file, a
@@ -239,7 +280,7 @@ Example: `0042 — DECIDED — next: develop, status: ready`
 Example: `0042 — HANDED TO QUEUE — next: design, status: in-progress` — Step 4's claimed-ticket path,
 where you wrote nothing and the row is unchanged; the line says so rather than implying you moved it.
 Example: `0042 — BLOCKED — next: design, status: waiting` — it has to be seen before it can be decided.
-Example: `- — DECIDED — next: /queue` — a standing or one-off question that holds no row.
+Example: `- — DECIDED — next: /ai-building-tools:queue` — a standing or one-off question that holds no row.
 
 A refusal is `BLOCKED`, never a quiet `DECIDED`: an answer that rests on a fact nobody has reads
 identically to a settled one once it is a line in someone's scrollback.

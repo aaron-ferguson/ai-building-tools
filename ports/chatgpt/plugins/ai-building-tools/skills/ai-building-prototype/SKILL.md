@@ -5,7 +5,7 @@ description: Build a prototype of a feature at whichever fidelity level is wante
 
 Work in the target project's writable checkout. Resolve bundled paths relative to this skill directory. Read applicable project instructions, including AGENTS.md and existing CLAUDE.md. Follow references/CONVENTIONS.md for conventions lookup. Use a fresh session for each stage. Stage names in ticket fields and handoffs stay unprefixed; ask for the corresponding ai-building skill in the next session.
 
-# Prototype
+# /ai-building-tools:prototype
 
 Generates a prototype at one of three fidelity levels — diagram, clickable HTML mockup, or a real Angular
 component — for any ticket or ad-hoc feature idea.
@@ -38,13 +38,12 @@ fallback to generic. Keys used: `ticket_source`, `design_system`, `prototype`, `
 **Never substitute a guess for a missing key.** A prototype built against invented paths or invented brand
 colors is worse than one that did not get built, because it looks finished.
 
-## Invocation
+## Invocation: `/ai-building-tools:prototype` plus
 
-- `/prototype <TICKET-KEY>` — fetch the ticket, ask which level (unless already stated)
-- `/prototype <TICKET-KEY> clickable` / `... level 2` — skip the fidelity question
-- `/prototype` — the user pastes or describes a feature idea inline; no ticket needed
+- `<TICKET-KEY>` — fetch the ticket, ask which level (unless already stated)
+- `<TICKET-KEY> clickable` / `... level 2` — skip the fidelity question
+- nothing — the user pastes or describes a feature idea inline; no ticket needed
 - Mid-session escalation — "make it clickable", "prototype it for real" jumps straight to a higher level
-  without repeating earlier steps
 
 ## The three fidelity levels
 
@@ -312,6 +311,10 @@ questions during a stakeholder demo, and as a starting spec for the real build.
 
 For level 2, note the drawer's contents **once near the top** rather than per screen, since they are shell-level: **Data State** — say what "empty" and "overloaded" actually look like for this feature's main list, because that is what comes up when a stakeholder opens the drawer mid-demo. **Scenario** — Save exports the interaction log plus the exact `db`/`state` snapshot and Load restores it exactly, so a specific scenario can be replayed rather than lost on reload. **View**, if present — say what the options correspond to in production ("these become three role-restricted screens, combined here for demo convenience only").
 
+## Step 5b: Publish the artifact (levels 1 and 2)
+
+Also publish an artifact, by default: `references/PROTOTYPE-ARTIFACT.md`. Level 3 gets none.
+
 ## Step 6: Post to Jira (only if there's a ticket)
 
 Not every prototype needs a ticket update — a level 1 sketch used just to think something through out loud usually doesn't. Ask before posting rather than posting automatically:
@@ -372,9 +375,9 @@ Triggers: **a template or skill step that had no correct answer for your case**,
 behaved unexpectedly, a scaffolding step you had to invent.
 
 **An explicit "nothing surprised me" is a complete result** — never manufacture one, since an invented
-entry is paid for by every later session. **Commit it in the same turn you write it, by pathspec**;
-uncommitted it is one `git stash` from gone. Anything whose home is obvious goes there instead.
-**The append takes the backlog lock**, being a write inside the backlog directory
+entry is paid for by every later session. Anything whose home is obvious goes there instead.
+**Park it with `./park "<entry>" [--repo <checkout>]`, never by hand.**
+The append takes the backlog lock inside the script and is committed by pathspec in the same call
 (`CONCURRENCY.md`, *Lock every write to the backlog directory*).
 
 **Route it by subject, not by where you are standing** — a finding about a skill, a reference file, a
@@ -386,8 +389,7 @@ each is resolved, the marked-local fallback and the privacy bar on crossing into
 
 ## Step 9: Report
 
-**This skill had no report step until 0074 added one**, which is why the artifact it built was
-sometimes described at length in a message and never by its path. What belongs on the screen and what
+What belongs on the screen and what
 belongs on disk is `references/REPORTING.md` in this skill directory.
 
 The instance that bites this stage: **the artifact is the deliverable and the path to it is the
@@ -401,8 +403,8 @@ at and answer.
 <KEY or -> — PROTOTYPED (level <N>) — next: <command>
 ```
 
-Example: `PROJ-1234 — PROTOTYPED (level 2) — next: /design — modal vs page is still open`
-Example: `- — PROTOTYPED (level 1) — next: /queue` — an ad-hoc idea that now has enough shape to file.
+Example: `PROJ-1234 — PROTOTYPED (level 2) — next: /ai-building-tools:design — modal vs page is still open`
+Example: `- — PROTOTYPED (level 1) — next: /ai-building-tools:queue` — an ad-hoc idea that now has enough shape to file.
 Example: `PROJ-1234 — PROTOTYPED (level 3) — next: your review at prototypes/proj-1234-filing/`
 
 This skill moves no backlog row, so the stage slot names the command — or, where the next move is the

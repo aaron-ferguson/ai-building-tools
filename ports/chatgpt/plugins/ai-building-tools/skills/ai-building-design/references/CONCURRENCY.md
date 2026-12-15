@@ -92,7 +92,8 @@ in one component, unwarned.
   `touches:` is never a copy of `expects:` is about what you leave behind, not about what the
   script starts you with** — an unnarrowed copy still claims files you are not in, which is the
   suboptimal pick this pair of fields exists to avoid.
-- **Widen `touches:` as the work reaches further**, and read an **empty `touches:` on an `in-progress`
+- **Widen `touches:` as the work reaches further** — `./claim <id> <your token> --touches <path>...`,
+  never a hand edit — and read an **empty `touches:` on an `in-progress`
   row as *its files are held*** — silence is not permission. That is a statement about file scope; who
   holds the *row* is the item's token alone (*A stage writes only the ticket it holds*). That reading answers
   a session choosing what to take; the release-time scope report answers what this pass changed,
@@ -106,8 +107,17 @@ in one component, unwarned.
   where a file cannot have one writer, the session does.** In a repo whose prose files are the
   product, every ticket about the tooling touches the tooling's prose, so
   rows sharing a file are worked by one session — one develop gate (`--drive` joins rows by shared
-  file), or hand-driven, one after another. `develop` is
-  serialised in this repo by design until `0137` decides otherwise.
+  file), or hand-driven, one after another.
+- **One develop session at a time, in every project** (`0234` S6, the user's call 2026-11-27):
+  `./claim` refuses a develop claim while another develop row is held under a different token, and
+  `./next --drive` waits (exit 6) rather than dispatch develop beside a running one. A gate's own
+  rows share its one token. Chosen under quality, then cost, then time: parallel develop buys only
+  wall-clock, the axis allowed to vary, so do not reopen it on wall-clock alone. Two candidates lost.
+  *A worktree per session* moves the conflict to merge time rather than removing it, rows here share
+  files as a rule, and every extra session re-pays the startup floor one gate pays once. *One tree
+  with a verified scope predicate* has nothing to verify before dispatch: `expects:` is the
+  prediction, and `touches:` exists only after a claim. No config knob, which would bring the hazard
+  back as an opt-in. Design and verify run beside a develop session as before.
 - **The stall when every takeable row at a stage collides is a designed outcome:**
   a designed wait, not a failure. The session claims nothing, reports the holders — each one's id,
   token and shared paths as `./next` prints them — and waits: it stops, or takes work at another
@@ -136,6 +146,46 @@ worktree it is lost outright — `./claim` once exited 0 and committed onto a de
 reached after the worktree was removed. `claim`, `close`, `handoff` and `reopen` refuse from a linked worktree
 before taking the lock. **A second clone is caught by nothing but this rule**: nothing inside a clone
 tells it from the primary.
+
+## The backlog is written on one branch
+
+A claim committed on any other branch is one no session on the shared branch can see, so the
+single-holder guarantee stops at the branch: a design pass once claimed, decided and handed off on a
+`prototype/` branch while `main` still read the row as unclaimed and takeable. What the guarantee
+needs is that **no write passes a claim the shared branch already holds** (0257). So the nine
+lock-taking scripts, `claim`, `handoff`, `close`, `reopen`, `capture`, `drain`, `park`, `rank` and
+`withdraw`, **refuse on divergence, not on the branch's name.** A session writes on the one branch
+it was given, `main` or a harness-assigned `claude/*` branch, unless the shared branch carries
+backlog commits its `HEAD` lacks. They refuse, never warn, and write nothing and take no lock.
+
+The check is made **up front**, directly after the linked-worktree refusal and before the lock, so
+it lands at `./claim`, the first act of every stage, before the session has spent anything on the
+row. The shared branch is resolved in this order, first hit wins, with no fetch:
+
+1. a top-level `shared_branch: <name>` in the backlog directory's `config.yml`;
+2. `origin/HEAD`, when it is a symbolic ref, without its `origin/`;
+3. `main`.
+
+The scripts then read **two refs**, `refs/heads/<shared>` and `refs/remotes/origin/<shared>`. For
+each that exists, `git rev-list --count HEAD..<ref> -- <backlog directory>` above 0 refuses. A ref
+that does not exist is skipped, and where neither exists the write goes ahead. Commits outside the
+backlog directory never count. **A detached `HEAD` always refuses**, because a commit there is
+reachable from no branch (0083). Nothing fetches, so the remote-tracking ref is as fresh as the last
+`git fetch`: a `main` behind `origin/main` by backlog commits now refuses, where code-only commits
+still let it claim (*A behind checkout fast-forwards only over backlog commits*).
+
+**The fix is `git merge <ref>`**, which the refusal names with the ref and the count of backlog
+commits `HEAD` lacks. It keeps the session on its branch. The scripts never create, switch, fetch or
+push a branch, and the refusal never suggests one: one branch per session is enough.
+`shared_branch:` names *which* branch is shared, for a project whose shared branch is not `origin/HEAD`
+or `main`; it is no longer the only way to write on another one.
+
+**The accepted cost: a work branch's backlog commits are invisible to the shared branch until they
+are merged.** A claim made on `claude/x` holds against every session that later merges from or
+works on `claude/x`, and against no session reading only `main`. Two sessions on two work branches
+can therefore each claim the same row, and nothing here can see it. What keeps those commits from
+being lost is **pushing that branch** after each commit-bearing outcome, as sync that deploys
+nothing (`git-conventions.md`, *Pushing*). The push is a stage's act, never a lock-held script's.
 
 ## A behind checkout fast-forwards only over backlog commits
 
@@ -230,6 +280,26 @@ claim stays invisible until something is written inside it.
   changing criteria `queue` authored, which `ac_digest` exists to refuse (0195). So `queue` waits for
   the release, claims, amends and hands back with `./handoff <id> <token> develop`. The wait is at most
   one leg, because every leg releases at a slice boundary (`./handoff --slice`, 0231 FR18).
+- **A decision that changes another item is recorded where it is held, and a `queue` pass follows it
+  before the changed work continues.** No second exception: `design` amends no sibling, even an unheld
+  one its own FRs name. It writes a `### Sibling consequences` entry in the item it holds and hands to
+  `queue` (`design` Step 4), which re-reads each sibling, folds the change in under its own claim, and
+  may send the decision back (`queue` Step 1). The cost is accepted: the sibling reads stale until that
+  pass, and a held one finishes its leg against the old contract first, at most one leg. This governs a
+  session holding one item writing another; `queue`'s own operations on rows nobody holds — Add, Amend,
+  Re-specify, `./withdraw`, `./reopen`, an *Absorbed* note, `./capture --restamp` — are unaffected.
+- **A slice is a child ticket, and this section applies to it as to any ticket** (0243). An outcome
+  with slices is an epic: its file holds the outcome, the problem, the NFRs and `## Progress`, and
+  each slice is its own item with `parent: "<epic>"`, its own claim, criteria and `ac_digest:`. Two
+  sessions can hold two slices of one epic at once, and neither writes the other's file or the epic.
+  **The epic is written only by `queue`, under `./claim <epic>`**, which holds the epic file alone and
+  neither refuses a slice's claim nor is refused by one. The exceptions are the scripts that keep it
+  consistent under the lock: `./capture` appends a slice's `## Progress` line, `./close` ticks it and
+  closes the epic on the last, and `./reopen` unticks it. **A session loads the epic plus the one slice
+  it holds**, and any sibling a `### Sibling consequences` entry names, never the whole family. Another
+  slice is another item, so a decision about it is a sibling consequence like any other. A single-file
+  sliced item from before this change is migrated by `./capture --split <id>` in one commit, while
+  nothing is held. Until then it reads, and hands off with `--slice`, as before.
 - **A stage finding a ticket at another stage refuses it** — `develop` skips `next: design`, `verify`
   refuses anything not `next: verify`. That field keeps two stages off one ticket.
 - **`verify` owns closing**, holding the verdict when it acts, so no green goes stale.
@@ -284,8 +354,13 @@ matching — that is information, not an obstacle to route around.
 
 ## Lock every write to the backlog directory
 
-**Every write, no exemptions**: claiming an ID (`queue`), claiming a row (`develop`, `verify`),
-closing a row (`verify`), draining the buffer or appending to an unheld item (`retro`).
+**Every write, no exemptions**, and almost every one is a script that takes the lock itself:
+capturing or re-stamping a ticket (`./capture`), ranking (`./rank`), withdrawing (`./withdraw`),
+parking (`./park`), draining the buffer (`./drain`), and claiming, handing off, closing or reopening a
+row. Widening or narrowing the `touches:` of a row you hold is `./claim <id> <your token> --touches
+<path>...`, one argument per entry, `'path  # note'` included (0269). **Still without a script, so the only writes a by-hand lock is for:** a *Notes & decisions* line
+on an unheld item (`retro`, `queue`'s *Absorbed*), and a `blocked_by:` or `## Waiting on` edit to an
+unclaimed one (`queue` Step 1).
 
 **The lock covers the backlog *directory*, not `QUEUE.md` alone**, and the difference is not academic.
 Claiming an ID is on that list, but the file it actually mutates is `config.yml` — so a rule written as
@@ -299,7 +374,7 @@ same turn" means the same shell invocation**: a session gets a fresh shell per t
 `trap ... EXIT` releases the lock the moment that call returns and every later call edits and commits
 holding nothing. It is invisible — the sequence reads exactly like a correct lock and every step
 succeeds. Run the whole sequence in one call, or drop the trap and `rm -rf` explicitly at the end.
-**If you are writing a lock by hand rather than calling `./claim` or `./close`, read
+**If you are writing a lock by hand, for one of those unscripted writes, read
 `CONCURRENCY-INCIDENTS.md` first, not after it goes wrong**: it carries the ways a by-hand lock
 leaks silently, and this one was written down seven days before a session rediscovered it, because
 nothing sends you there until you already have trouble. It guards a two-second
@@ -317,7 +392,7 @@ leaks silently: `CONCURRENCY-INCIDENTS.md`.**
 
 ## Claim tokens
 
-No ambient session id, so ownership is a minted token — `CLAIM=$(head -c2 /dev/urandom | xxd -p)` — in
+No ambient session id, so ownership is a minted token — `CLAIM=$(od -An -N2 -tx1 /dev/urandom | tr -d ' \n')` — in
 the item's `claimed_by:` with `claimed_at:` (ISO-8601 UTC). **That is the token's home** — the pared
 `QUEUE.md` has no ownership column. The row reads `in-progress`; report the token to the user.
 
@@ -346,7 +421,8 @@ five land or nothing does**, a no-op being the failure it exists to stop. **`./r
 <top|above:<row-id>> <reason>`** is `close` in reverse: a `done` ticket back to `verify | ready`,
 ACs unticked, `## QA evidence` kept, dependents re-blocked, one commit. It takes no token — a done
 ticket has no holder — and the rank and the reason are arguments, because both are `queue`
-judgements. **`./next`** only reads; `--help` lists its modes. All five refuse rather than guess. **`./migrate`**,
+judgements. **`./capture`, `./rank`, `./withdraw`, `./park` and `./drain`** write the rest of the
+backlog the same way (0242); each one's usage is its header comment. **`./next`** only reads; `--help` lists its modes. All five refuse rather than guess. **`./migrate`**,
 a sixth, moves a legacy backlog once (*Where the backlog lives*).
 
 **Prose inside these scripts' single-quoted `awk` programs takes no apostrophe.** One closes the

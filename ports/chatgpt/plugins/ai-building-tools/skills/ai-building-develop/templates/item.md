@@ -16,8 +16,10 @@ next: queue | design | develop | verify
 # `waiting` and `blocked` are not one value because
 # different things clear them: a person answering, versus another ticket closing. Merged,
 # telling which would mean opening the ticket. Two values sit off the stack rank and so out of
-# this list: a project is `active` (see `parent:` below — its `next:` stays empty), and a dormant
-# ticket in `SCHEDULED.md` is `scheduled` with a `wake:` date.
+# this list: an epic is `active` (see `parent:` below — its `next:` stays empty), and a dormant
+# ticket in `SCHEDULED.md` is `scheduled` with a `wake:` date. The double gate (0271): a row
+# blocked on a ticket AND a person stays `blocked` and carries its `## Waiting on` brief already,
+# dormant until `close` frees it, which writes `waiting` rather than `ready`.
 status: ready | waiting | blocked | in-progress | done | withdrawn
 # What is checked, and by which runner. `unit`/`integration`/`e2e` are `testing-conventions.md`'s
 # pyramid and are CUMULATIVE. The two below it are not on the pyramid and imply nothing else:
@@ -59,10 +61,16 @@ source: user | agent | external:<report-id>
 # The graph. `parent:` points UP at the ticket this one belongs to — 0 or 1 id, never a list, and
 # the only stored edge in the hierarchy. Children are DERIVED, never stored: one `grep` over
 # `items/` finds them, and a stored reverse edge is a second place to update and the one that
-# goes stale. A ticket with children is a PROJECT — it holds the outcome, the scope and the
-# measure, and it is never ranked, claimed, or built, because its children carry the stages and
-# its row leaves `QUEUE.md`. A ticket with no children is a TASK, and tasks are where all the
-# work lives; a task becomes a project the moment it gains a child.
+# goes stale. Only OUTCOMES are ranked (0243 FR14): a ticket with no `parent:` is an outcome, has
+# a `QUEUE.md` row, and stays the same ticket in the same place when it gains children. A ticket
+# with a `parent:` is a SLICE of that outcome: it has no row, it is reached only through its
+# parent, and it carries its own stage, claim, criteria and evidence. An outcome with slices is an
+# EPIC: it holds the outcome, the problem, the NFRs and any FR its slices share, no AC of its own,
+# `status: active` and an empty `next:`; its row shows its first open slice's Next and Status, and
+# its `## Progress` is the only record of slice order, one `- [ ] S<n> — <child id> — <what lands>`
+# line per slice. Two levels only: a slice holds no slices, and `capture` refuses a draft whose
+# parent has a parent. Splitting a child yields sibling children under the same parent that
+# reference each other in `relates:`, never a grandchild (`./capture --split <child>`, 0256).
 parent:
 # The tickets that must close FIRST — a list of ids. These are this ticket's dependencies, and
 # never its dependents. This is what DERIVES `status: blocked` above, so an entry naming a ticket
@@ -80,6 +88,13 @@ relates: []
 # in-progress item's `touches:` without researching every candidate itself. Advisory: it
 # protects nothing, it goes stale, and being wrong here costs one suboptimal pick. `develop`
 # checks it against the code on claim and promotes the corrected list to `touches:`.
+# ONE form: a `- ` block, one path per line, so a path can carry its own comment (`# new`). Every
+# reader also accepts the inline `["a", "b"]` list and a bare `a, b` scalar, and until 0242 one of
+# them read each of those as EMPTY — a scope that compares nothing and lets two sessions land in one
+# file. Three shapes for one field is what made that possible, so write this one.
+# An entry naming a file this ticket will CREATE carries `# new` — a comment beginning with the word,
+# so `# new — the script S8 adds` counts and `# renewed` does not. `./next --drift` and `--drive`
+# report any other entry that exists nowhere in the repo, and `--drive` escalates on it.
 expects:
 # The digest of the criteria the AUTHOR agreed, one key per ACn: `ac_digest: AC1=<hex> AC2=<hex>`.
 # Written from `./next --ac-digest <id>` by `queue` (Add, Re-specify, Amend) and by `design` when it
@@ -100,6 +115,7 @@ claimed_at:
 # Empty reads two ways by reader: as *held* to a session deciding what to take, and to the
 # release-time scope report an empty touches: means nothing declared, so every path the pass
 # changed is named. `touches: "*"` is the exclusive claim and covers every path (0145).
+# ONE form, the same as `expects:`: a `- ` block, one path per line; `./claim` writes it that way.
 touches:
 # ONLY on a sliced ticket — one carrying `## Progress` below. The last slice of the most recent
 # leg: written by `./handoff --slice S<n>` and by nothing else, in the same commit as the hand-off.
@@ -158,7 +174,7 @@ The always-on rules in `CONVENTIONS_CORE.md` apply to every item and get no row 
 never optional, so a row would only invite treating them as a choice. `verify` reads them from source
 on every run.
 
-## Waiting on  *(only while `status: waiting`)*
+## Waiting on  *(only while `status: waiting`, or `blocked` on a ticket and a person — dormant until `close` frees it to `waiting`)*
 
 A **decision brief**, written by whoever sets the status: a person reading it cold, away from the
 session that wrote it, decides from it and nothing else. `./next --waiting` and every `--drive`
@@ -188,7 +204,10 @@ Pros, cons, and what would have to be true for it to win.
 Which option, and why.
 
 ### What to do
-The exact steps or reply that unblocks it, and the command that resumes.
+The exact steps or reply that unblocks it, and the command that resumes. A step asking the person
+to run something names the branch and minimum commit, a cheap check that the right code ran (an
+expected test count or line), and asks for every red run's failure block — an unpinned loop once
+measured a tree from before the fix.
 
 ### If no answer
 What waits, and what does not.
@@ -204,7 +223,7 @@ before running a test.
 
 - **Question:**
 - **Why it blocks specification:** which AC cannot be written until this is answered
-- **Settle it with:** `/design` (returns a decision) or `/prototype <level>` (returns something
+- **Settle it with:** `/ai-building-tools:design` (returns a decision) or `/ai-building-tools:prototype <level>` (returns something
   to look at, when the answer needs to be seen rather than reasoned about)
 
 Delete this section when the item moves to `next: develop`, and record the answer in
@@ -237,6 +256,11 @@ three shapes that read as criteria and are not.
 **ONE form: every criterion is a `- [ ] ACn — ` checkbox**, and `./close` ticks exactly that.
 Written any other way — `- **AC1** —` is the one that happened — it ticks none of them, and until
 0044 it closed the ticket anyway, leaving no record that anything was checked.
+**On a `close_by: develop` ticket each criterion cites its guard** (0270), in one of two places:
+on its own text, which `ac_digest` covers, where `queue` cites a guard known at capture; or on
+column-0 ``Guard: `tests/x.test.sh` `` lines directly under its last line, no blank line between,
+which the digest excludes, where the build session cites the guard it wrote — never by editing the
+criterion, which `close` would refuse as drift.
 **To strike a criterion, take it out of the list:** a non-list line `~~ACn — …~~ (moved to NNNN)`.
 A struck bullet, `- ~~ACn …~~`, is the plain-bullet shape `./close` misreads, and it reds
 `tests/item-ac-form.test.sh` (`580b434`).
@@ -296,4 +320,5 @@ pass has run; a closed ticket with an empty one is a ticket whose ticks assert a
 ## Notes & decisions
 
 Appended as work happens — non-obvious mechanisms, disproved theories, why an approach was
-rejected. Per `documentation-conventions.md`, this gets written when understood, not at the end.
+rejected. Append inside this section, not at the end of the file: where another section was
+written below it, an end-of-file append lands there and the two records interleave. Per `documentation-conventions.md`, this gets written when understood, not at the end.

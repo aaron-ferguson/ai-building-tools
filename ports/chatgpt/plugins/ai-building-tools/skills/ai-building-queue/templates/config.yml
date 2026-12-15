@@ -47,6 +47,12 @@ findings_threshold: 8
 # batching; 0 or a non-number stops `./next --drive` rather than defaulting.
 gate_max_rows: 5
 
+# An attention mark, not a cap (0244): the re-entry count in one run, since a ticket's last verify
+# pass, past which `tools/sprint-ledger.sh loops` prints a `REVIEW` line for the supervisor to weigh.
+# It counts every re-entry, progress or not, and it never ends a run. 0 marks every re-entry; a
+# non-number makes `loops` exit 1, naming this key. Read by `loops` only — `./next` no longer reads it.
+bounce_max: 2
+
 # The gate's SECOND limit: how many COMPLETED SPRINTS the oldest unswept finding may survive before
 # the tail runs whatever the count says. Either limit crossed dispatches the tail (0133 FR2), and
 # this is the half that covers retro's "or weekly if the buffer fills slower" — a project parking
@@ -69,10 +75,48 @@ findings_max_sprints: 2
 # writes without a timestamp.
 lock_stale_seconds: 900
 
-# Per-stage spend cap a driver passes as `--max-budget-usd`, in USD. DELIBERATELY UNSET: this is
-# the one key a template must not fill in. A number shipped here is another project's derivation,
-# and a cap below a session's startup floor kills every stage identically while reading exactly
-# like a broken CLI.
+# The effort level each stage is dispatched at, passed as `claude -p --effort <level>` (`sprint`
+# Step 3) and logged on every `dispatch` event. Accepted: low, medium, high, xhigh, max. Read by
+# `tools/sprint-ledger.sh effort --stage <stage>`, which refuses a stage missing here or a level
+# the CLI does not accept. Remove the whole block and each stage inherits the host's
+# `effortLevel` instead, exactly as before this key existed (0240).
+#
+# `medium` is the level the toolkit's own sprint ledger figures were recorded at, so a project
+# starting here is priced against the same priors. Pinning a model's default effort costs nothing in
+# cache: prompt caches are per model, not per effort. Change a level only as a measured trial.
+stage_effort:
+  develop: medium
+  verify: medium
+  queue: medium
+  design: medium
+  retro: medium
+
+# Per-stage TIME estimate, in minutes of a stage's wall clock, for a `sprint` driver (0266): the
+# point at which the supervisor reads the stage's capture and judges it -- extend while it works,
+# diagnose and act on a real problem. Never a limit: nothing kills a stage at it. `per_extra_ticket`
+# is added once per ticket beyond the first in a develop or verify gate; `sprint` Step 6 scales the
+# retro and queue figures by the findings buffer.
+#
+# SEEDED 2026-12-10 from the ai-building-tools repo's own LEDGER.md WINDOWS (first-to-last turn per
+# stage session): each base the p75 rounded up and floored at 5, per_extra_ticket the median.
+# Another project's figures, shipped because a time estimate that is merely off costs one early
+# checkpoint, never a killed stage -- RE-SEED from this project's own run logs once it has some.
+stage_time_estimate_min:
+  develop: 23
+  verify: 15
+  retro: 10
+  queue: 5
+  design: 5
+  per_extra_ticket:
+    develop: 14
+    verify: 12
+
+# Per-stage spend ESTIMATE, in USD, for a `sprint` driver: the point at which the supervisor reads
+# the stage's spend (`tools/sprint-ledger.sh spend`) and judges it, exactly as for the time estimate
+# above. NOT A CAP: no driver passes it as `--max-budget-usd` and nothing stops a stage or a sprint at
+# it (0266). DELIBERATELY UNSET: this is the one key a template must not fill in. A number shipped
+# here is another project's derivation, and an estimate below a session's startup floor is crossed
+# by every stage at its first turn, so every checkpoint reads alike.
 #
 # Fill it from THIS project's own `cost_tracking:` history once there is some — the mean cost per
 # session for each stage, with headroom because the mean is not the maximum, plus that mean again
@@ -109,6 +153,11 @@ commands:
   e2e: <e.g. pnpm exec playwright test>
   lint: <e.g. pnpm lint>
   typecheck: <e.g. pnpm typecheck>
+  # Optional. The project's full gate: the one command its pre-push hook or CI runs before the
+  # shared branch reaches main (cicd-conventions.md, "The local gate and CI run one command").
+  # Set, a sprint that closed a ticket runs it once in a ticketless verify before its tail
+  # (skills/sprint Step 6). It discharges no ticket's qa_level. Absent, no such run happens.
+  full_gate: <e.g. pnpm test:all>
 
 # Optional. An external issue tracker the backlog mirrors to, ONE WAY. The local
 # item stays the source of truth — it carries the FRs, NFR citations, acceptance

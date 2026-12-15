@@ -11,7 +11,7 @@ description: >
 
 Work in the target project's writable checkout. Resolve bundled paths relative to this skill directory. Read applicable project instructions, including AGENTS.md and existing CLAUDE.md. Follow references/CONVENTIONS.md for conventions lookup. Use a fresh session for each stage. Stage names in ticket fields and handoffs stay unprefixed; ask for the corresponding ai-building skill in the next session.
 
-# /verify
+# /ai-building-tools:verify
 
 Verify that a change satisfies what was promised. `/code-review` hunts defects in a diff; this checks a
 change against a **written contract**.
@@ -59,14 +59,17 @@ of work you notice goes to `queue`; an unplaceable finding goes in `FINDINGS.md`
 
 ## Step 1 — Get the contract, refuse what is not yours, then claim it
 
+**A slice is a child ticket** (0243): verify and close it like any ticket, reading its epic (its
+`parent:`) for the NFRs, and no other slice's file. `./close` ticks the epic's `## Progress` line, and
+closes the epic when it ticks the last one.
+
 With an ID: read `.tickets/items/<id>-*.md` and take the **Acceptance criteria**,
 **Non-functional requirements** and **QA plan**. With no argument, `./next verify` prints the topmost
 `next: verify` / `status: ready` row.
 
-Without the scripts, read `QUEUE.md` and apply the same rules by hand — and note that
-**`blocked_by` decides takeability, never the `Status` column**, which only caches it. Claim by hand
-under the lock, committed before you release it. The project that *ships* these scripts is the one
-most likely not to have them installed.
+**`blocked_by` decides takeability, never the `Status` column**, which only caches it. A backlog
+missing the scripts is re-synced by `queue` Step 0 first; there is no by-hand claim. The project that
+*ships* these scripts is the one most likely not to have them installed.
 
 **Refuse a ticket whose `next` is not `verify`, and name what you found instead.** A `develop` row is not
 built yet; a `design` row has no acceptance criteria, so a verdict would be issued against a contract you
@@ -77,8 +80,8 @@ No backlog ticket at all: verify against whatever the user stated as the goal, s
 an unwritten contract is weaker. Nothing is closed on that path.
 
 **Then claim the row, because this stage writes.** `./claim <id>` locks, edits the row, writes the token
-into the frontmatter, commits and unlocks as one step. By hand only without a script, and **commit inside
-the lock** (`CONCURRENCY.md`, *A claim must be durable the moment it is made*).
+into the frontmatter, commits and unlocks as one step, **the commit inside the lock**
+(`CONCURRENCY.md`, *A claim must be durable the moment it is made*).
 
 Read `config.yml` for the project's real commands and resolve the conventions per
 `references/CONVENTIONS.md`. If none resolve, stop — a verdict against no standard is indistinguishable
@@ -169,6 +172,23 @@ twice.
 | `integration` | the above, plus the integration suite across the seams touched |
 | `e2e` | the above, plus the journeys the QA plan names |
 
+**`qa_level` is the floor, and only this pass discharges it.** A ticket closes on evidence produced at
+its declared level in its own pass. No later run — a sprint-end full gate, a pre-push hook, a CI job —
+discharges a ticket's level, and no ticket closes on the promise of one. **At `e2e` the discharge is the
+named journeys, not the suite:** run the narrowest invocation of `commands.e2e` that executes every
+journey the QA plan names (a spec path or a grep filter), record that exact command in the QA evidence,
+and do not run the full e2e suite for the ticket. A QA plan naming no journey runs `commands.e2e` as
+configured, never less. **Above the floor is extra evidence, never a substitute:** where the change
+touches something only a higher level observes (a real database, a change signal, browser layout, a
+multi-device flow), you may also run one slice of that level, recording which slice and why. It
+replaces no declared-level command and does not raise `qa_level`.
+
+**Dispatched with no ticket as `full-gate <sha>`** (`sprint` Step 6), run `config.yml`'s
+`commands.full_gate` once, in a worktree at that SHA (the whole-project gate rule above), stop every
+server it started, and report green or red with the SHA: `stage: verify`, an empty `tickets` array.
+Claim, close and reopen nothing — each ticket closed on its own evidence. On red, name the SHA and the
+failing specs in `escalation` and park one finding naming the failing specs, for a queue sweep to file.
+
 **`verify` and `review` are two levels, not one word for the same thing.** `verify` is *no runner
 applies, but a mechanical check does* — the grep or path check the item names. `review` is *no
 runner and no mechanical check either*, for a repo whose artifact is prose: its checks are judgement,
@@ -217,6 +237,19 @@ script run. Those paths are the run's **evidence set**, and Step 7 derives the a
 them; **a path in doubt is in the set**, because a missed one costs a re-run and the other direction is
 a wrong close. "Looks right" is not a verification, and an AC you cannot verify is a **fail**.
 
+**A device AC is verified where it was observed, and nowhere else** (0267). An AC naming several
+surfaces (platforms, devices) is verified on the surfaces actually observed and on no others. A
+person's acceptance of a surface nobody observed is not evidence: it ticks nothing and is never closed
+on. Where the item records that acceptance explicitly (dated, in *Notes & decisions* or an answered
+`## Waiting on`), the contract the person now wants is narrower than the written one → `queue`,
+`ready`; with none recorded → `waiting`, its `## Waiting on` naming the surfaces nobody observed.
+Evidence observed in a different environment from the one the AC's Given names (a staging preview,
+for a Given naming production) is not closing evidence for that AC, and you record it as not closing.
+Where that environment is out of this session's reach (production, from a sprint confined to a shared
+branch), the outcome is `waiting`, naming the person and the environment: never a close and never a
+fail. In each case what is missing is a person's action, not the behaviour, so the fail above does
+not apply.
+
 **Never trust a tick you did not write.** A ticket that has been round the loop arrives with ACs
 already ticked by an earlier pass — but a tick is evidence about the contract *as it then stood*, and
 anything that sent the ticket back changed either the contract or the code under it. Re-check every AC
@@ -227,6 +260,9 @@ regression closes unchecked, and `verify` closes on ticked ACs.
 the implementer's** — they have already convinced themselves, and distrusting that is why this pass is
 separate. For each AC resting on an automated check, break the behaviour it exists to catch, confirm it
 goes red, then restore it.
+
+**No mutation starts while a Step 2 reader of the same tree still runs** — a dev server, a watcher,
+an e2e `webServer` serves the mutant mid-run. Stop it first, or mutate in a second worktree.
 
 **Mutate only what is committed.** `git checkout -- <path>` restores that file to `HEAD` — not to the
 state you found it in — so running it over a fix you have not yet committed **deletes the fix**,
@@ -252,6 +288,9 @@ break that, wherever it lives.
 **Before any clause mutation, enumerate every AC into a clause table** — one row each for
 the Given condition and each qualifier that scopes it,
 each predicate (the action), and each object or destination the AC names.
+**Where an AC quantifies over a code surface — *every caller*, *each site* — every guard in that
+surface is a row of the round-one table**, found mechanically, never by reading; the quantifier-sweep
+rule below then settles it. Found by sample, one gap class took five rounds (0262).
 A Given row is the whole Given clause, verbatim, and its guard asserts all of it,
 qualifier and predicate together, never the predicate half: 0180's AC5 row is
 "whose introducing commit belongs to an open ticket", not "belongs to an open ticket".
@@ -266,6 +305,9 @@ phrase the AC names no longer occurs anywhere in that section after the mutation
 the AC's own words, verbatim, matched case-insensitively and whitespace-tolerantly;
 a different phrase stating the same concept does not stand in for them.
 Where the phrase survives elsewhere in the section, the outcome holds, and that is not a gap.
+**The gap test is for an AC over prose.** Over code the AC's phrase lives in the ticket, never in
+what was mutated, so the test has no reading: there a green mutation that changes the outcome the
+AC names is a gap.
 **A FAIL hand-back lists every gap under that test across all ACs, never a sample.**
 A re-entry verify reuses the prior table — `develop`'s in the build notes, or the last round's.
 A phrase the table omitted is reported as a table omission; verify never chooses a new way of dividing the sentences.
@@ -278,11 +320,16 @@ wrong AC as the one that reddened, and three file headers recorded a measurement
 both directions**, which is what hid an AC having no behavioural guard anywhere. "Never trust a tick you
 did not write" extends here without exception, and a confident tone in a header is not evidence.
 
+**A carve-out from a categorical constraint — "no route to X", "cannot reach Y" — passes only on a
+recorded probe that tried the route**; a reasoned absence is not evidence, and one taken twice broke
+on the next feature.
+
 **Confirm the break landed before a green run means anything.** A `sed` that matched nothing, a
 substitution of a string the file does not contain, or a mutation applied to the copy you have been
 reading rather than the one the harness runs all return a clean pass — indistinguishable from a guard
 that holds, and the rule below then publishes it as a gap that is not there. Check that the diff is
-non-empty, that it reached **the copy the harness runs** (`testing-conventions.md` carries this where a
+non-empty, that it breaks **in the direction** `testing-conventions.md` *Philosophy* sets for a
+refusal guard and for a state rewrite, that it reached **the copy the harness runs** (`testing-conventions.md` carries this where a
 project keeps two), and that the tool's **observable output** moved, not merely that the substitution
 applied. Where the guard under test mutates its own copy, an external mutation collides with its
 internal cases and the run exits **with no tally**; that missing tally is the tell, and it reads as a
@@ -308,7 +355,9 @@ uncaught shape by hand and each hand-back costing a whole `develop` session for 
 Enumerate the space mechanically instead. A sweep of that size outruns the tool's default timeout,
 so it has to print a sentinel line last and be waited on with an `until grep -q` over its output
 file, which means **planning the sentinel before you start it** rather than discovering the need
-once it is already running in the background.
+once it is already running in the background. **Split a sweep so each part finishes inside the
+tool's background limit**, and after any killed or timed-out run re-read the mutated paths with
+`git diff --quiet -- <paths>` before another run counts (`testing-conventions.md`, *Restore in a `finally`*).
 **Put that output file inside one of the session's working directories, never `/tmp`**: in a driven
 session `Monitor` refuses to `grep` a path outside them, so the wait cannot be armed on the file. If
 it still cannot be armed, poll in a bounded foreground loop inside **one `python3` call** that checks
@@ -383,13 +432,21 @@ earlier pass mutated the right behaviour and saw it go red.
 
 **A sliced ticket is verified once per leg, never once per slice.** A ticket carrying `## Progress`
 arrives with `slice:` naming the last slice of the leg `develop` handed you (`templates/item.md`).
-Check **that leg's ACs literally, plus the whole suite**, and tick no AC. A pass hands back with
+Check **that leg's ACs literally, plus the whole suite**, and tick no AC. **A clause only a later
+slice can make true is deferred to the closing verify** and recorded in *Notes & decisions*: the leg
+neither fails on it nor ticks it. A pass hands back with
 `./handoff <id> <token> develop --slice S<n>`, S<n> equal to `slice:`, which ticks the leg's slices;
 report `pass` with `next: develop`. A fail hands back without `--slice`, unchanged, ticking nothing.
 **The leg holding the last slice is the closing verify, and it checks every AC**, since an earlier
 leg's pass cannot survive a later regression; `./close` ticks the ACs and that leg's slices once, and
 refuses while an earlier slice is unticked. A leg discharging no AC never reaches you. It is a gate's
 rule too: what was developed together is verified in one session.
+
+**An AC only a person can clear, in a leg that is not the last, is deferred to the closing verify**
+like a later-slice clause, not held as `waiting`: `waiting` stalls every later slice, and a device
+check on a build a later slice rewrites does not cover what ships. Record the deferral in *Notes &
+decisions* and pass the leg on its scripted half; the closing verify gathers every person-only AC
+into one `## Waiting on` (two sliced tickets, 2026-12-09 and 2026-12-11, each had to improvise this).
 
 **On green, close it with `./close`** — one step, and the supported path:
 
@@ -421,44 +478,13 @@ entry is noise every release then carries. **A note `develop` already wrote** un
 because the ticket's criteria required it before the close, **is the note**: check it and close
 without `--note`, or the entry lands twice.
 
-By hand, under the lock, committed before you release it — the fallback where the script is not
-installed:
+There is no by-hand fallback: a backlog missing the script is re-synced by `queue` Step 0 first.
+`./close` reconciles every dependent itself, and writes nothing that is held; diff `./next --drift`
+before and after it, and report what was already there rather than owning it.
 
-1. Tick the ACs, set `status: done` with the date, clear `touches:` — a closed ticket must not keep
-   reserving files — and clear `claimed_by:` / `claimed_at:`.
-2. Re-read `QUEUE.md` — another window has had the whole QA run to insert rows — then delete your row
-   with a single `Edit` and append it to `DONE.md`, newest first.
-3. **Reconcile every ticket that named this one in `blocked_by`, in this same commit.** `blocked` is
-   derived, not authored: the ticket you just closed *is* what clears those rows, and nothing else
-   will. Grep the items for your ID, and for each one whose remaining `blocked_by` entries are all
-   `done`, set its row and its item `status:` to `ready` (or `waiting`, if its `## Waiting on` section
-   says a person is needed). **Two of those you must not write**, and neither has to have a row —
-   `blocked_by` is never cleared, so a `done` dependent still names you and reconciling it resurrects
-   a closed ticket; and a dependent that is held is reported, not written — *held* is defined
-   once, in `CONCURRENCY.md`'s *A stage writes only the ticket it holds*, and a row reading
-   `in-progress` over a tokenless item is not it.
-   Skip anything whose own `status:` does not read `blocked`. Then run `./next --drift` and expect
-   zero **for the rows you reconciled**, not for the file:
-   drift an earlier close left behind names no ticket you hold, so reconciling it is forbidden and a
-   non-zero exit here can be entirely someone else's. Diff the report before and after your reconcile,
-   and report what was already there rather than owning it. **Across a batch, "already there" is
-   measured from the session, not the close** — the second close's before-report contains the first
-   close's effects, which are yours; take the first close's before-report as the session's baseline, or
-   the rule stops separating your drift from anyone else's exactly where a batch made it likely.
-
-   **This reverses the previous rule that a close touches "nothing else".** That rule was narrower
-   writes, which `CONCURRENCY.md` is right to want — but it left the only event that can clear a
-   `blocked` row unable to clear it, and a closed ticket once left four rows unavailable for a whole
-   session with nothing blocking them. Narrow writes lost to a queue that lies. You still hold the
-   lock, and you write nothing that is held — leave a claimed dependent alone and say so in your
-   report; its own session will see the drift.
-4. **Commit by pathspec** — with the `Co-Authored-By` trailer (`git-conventions.md`) — **then**
-   release the lock. The order matters: the lock guards the commit,
-   not just the edit, because the commit takes `QUEUE.md` whole (`CONCURRENCY.md`, *Lock every write to the
-   backlog directory*).
-5. Record this session's cost share if `cost_tracking:` is configured, and mirror the close if a
-   tracker is (`references/TRACKER.md`) — outside the lock, since a network call must never be made
-   while holding it. Failure is logged in the notes, never a blocker.
+**Then** record this session's cost share if `cost_tracking:` is configured, and mirror the close if a
+tracker is (`references/TRACKER.md`) — outside the lock, since a network call must never be made
+while holding it. Failure is logged in the notes, never a blocker.
 
 **On anything but green the ticket is handed back rather than closed, and `./handoff` is how** — one
 step, and the supported path. It takes the destination stage because this stage has three of them, and
@@ -474,8 +500,7 @@ reading the result back first:
 A `waiting` hand-off over a `## Waiting on` that is not the whole decision brief `templates/item.md`
 lays out is refused, naming what is missing; write the brief, then hand off.
 
-By hand, under the lock, committed before you release it — the fallback where the script is not
-installed: the same five fields, in one `Edit` per file.
+There is no by-hand fallback: a backlog missing the script is re-synced by `queue` Step 0 first.
 
 **Whichever branch, the reason goes in *Notes & decisions* first**, before any field moves — what
 failed, the actual output, which AC. Flipping the field without the reason makes the next `develop`
@@ -501,6 +526,9 @@ the snippet**, named on the first FAIL. A send-back that dictates grep shapes in
   read it rather than inferring the branch from the QA plan's prose, and build `## Waiting on` from
   what it names. Absent where the ACs plainly need a person anyway, take the branch and say so in the
   verdict: the field is optional, so its silence is not evidence that every AC is scripted.
+  **Ask each check as the AC's own observable outcome, word for word**: an AC reading "sounds on
+  ring, silent on silent" answered "works on ring and silent" answers nothing, and costs a second
+  trip to the device.
 
 **The release is the final act** (`CONCURRENCY.md`, *The release is the final act*). `./close` and
 `./handoff` both commit, and from that commit the row is takeable and `./claim` will grant it — a stage
@@ -522,6 +550,13 @@ the live alias serves is the cheap check that works: a content-hashed filename i
 input, so a match is real evidence the alias carries that commit. Record the SHA and that evidence in
 `## Waiting on` beside the person and the check.
 
+**A deploy that is a push is not this branch's** (0267). Where the surface a `qa_manual` AC names is
+built only by pushing a branch, `verify` does not push it: a push that builds a preview is a push that
+can trigger a deploy, which `git-conventions.md` *Pushing* gates on the person's approval every time,
+attended or not. "The deploy belongs to this branch" does not cover a deploy that is a push. The AC
+goes `waiting`, and `## Waiting on` names the person, the push (the branch and the verified SHA), the
+surface it builds and the check to make there.
+
 **On a red whose cause is another ticket's landed change, `next: develop` — and say so in as many
 words.** The fifth shape, and the one that reads as each of the other four in turn. The mechanism under
 test is correct; its *fixture* is not. A sibling ticket retired a refusal, so two selections a spec
@@ -531,7 +566,8 @@ code failing. Re-anchoring a spec is code work, so it routes to `develop`; what 
 than expensive is that the send-back must **name the commit that moved the ground and state that the
 mechanism was cleared**. Without that line the next session opens a correct component and debugs it.
 
-**Do not push** unless the project's conventions say a close should, or the user asks.
+**Do not push** unless `git-conventions.md` *Pushing* grades the push as sync, the project's
+conventions say a close should, or the user asks.
 
 ---
 
@@ -544,9 +580,9 @@ Triggers: **a template or skill step that had no correct answer for your case**,
 behaved unexpectedly, a scaffolding step you had to invent.
 
 **An explicit "nothing surprised me" is a complete result** — never manufacture one, since an invented
-entry is paid for by every later session. **Commit it in the same turn you write it, by pathspec**;
-uncommitted it is one `git stash` from gone. Anything whose home is obvious goes there instead.
-**The append takes the backlog lock**, being a write inside the backlog directory
+entry is paid for by every later session. Anything whose home is obvious goes there instead.
+**Park it with `./park "<entry>" [--repo <checkout>]`, never by hand.**
+The append takes the backlog lock inside the script and is committed by pathspec in the same call
 (`CONCURRENCY.md`, *Lock every write to the backlog directory*).
 
 **Route it by subject, not by where you are standing** — a finding about a skill, a reference file, a

@@ -93,6 +93,21 @@ LOCK="$DIR/.lock"
 # literal.
 COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
 
+# `--help` answers before anything reads the queue (0242 FR26, was 0066 FR2): it used to be read as a
+# ticket id with no token and refused, which reads as "this script has no help".
+case "${1:-}" in
+  -h|--help)
+    cat <<'USAGE'
+usage: close <id> <token> [--note <text>]
+  <id>           the QUEUE.md row to close; it must be at next: verify, or a close_by: develop
+                 ticket at develop
+  <token>        the item's claimed_by: — a close is only yours if you hold the claim
+  --note <text>  a release note, appended under ## Unreleased in CHANGELOG.md in this close's commit
+  -h, --help     print this and exit
+USAGE
+    exit 0 ;;
+esac
+
 ID="${1:-}"
 TOKEN="${2:-}"
 [ -n "$ID" ] && [ -n "$TOKEN" ] || {
@@ -136,6 +151,57 @@ if git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 &&
   echo "nothing was changed and no lock was taken" >&2
   exit 1
 fi
+
+# copy-begin: shared-branch
+# The backlog is written on one branch (0235, 0242 S7), and a write must never pass a claim that
+# branch already holds (0257). So this refuses on *divergence*, not on the branch's name: a session
+# may write on the one branch it was given — `main`, or a harness-assigned `claude/*` branch —
+# provided the shared branch carries no backlog commit its HEAD lacks. For each of
+# `refs/heads/<shared>` and `refs/remotes/origin/<shared>` that exists, `git rev-list --count
+# HEAD..<ref> -- <this directory>` above 0 refuses; a ref that does not exist is skipped, and where
+# neither exists the write goes ahead. A detached HEAD always refuses: a commit there is reachable
+# from no branch (0083). The remedy is `git merge <ref>`, which keeps the session on its branch;
+# nothing here creates, switches, fetches or pushes a branch. It runs directly after the
+# linked-worktree refusal, before the lock and before any file is read for writing. Outside a git
+# work tree the check does not apply. The shared branch is resolved first hit wins:
+#   1. `shared_branch:` in this directory's config.yml, comment and blanks stripped (empty = unset)
+#   2. `git symbolic-ref --short refs/remotes/origin/HEAD`, its `origin/` removed
+#   3. `main`
+# See `CONCURRENCY.md`, *The backlog is written on one branch*. $1 is the script's own verb.
+refuse_off_shared_branch() {
+  git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || return 0
+  sb=""
+  if [ -f "$DIR/config.yml" ]; then
+    sb="$(awk '/^shared_branch:/ {
+      v = $0; sub(/^shared_branch:/, "", v); sub(/#.*/, "", v); gsub(/[ \t]/, "", v)
+      print v; exit
+    }' "$DIR/config.yml")"
+  fi
+  if [ -z "$sb" ] && sb="$(git -C "$DIR" symbolic-ref --short -q refs/remotes/origin/HEAD 2>/dev/null)"; then
+    sb="${sb#origin/}"
+  fi
+  [ -n "$sb" ] || sb="main"
+  if ! git -C "$DIR" symbolic-ref -q HEAD >/dev/null 2>&1; then
+    echo "refusing to $1 $ID: this checkout is on a detached HEAD, where a commit is reachable from no branch" >&2
+    echo "re-attach HEAD to the branch this session was given, then re-run" >&2
+    echo "see references/CONCURRENCY.md, 'The backlog is written on one branch'" >&2
+    echo "nothing was changed and no lock was taken" >&2
+    exit 1
+  fi
+  for sb_ref in "refs/heads/$sb" "refs/remotes/origin/$sb"; do
+    git -C "$DIR" rev-parse -q --verify "$sb_ref^{commit}" >/dev/null 2>&1 || continue
+    sb_n="$(git -C "$DIR" rev-list --count "HEAD..$sb_ref" -- . 2>/dev/null)" || sb_n=0
+    [ "${sb_n:-0}" -gt 0 ] || continue
+    sb_name="${sb_ref#refs/heads/}"; sb_name="${sb_name#refs/remotes/}"
+    echo "refusing to $1 $ID: '$sb_name' has $sb_n backlog commit(s) this checkout's HEAD lacks, and the shared branch is '$sb'" >&2
+    echo "bring them in with: git merge $sb_name, then re-run" >&2
+    echo "see references/CONCURRENCY.md, 'The backlog is written on one branch'" >&2
+    echo "nothing was changed and no lock was taken" >&2
+    exit 1
+  done
+}
+# copy-end: shared-branch
+refuse_off_shared_branch close
 
 # Anything already dirty in the two shared files would ride along on our commit, so REFUSE rather
 # than warn and carry on (0090 FR3). A pathspec limits a commit to the paths it names and never to
@@ -232,7 +298,9 @@ read_cell() { printf '%s' "$1" | awk -F'|' -v c="$2" '{ v = $c; gsub(/^ +| +$/, 
 
 # --- re-read the row under the lock -----------------------------------------------------------
 row="$(awk -F'|' -v id="$ID" -v c="$Q_ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } }' "$QUEUE")"
-[ -n "$row" ] || { echo "no row for $ID in QUEUE.md" >&2; exit 1; }
+# A slice has no row of its own (0243 FR14): whether this id is one is read once the item readers
+# exist, below, so only an id with neither a row nor an item is refused here.
+[ -n "$row" ] || [ -n "$(ls "$DIR/items/$ID-"*.md 2>/dev/null || true)" ] || { echo "no row for $ID in QUEUE.md" >&2; exit 1; }
 
 next_field="$(read_cell "$row" "$Q_NEXT")"
 title="$(read_cell "$row" "$Q_TITLE")"
@@ -308,6 +376,11 @@ fm_list() {
       rest = $0; sub("^" key ": *", "", rest)
       rest = decomment(rest)
       if (rest ~ /\[/) { gsub(/[][",]/, " ", rest); printf "%s", rest; exit }
+      # A bare SCALAR is read as its paths, never as empty (0242 FR14): `expects: a.ts, b.ts` and
+      # `touches: "*"` are both written in the wild, and reading either as nothing makes the scope
+      # check compare nothing, which fails open. Commas and quotes separate; what is left is the list.
+      gsub(/[",]/, " ", rest); gsub(/[ \t]+/, " ", rest); sub(/^ /, "", rest); sub(/ $/, "", rest)
+      if (rest != "") { printf "%s ", rest; exit }
       inside = 1; next
     }
     # A comment on its own line is skipped rather than ending the block: falling through to the
@@ -323,6 +396,87 @@ fm_list() {
   ' "$1"
 }
 # copy-end: fm-list
+
+# copy-begin: progress-children
+# A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
+# progress_children <item> — one line per child line of its `## Progress`, in file order:
+# `<ticked 0|1> <id>` (0243 FR13). A line carrying no child id is the legacy single-file shape.
+progress_children() {
+  [ -n "$1" ] || return 0
+  awk '
+    /^## / { inp = ($0 == "## Progress"); next }
+    inp && /^- \[[ xX]\] S[0-9]+ — [0-9][0-9][0-9][0-9]( — |[ \t]*$)/ {
+      t = (substr($0, 4, 1) != " ")
+      s = $0; sub(/^- \[[ xX]\] S[0-9]+ — /, "", s)
+      print t, substr(s, 1, 4)
+    }
+  ' "$1"
+}
+# copy-end: progress-children
+
+# copy-begin: epic-of
+# A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
+# A slice of an epic is a child ticket with no QUEUE.md row: its row is its epic's, whose Next and
+# Status cells show the epic's first open child (0243 FR15, FR18).
+#
+# epic_of <item> — the epic this item is a slice of: its `parent:`, when that item's `## Progress`
+# lists this id. Empty for an outcome, and for a legacy `parent:` child its parent does not list,
+# which keeps its own row and is acted on as any ticket is.
+epic_of() {
+  eo_parent="$(fm_value "$1" parent)"
+  case "$eo_parent" in [0-9][0-9][0-9][0-9]) ;; *) return 0 ;; esac
+  eo_item="$(ls "$DIR/items/$eo_parent-"*.md 2>/dev/null | head -1 || true)"
+  [ -n "$eo_item" ] || return 0
+  eo_id="$(basename "$1" | sed 's/-.*//')"
+  if progress_children "$eo_item" | awk -v id="$eo_id" '$2 == id { f = 1 } END { exit !f }'; then
+    printf '%s' "$eo_parent"
+  fi
+}
+# epic_row_state <epic item> <id> <next> <status> — `<next>|<status>`, the cells the epic's row
+# shows: its first open child's, with <id> read at the state given, which is the state the caller
+# is about to write. Empty when no line is open.
+epic_row_state() {
+  ers_first="$(progress_children "$1" | awk '$1 == 0 { print $2; exit }')"
+  [ -n "$ers_first" ] || return 0
+  if [ "$ers_first" = "$2" ]; then printf '%s|%s' "$3" "$4"; return 0; fi
+  ers_item="$(ls "$DIR/items/$ers_first-"*.md 2>/dev/null | head -1 || true)"
+  [ -n "$ers_item" ] || return 0
+  printf '%s|%s' "$(fm_value "$ers_item" next)" "$(fm_value "$ers_item" status)"
+}
+# set_row_cells <table> <id col> <next col> <status col> <id> <next> <status> — the table, to
+# stdout, with that row's Next and Status cells rewritten. An empty <next col> leaves Next alone.
+set_row_cells() {
+  awk -F'|' -v OFS='|' -v idc="$2" -v nc="$3" -v sc="$4" -v id="$5" -v n="$6" -v s="$7" '
+    /^\|/ { v = $idc; gsub(/^ +| +$/, "", v); if (v == id) { if (nc != "") $nc = " " n " "; $sc = " " s " " } }
+    { print }
+  ' "$1"
+}
+# copy-end: epic-of
+
+# --- a slice closes by its own id, and ticks its epic (0243 FR18, FR20) -------------------------
+# A slice's stage and title are its item's, since it has no row. Its close ticks its line in the
+# epic's `## Progress` in this same commit; the epic's row then shows the next open child, and when
+# no line is left open the epic closes too and its row moves to DONE.md. The epic is written here
+# under the lock, the exception FR19 names, as the reconcile below writes the rows a close frees.
+EPIC=""
+EPIC_ITEM=""
+EPIC_CLOSES=""
+if [ -z "$row" ]; then EPIC="$(epic_of "$item")"; fi
+[ -n "$row" ] || [ -n "$EPIC" ] || { echo "no row for $ID in QUEUE.md" >&2; exit 1; }
+if [ -n "$EPIC" ]; then
+  next_field="$(fm_value "$item" next)"
+  title="$(fm_value "$item" title)"
+  EPIC_ITEM="$(ls "$DIR/items/$EPIC-"*.md 2>/dev/null | head -1 || true)"
+  if [ -z "$(progress_children "$EPIC_ITEM" | awk -v id="$ID" '$1 == 0 && $2 != id { print $2; exit }')" ]; then
+    EPIC_CLOSES=1
+    epic_tok="$(fm_value "$EPIC_ITEM" claimed_by)"
+    [ -z "$epic_tok" ] || {
+      echo "refusing to close $ID: it is $EPIC's last open slice, so this close closes $EPIC, and $EPIC" >&2
+      echo "is held by token '$epic_tok' — close once that claim is released; nothing was changed" >&2
+      exit 1
+    }
+  fi
+fi
 
 held_by="$(fm_value "$item" claimed_by)"
 [ -n "$held_by" ] || {
@@ -444,23 +598,51 @@ scope_note() {
     return 0
   fi
 
+  prefix="$(git -C "$DIR" rev-parse --show-prefix)"
+
+  # A backlog script's own commit (0272) — a claim, hand-off, close, capture or other scripted
+  # write, recognised by the subject each script writes — changes backlog files on every ticket and
+  # is declared by none. In a develop gate the second row is claimed under the first row's token
+  # before the first hand-off, so its claim commit is counted, and its item file is not this
+  # ticket's bookkeeping. Such a commit's backlog-directory paths are left out; its other paths, and
+  # every path of a hand-written commit, are still compared.
+  scripted_subject() {
+    printf '%s\n' "$1" | grep -Eq '^(Claim|Re-scope|Hand off|Close|Resume|Reopen|Rank|Withdraw|Capture|Split|Restamp|Park finding|Drain finding) '
+  }
+  in_backlog() {
+    if [ -n "$prefix" ]; then
+      case "$1" in "$prefix"*) return 0 ;; esac
+    else
+      case "$1" in QUEUE.md|DONE.md|FINDINGS.md|items/*) return 0 ;; esac
+    fi
+    return 1
+  }
+
   counted=""
+  scripted=""
   skipped=0
   subjects="$(git -C "$DIR" log --format='%H %s' "$range")"
   while read -r sha subject; do
     [ -n "$sha" ] || continue
-    if names_this_ticket "$subject"; then counted="$counted $sha"; else skipped=$((skipped + 1)); fi
+    if names_this_ticket "$subject"; then
+      counted="$counted $sha"
+      ! scripted_subject "$subject" || scripted="$scripted $sha "
+    else
+      skipped=$((skipped + 1))
+    fi
   done <<SUBJECTS
 $subjects
 SUBJECTS
   actual=""
   for sha in $counted; do
-    actual="$actual
-$(git -C "$DIR" log --root -1 --format= --name-only "$sha")"
+    for p in $(git -C "$DIR" log --root -1 --format= --name-only "$sha"); do
+      case "$scripted" in *" $sha "*) ! in_backlog "$p" || continue ;; esac
+      actual="$actual
+$p"
+    done
   done
   actual="$(printf '%s\n' "$actual" | grep . | sort -u || true)"
 
-  prefix="$(git -C "$DIR" rev-parse --show-prefix)"
   bookkeeping="${prefix}QUEUE.md ${prefix}DONE.md ${prefix}FINDINGS.md ${prefix}items/$(basename "$item")"
 
   # A declared entry covers a path that IS it, or that sits under it — so declaring a directory
@@ -742,24 +924,34 @@ if [ "$close_by" = develop ]; then
   # A cited path is a backtick-quoted token containing `/`. Continuation lines are folded into
   # their bullet first: this repo's criteria wrap over three or four lines and a line-based reader
   # would judge each fragment separately, refusing the wrapped half of a perfectly cited criterion.
+  #
+  # WHERE A CITATION MAY SIT (0270 FR1) — two placements, one owner each. (i) The criterion's own
+  # text, its AC line or indented continuation, which `ac_digest` covers: `queue` cites there when
+  # it knows the guard at capture. (ii) One or more column-0 `Guard:` lines directly below the
+  # criterion's last line, no blank line between, which the digest excludes: a build session that
+  # writes or names the guard adds one, and never edits the criterion to cite it, since that moves
+  # the digest and `--ac-digest --check` refuses it as drift. A `Guard:` line is read here BY NAME,
+  # into `guard` rather than the criterion text; one after a blank line belongs to no criterion,
+  # because the blank line has already emitted and cleared it.
   ac_lines="$(awk '
     function emit(  txt, n, i, parts, toks) {
       txt = cur
       sub(/^- \[[ xX]\][ \t]*/, "", txt)
       gsub(/[ \t]+/, " ", txt)
-      n = split(cur, parts, "`")
+      n = split(cur " " guard, parts, "`")
       toks = ""
       # Odd indices are OUTSIDE the backticks, even ones inside. A bare path in prose is
       # deliberately not a citation: the code span is what distinguishes a named file from a
       # sentence mentioning a directory.
       for (i = 2; i <= n; i += 2) if (index(parts[i], "/") > 0) toks = toks " " parts[i]
       printf "%s\t%s\t%s\n", ln, substr(txt, 1, 64), toks
-      cur = ""
+      cur = ""; guard = ""
     }
     /^## / { if (cur != "") emit(); in_ac = ($0 ~ /^## Acceptance criteria/); next }
     !in_ac { next }
     /^- \[[ xX]\]/ { if (cur != "") emit(); cur = $0; ln = NR; next }
     cur != "" && $0 ~ /^[ \t]*$/ { emit(); next }
+    cur != "" && /^Guard:/ { guard = guard " " $0; next }
     cur != "" { cur = cur " " $0; next }
     END { if (cur != "") emit() }
   ' "$item")"
@@ -861,7 +1053,8 @@ AC_CITE_EOF
     echo "" >&2
     echo "the light tier is closed by the session that built it, which is safe only where every" >&2
     echo "criterion's verdict is an executed assertion returning the same answer in either session" >&2
-    echo "cite the guard in backticks on the criterion's own line — \`tests/thing.test.sh\` — and" >&2
+    echo "cite the guard in backticks on a \`Guard:\` line directly under the criterion — a column-0" >&2
+    echo "\`Guard: \`tests/thing.test.sh\`\` line, no blank line between — so ac_digest is not moved, and" >&2
     echo "commit it; a path git does not track is not evidence anything ran" >&2
     echo "a committed path counts as an assertion where it sits under a test/spec directory, is" >&2
     echo "named *.test.* / *_test.* / *.spec.*, or was committed executable. A document is not one" >&2
@@ -1000,6 +1193,69 @@ tmp="$(mktemp)"
 awk -v at="$hdr_line" -v row="$done_row" 'NR == at + 1 { print; print row; next } { print }' "$DONE" > "$tmp"
 mv "$tmp" "$DONE"
 
+# --- the epic: tick this slice, then show its next open child, or close it too (0243 FR20) -------
+EPIC_DONE_TITLE=""
+if [ -n "$EPIC" ]; then
+  tmp="$(mktemp)"
+  awk -v id="$ID" -v today="$TODAY" -v closing="$EPIC_CLOSES" '
+    NR == 1 && /^---$/ { fm = 1; print; next }
+    fm && /^---$/ { if (closing && !closed_seen) print "closed: " today; fm = 0; print; next }
+    fm && closing {
+      if ($0 ~ /^status:/) { print "status: done"; next }
+      if ($0 ~ /^next:/)   { print "next:"; next }
+      if ($0 ~ /^closed:/) { print "closed: " today; closed_seen = 1; next }
+      print; next
+    }
+    /^## / { inp = ($0 == "## Progress") }
+    inp && /^- \[ \] S[0-9]+ — / {
+      s = $0; sub(/^- \[ \] S[0-9]+ — /, "", s)
+      if (substr(s, 1, 4) == id) sub(/^- \[ \]/, "- [x]")
+    }
+    { print }
+  ' "$EPIC_ITEM" > "$tmp"
+  mv "$tmp" "$EPIC_ITEM"
+  epic_row="$(awk -F'|' -v id="$EPIC" -v c="$Q_ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } }' "$QUEUE")"
+  if [ -n "$EPIC_CLOSES" ]; then
+    EPIC_DONE_TITLE="$(read_cell "$epic_row" "$Q_TITLE")"
+    [ -n "$EPIC_DONE_TITLE" ] || EPIC_DONE_TITLE="$(fm_value "$EPIC_ITEM" title)"
+    tmp="$(mktemp)"
+    awk -F'|' -v id="$EPIC" -v c="$Q_ID" '
+      /^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) next }
+      { print }
+    ' "$QUEUE" > "$tmp"
+    mv "$tmp" "$QUEUE"
+    epic_rel="items/$(basename "$EPIC_ITEM")"
+    epic_done_row="$(printf '%s' "$DHEAD" | awk -F'|' \
+      -v id="$EPIC" -v title="$EPIC_DONE_TITLE" -v type="$(fm_value "$EPIC_ITEM" type)" -v qa="$(fm_value "$EPIC_ITEM" qa_level)" -v today="$TODAY" -v rel="$epic_rel" '
+      {
+        out = "|"
+        for (i = 2; i < NF; i++) {
+          v = $i; gsub(/^ +| +$/, "", v)
+          if      (v == "ID")     val = id
+          else if (v == "Title")  val = title
+          else if (v == "Type")   val = type
+          else if (v == "QA")     val = qa
+          else if (v == "Closed" || v == "Completed" || v == "Date") val = today
+          else if (v == "Item")   val = "[" rel "](" rel ")"
+          else                    val = ""
+          out = out " " val " |"
+        }
+        print out
+      }')"
+    hdr_line="$(awk -v h="$DHEAD" '$0 == h { print NR; exit }' "$DONE")"
+    tmp="$(mktemp)"
+    awk -v at="$hdr_line" -v row="$epic_done_row" 'NR == at + 1 { print; print row; next } { print }' "$DONE" > "$tmp"
+    mv "$tmp" "$DONE"
+  elif [ -n "$epic_row" ]; then
+    ers="$(epic_row_state "$EPIC_ITEM" "$ID" "" "")"
+    if [ -n "$ers" ]; then
+      tmp="$(mktemp)"
+      set_row_cells "$QUEUE" "$Q_ID" "$Q_NEXT" "$Q_STATUS" "$EPIC" "${ers%%|*}" "${ers#*|}" > "$tmp"
+      mv "$tmp" "$QUEUE"
+    fi
+  fi
+fi
+
 # --- reconcile the tickets this ticket was blocking --------------------------------------------
 # Only dependents that are *currently blocked* and that nothing holds. Three guards, and the
 # selection is deliberately not `blocked_by` alone: nothing clears `blocked_by` at close, so a
@@ -1127,7 +1383,7 @@ git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
 # Retry briefly: the other window may hold .git/index.lock mid-commit. Never remove that lock.
 n=0
 # shellcheck disable=SC2086
-until git -C "$DIR" commit -q -m "Close $ID [$TOKEN]" -m "$COAUTHOR" -- "$QUEUE" "$DONE" "$item" $RECONCILED_PATHS ${CHANGELOG:+"$CHANGELOG"} 2>/dev/null; do
+until git -C "$DIR" commit -q -m "Close $ID [$TOKEN]" -m "$COAUTHOR" -- "$QUEUE" "$DONE" "$item" ${EPIC_ITEM:+"$EPIC_ITEM"} $RECONCILED_PATHS ${CHANGELOG:+"$CHANGELOG"} 2>/dev/null; do
   n=$((n + 1))
   [ "$n" -lt 30 ] || {
     echo "could not commit the close (git busy) — the files are edited but uncommitted" >&2
@@ -1136,6 +1392,8 @@ until git -C "$DIR" commit -q -m "Close $ID [$TOKEN]" -m "$COAUTHOR" -- "$QUEUE"
 done
 
 echo "closed $ID — $title"
+[ -z "$EPIC" ] || if [ -n "$EPIC_CLOSES" ]; then echo "ticked $ID in $EPIC's Progress; its last open slice, so $EPIC is closed too"
+else echo "ticked $ID in $EPIC's Progress; its row now shows the next open slice"; fi
 [ -z "$AC_DIGEST_NOTE" ] || echo "$AC_DIGEST_NOTE"
 [ -z "$SCOPE_NOTE" ] || echo "$SCOPE_NOTE"
 [ -z "$FREED" ]   || echo "reconciled (no longer blocked):$FREED"

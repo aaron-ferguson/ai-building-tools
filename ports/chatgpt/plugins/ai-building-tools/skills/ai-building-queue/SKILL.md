@@ -79,7 +79,12 @@ Each of these is a plausible-looking change away, and the header no longer carri
   it once left four rows unavailable for a whole session.
 - **Something blocked by a non-ticket is not `blocked`.** If a person clears it the row is `waiting` with
   the question in its `## Waiting on` section; if an external event does, capture that event as a ticket
-  and name it in `blocked_by`. There is no third case — a `blocked` the column cannot derive is a
+  and name it in `blocked_by`. **The one third case is the double gate** (0271): a row gated on an
+  open ticket *and* a person is `blocked`, the ticket in `blocked_by` (which derives it), and carries
+  the person's gate now, as the full `## Waiting on` brief `templates/item.md` lays out, dormant until
+  the blockers close; `close` then frees it to `waiting`, and `./next` reads it as `waiting` if that
+  reconcile never ran. Not a claim-time FR telling `develop` to hand back: `./next` offers that row
+  and a session spends a claim learning it. Beyond that — a `blocked` the column cannot derive is a
   `blocked` nothing can ever clear.
 - **A `design` row keeps its rank.** The work is worth what it was worth; sinking it means rediscovering
   why it mattered later.
@@ -87,16 +92,18 @@ Each of these is a plausible-looking change away, and the header no longer carri
   ticket is a file they open anyway. **The `ID` resolves to `items/<id>-*.md` by glob**, so the path is
   not worth a column — it was the bulk of every row.
 
-**Use `./claim` and `./close` rather than hand-editing either**; the commit inside the lock is the
-point in both cases, and `CONCURRENCY.md`'s *A claim must be durable the moment it is made* and
-*The five scripts* are why.
+**Every backlog write is a script call, never a hand edit** — `./capture`, `./rank`, `./withdraw`,
+`./park`, `./drain`, `./claim`, `./close`; the commit inside the lock is the point, and
+`CONCURRENCY.md`'s *A claim must be durable the moment it is made* and *The five scripts* are why.
 
 ---
 
 ## Step 0 — Locate or create the backlog
 
 Find `.tickets/` at the project root, or a legacy backlog (`references/CONCURRENCY.md`, *Where the backlog lives*), which you use where it is rather than scaffolding beside it. If neither exists, scaffold `.tickets/` by copying every template
-above (`chmod +x` `next`, `claim`, `close`, `handoff` and `reopen`), creating `items/`, and filling `config.yml` from what the repo
+above (`chmod +x` every executable), writing `* text eol=lf` to the backlog's `.gitattributes` (a Windows
+checkout otherwise gives the scripts CRLF endings, which `sh` cannot run; add it to a backlog that
+lacks it), creating `items/`, and filling `config.yml` from what the repo
 actually uses — read `package.json` scripts (or `Makefile`, `pyproject.toml`) for the real
 test/lint/typecheck commands rather than guessing. Leave `tracker:`, `cost_tracking:` and
 `external_feedback:` out unless the project's instruction profile wires one in or the user asks
@@ -112,6 +119,18 @@ measured 582 lines behind, re-synced, and behind again the same day when an upst
 script it did not have. A version line would be a second thing to keep true, and the release chain
 already learned the harder half of this — a reported success can extract nothing, and only a
 byte-level comparison catches it. Re-copy whatever is absent or differs, `chmod +x`, commit.
+**A difference has a direction, and the bytes do not show it**: where the backlog holds a script the
+install's `templates/` lacks, the install is the older side — re-copy nothing and report the stale
+install, or the re-sync downgrades every newer script. **Read the source with `cat <src> > <dest>`,
+not `cp <src> <dest>`**: an unattended harness can refuse a `cp` whose source is the plugin cache as a
+sensitive path, and the re-sync stalls on a prompt nobody answers.
+
+**Check the branch before you re-copy** (0257). The current scripts refuse a write when `HEAD` is
+detached, or when the shared branch (`shared_branch:`, then `origin/HEAD`, then `main`) carries
+backlog commits `HEAD` lacks: `git rev-list --count HEAD..<ref> -- <backlog dir>` above 0 for its
+local or `origin/` ref (`CONCURRENCY.md`, *The backlog is written on one branch*). Run that check
+first. Where it would refuse, re-copy nothing and escalate, naming the current branch and the shared
+one: a re-sync that refuses the next `./claim` breaks a sprint mid-run. Where it accepts, re-copy.
 
 **Which files that covers, and which it must never touch.** The executables and `item.md` belong to
 the plugin and are replaced whenever they differ. `config.yml`, `QUEUE.md`, `DONE.md`, `FINDINGS.md`
@@ -133,14 +152,19 @@ report the missing wiring and stop. A backlog whose tickets cite no standard can
 | describes a bug / feature / annoyance | **Add** (Step 2) |
 | "what's next", "show the queue" | `./next <stage>`, print it, stop |
 | "move X up", "do Y first", "reprioritise" | **Rerank** (Step 4) |
-| "X is blocked on Y" | Record `blocked_by:` in the item file; set the column to `blocked` **because** that derives it, never as a judgement of your own |
+| "X is blocked on Y" | Record `blocked_by:` in the item file; set the column to `blocked` **because** that derives it, never as a judgement of your own. Blocked on Y **and** a person: the double gate (0271) — `blocked` as above, plus the person's `## Waiting on` brief written now |
 | "X needs an answer from someone" | Set `status: waiting` **and write the `## Waiting on` section** — the decision brief `templates/item.md` lays out, which `./handoff … waiting` refuses incomplete. A `waiting` row with no such section is a defect `./next --waiting` reports, being indistinguishable from a forgotten one |
 | "sweep the findings", "import the reported feedback" | **Surface parked work** (Step 5) |
 | a ticket sits at `next: queue` — bare `/queue`, or an ID | **Re-specify** it (Step 2), then **skip Step 3**: it already has a rank and keeps it |
+| a ticket at `next: queue` whose Notes carry an unresolved `### Sibling consequences` (`design` Step 4) | Per entry: re-read the sibling against the source, since the entry is a cached claim; check the proposal against the other open tickets and their ACs, not only that sibling; then one of — **(a)** `./claim <id>`, amend, write `ac_digest:` from `./next --ac-digest <id>`, `./handoff <id> <token> <stage>` (a held sibling: wait for its release first); **(b)** a `done` sibling: `./reopen <id> <rank> "<reason>"`, `./claim <id>`, amend, write the stamp as in (a), `./handoff <id> <token> develop`, naming the reopen as intentional rework in both items' Notes; **(c)** it does not serve the outcome or conflicts with another ticket: restore an `## Open design question` naming the conflict in the held item. Mark each entry `resolved <date> queue <token>: <a\|b\|c and the commit>`, or "still needs" where unreached; then `./handoff <id> <token> develop`, or `design` if any entry took (c). The rule is `CONCURRENCY.md`, *A stage writes only the ticket it holds* |
 | "add an FR to X", "this ticket also needs Y" | **Amend** an already-specified ticket (Step 2) |
+| a new slice of an outcome (0243) | `./capture` a draft with `parent: "<epic>"` and no position: it gets a `## Progress` line, no row. Edit the epic itself under `./claim <epic>`; fold a sibling consequence into the child by id |
+| an open single-file sliced item, or a child holding slices | `./capture --split <id>` while nothing is held. On a child it works too: its later slices become sibling children under the same parent, never grandchildren, and a rowless legacy parent gets its row |
+| a ticket at `next: queue` whose Notes carry an unresolved `split requested:` line (develop or design, 0256) | On a child: `./capture --split <id>` with the row unheld, attended or not, since every AC keeps its pre-split digest or the script refuses. Then `./claim <id>`, mark the line `resolved <date> queue <token>: split into <ids>`, and `./handoff <id> <token> develop`. If `--split` refuses, write no piece by hand: `status: waiting` with a `## Waiting on` brief naming the refusal, and in a sprint dispatch report it in `escalation`. On an item with no `parent:` it is a parent split, the person's: the same waiting treatment, never `--split` |
 | "fold X and Y into Z", several tickets serving one outcome | **Merge** them into one outcome ticket — see below |
 | "drop X", "we're not doing X after all" | **Withdraw** it — see below. The work goes; the id never does |
 | "re-verify X", "that close can't be trusted" — a `done` ticket | `./reopen <id> <top\|above:<row-id>> "<reason>"`. You pass the rank and the reason; it moves the row back from `DONE.md`, sets `next: verify`, unticks the ACs, keeps `## QA evidence`, re-blocks dependents and commits. Never by hand (`ecc6a60` did, and is what it replaces) |
+| the user overturns the decision on an open ticket at `next: verify` | `./claim <id>`; a dated *Notes & decisions* line naming what was overturned; an `## Open design question` stating it again, for `design` Step 1 to read; then `./handoff <id> <token> design`. If `./claim` refuses — a verify pass holds the row — stop and report: wait for its release (`CONCURRENCY.md`, *A stage writes only the ticket it holds*), never write the row unheld. Not `./reopen`, whose target is always `verify` |
 
 Adding is the default when the intent is ambiguous — but only where there is something to capture. A
 bare invocation with nothing new to record is the **re-specify** case, not an Add: `next: queue` is the
@@ -156,7 +180,18 @@ change, and neither is optional:
   set and the work is worth what it was worth. **Un-tick every AC the re-specification touches**: a
   tick is evidence about the contract as it then stood, and a ticket returning with ACs still green
   from a pass against the *old* contract is how `verify`, which closes on ticked ACs, closes over a
-  real regression.
+  real regression. **A re-specify repairs or narrows. Unattended, it writes a repair, and a narrowing
+  only when the person has already made it explicitly and dated it in the item.** It **repairs** when it corrects a contradictory, unmeetable or drifted statement of an outcome the
+  ticket keeps — a wrong path, a fixture that cannot reproduce the case, two ACs that contradict,
+  figures that cannot discriminate — and records one line in *Notes & decisions* saying what was
+  corrected. It **narrows** when it removes an AC, weakens what an AC's outcome asserts, or moves an
+  FR's scope to *Out of scope*. **A narrowing the person has already made explicitly in the item** (a
+  dated acceptance in *Notes & decisions* or an answered `## Waiting on`) **is written even when no
+  person is in the session**: the AC rewritten to what was observed, the accepted remainder moved to
+  *Out of scope* citing that dated acceptance (0267). A narrowing nobody has made yet, in a session
+  with no person in it (a sprint's `claude -p` dispatch), is not written: set `status: waiting`, leave
+  `next: queue`, write `## Waiting on` naming the AC and the narrowing a person must choose between,
+  and report the same sentence in the outcome's `escalation`.
 - **Amend** (a new FR on an unclaimed, fully-specified ticket): widening the scope invalidates whatever
   was sized *against* the old scope, so re-check **`size`, the ACs, the QA plan's named checks and
   *Out of scope*** against the new shape, and record the reason in *Notes & decisions*. That re-check
@@ -168,8 +203,9 @@ change, and neither is optional:
   (`CONCURRENCY.md`, *A stage writes only the ticket it holds*).
 
 **Every path that writes or edits criteria — Add, Re-specify, Amend — ends the same way:**
-write `ac_digest:` from `./next --ac-digest <id>` into the frontmatter, in the same commit as the
-criteria. It is the author's stamp: `--drift` and `close` refuse criteria that no longer match it,
+`ac_digest:` stamped in the same commit as the criteria. `./capture` stamps an Add; `./capture
+--restamp <id>` stamps and commits an unclaimed item's edits; on a row you hold through `./claim`,
+write `ac_digest:` from `./next --ac-digest <id>` before `./handoff`; it prints the whole line, key included, so it replaces the item's `ac_digest:` line rather than following the key. It is the author's stamp: `--drift` and `close` refuse criteria that no longer match it,
 which is what stops a later stage rewriting the contract it is held to (0195).
 
 ### Withdrawing a ticket — the work goes, the id is burned
@@ -186,8 +222,8 @@ ticket rather than to none, so it has two rules and neither is optional:
   it is also what actually burns the number: ids are minted as `max(items on disk) + 1`, so the
   counter alone cannot hold a gap the disk has re-opened.
 
-Then remove the row from `QUEUE.md`, under the lock and committed in the same turn, like every
-other backlog write.
+**`./withdraw <id> "<reason>" [--into <absorbing-id>]` writes both**, removes the row, re-points
+every open `blocked_by:` naming the id, and commits; it refuses a claimed item.
 
 Neither rule was written down until 0105, and `3b72d38` broke both at once — it deleted the item
 file *and* decremented the counter, queueing up a reissue of an id two guards already cited.
@@ -195,10 +231,10 @@ file *and* decremented the counter, queueing up a reissue of an id two guards al
 ### Merging tickets into one outcome
 
 Absorbing tickets into one outcome ticket: amend the absorbing ticket (above), carrying each one's
-work as an FR and its ACs where they still hold, and **quote any user-reported evidence verbatim** in
+work as an FR and its ACs where they still hold, its NFR rows in the template's current shape (a row
+written before the *How it would red* column needs that cell, or `tests/item-nfr-red.test.sh` reds), and **quote any user-reported evidence verbatim** in
 its Problem — a paraphrase loses the evidence. Then withdraw each absorbed ticket per *Withdrawing a
-ticket*, its dated line pointing at the FR that now carries it; **re-point every `blocked_by:` naming a
-withdrawn id** to the absorbing one; and burn the ids. Record the merge in the absorbing ticket's
+ticket* with `--into <absorbing-id>`, its reason pointing at the FR that now carries it. Record the merge in the absorbing ticket's
 *Notes & decisions*. Worked example: `0231`'s second amendment (0212, 0220, 0226, 0071).
 
 Read-only operations don't need the conventions resolved; anything that writes a ticket does.
@@ -212,27 +248,25 @@ downstream reads it.
 
 **Amend first: before minting, ask which open ticket's outcome this serves.** Search the open
 tickets' outcomes; where one is served, **Amend** it (Step 1) rather than minting. Mint only for work
-with an outcome of its own, and record in *Notes & decisions* which test you applied. A new ticket
+with an outcome of its own, and record in *Notes & decisions* which test you applied. **A served row
+inside a confirmed sprint scope is amended only with the person's say**, since amending it widens the
+sprint silently; otherwise mint a sibling that cross-references it (2026-12-09). A new ticket
 states its outcome first and is one outcome ticket even across many sessions: give it ordered slices
 in `## Progress` (`templates/item.md`), each about one develop session's work, folding adjacent small
 slices that touch the same files into one, and split off a ticket only where a part has an outcome
 of its own (`product-definition-conventions.md` → "Slice Vertically and Thinly").
+**A slice line names an AC only when every clause of it can be true at the end of that slice**; an AC
+with a clause only a later slice makes true is named on that later slice (0263).
+**Write no FR directing another stage to write an item it will not hold.** Work that must land in
+another item is an Amend you perform yourself, or, found by `design`, a *Sibling consequences* entry.
 
-**Claim an ID under the lock** — reading `next_id`, using it, and writing back the increment unlocked is
-how two parallel runs both take 29. Release in the same turn; the item file, ranking and the row are all
-unlocked.
-
-**Mint from the disk, not from the counter: the id is `max(items on disk) + 1`, and `next_id` is then
-corrected to match.** The counter is a cache and it drifts — a session found it reading `94` against an
-`items/` already holding `0094`, `0095` and `0096`, and the collision it predicted happened in the very
-next run: a new ticket was written as `0094-…`, alongside the closed `0094-…`, and **committed** before
-anyone noticed. A lock does not fix this, because the counter was not racing anyone; it was simply
-stale. Nor does the older instruction to "confirm no `items/<id>-*.md` exists" — that is a check on the
-number rather than on the write, it reads as satisfied by a listing taken a moment ago for another
-purpose, and it fails open: nothing about writing the file, committing it, or editing `QUEUE.md`
-refuses when the id is taken. Deriving from the disk makes the failure unreachable instead. The cleanup
-is the expensive part if you get it wrong — the queue and `DONE.md` disambiguate by title, but every
-cross-reference in prose ("item 0094") is ambiguous across the repo's whole history until renumbered.
+**Write the ticket as a draft from `templates/item.md` (`id: "NNNN"`), then `./capture <draft>
+<top|above:<row-id>|below:<row-id>> --ranking <file>`** — one call. It mints the id under the lock
+**from the disk, not from the counter: the id is `max(items on disk) + 1`, and `next_id` is then
+corrected to match**, writes the item, stamps `ac_digest:`, inserts the row at your rank, appends your
+ranking reasoning, commits, and prints the id last. Never mint by hand: a stale counter once reissued
+`0094` beside the closed `0094-…`, committed before anyone noticed, and every prose "item 0094" stayed
+ambiguous until renumbered.
 
 **Write the Problem section from evidence, not paraphrase.** A repro, error text, a screenshot path goes
 in verbatim; details living only in this conversation are lost the moment it ends.
@@ -250,6 +284,11 @@ scripts that actually implement ownership — so closing it as written would hav
 describing the new protocol and the code still running the old one, the exact defect it existed to
 remove. Where an FR describes a rule, ask what executes it, and give that its own FR.
 
+**A constraint that states a rule and then a list says which is the contract**: either the list is
+examples and the rule governs every site, or the list is every site and the ticket names the grep
+that found them. Left open, the build covers the list only: two sites a rule-plus-list missed
+surfaced across five `verify` rounds (0262).
+
 **Fill the NFR table by elimination, not by default.** Read the conventions core's index first — it names
 which file governs each dimension and when it is triggered — then decide row by row whether it applies to
 *this* change. Mandatory triggers, the ones most often missed: auth, credentials, data visibility or
@@ -258,7 +297,8 @@ a model → **Privacy**; user-facing UI → **Accessibility**; schema change or 
 real users already on this path → **Progressive delivery**.
 
 For each row you keep, write **what this ticket must satisfy** and cite the governing convention by bare
-filename; read that file if you are not certain what it requires, because the row must be a commitment
+filename — one that exists under the resolved conventions directory, since nothing later checks it
+and a `verify` pass handed a name that resolves to nothing has to guess the rule; read that file if you are not certain what it requires, because the row must be a commitment
 rather than a guess. Delete rows that don't apply — a table of nine "N/A"s trains everyone to skip the
 table. **Never restate a convention's rules inside a ticket**: the ticket says what *this change* must
 do, the convention says what the rule *is*, and a copy drifts the first time either is edited, after
@@ -305,7 +345,12 @@ matches nothing, and it reads as the text being absent rather than split across 
 one line, or anchor on a line you have just read.
 
 **Write `qa_manual:` where some ACs can be observed by no runner** — a physical device, a person's eye
-— naming which ACs, on what surface and who: `AC1-AC3 — iPhone Safari, the author`. It does not replace
+— naming which ACs, on what surface and who: `AC1-AC3 — iPhone Safari on the branch preview, the
+author`. **The surface names the environment the check runs in (branch preview, staging or
+production), and it is the one the AC's Given names** (0267). **An AC discharged
+only by an action reserved to a person — a push, a deploy, a release — goes there too, naming that
+person, or is phrased so a stage that may take the action owns it**; a consumer's AC needing CI on a
+pushed branch was dischargeable by neither develop nor verify (0263). It does not replace
 `qa_level`, which keeps naming the runner for the scripted half; a split ticket carries both, and a
 split is the common case. **Do not reach for a `device` level instead**: a level names a command, and
 one resolving to none leaves the *scripted* ACs unrun — the same defect mirrored. Measured on a ticket
@@ -320,7 +365,12 @@ light tier: the session that built the ticket closes it, paying no second sessio
 worth about **−26%** against the measured cost per ticket (`docs/decisions/003-who-may-close-a-ticket.md`).
 
 **Write `close_by: develop` only where every acceptance criterion is discharged by a committed
-automated assertion, named on the AC line, which the build session will prove red before green.** No
+automated assertion, named on the AC line, which the build session will prove red before green.**
+**A citation sits in one of two places, one owner each** (0270): on the criterion's own text, which
+`ac_digest` covers, where `queue` cites a guard whose path it knows at capture; or on column-0
+``Guard: `path` `` lines directly under the criterion's last line, no blank line between, which the
+digest excludes, where the build session cites the guard it wrote or named — never by editing the
+criterion, which moves the digest and is refused as drift. No
 criterion whose verdict is a reading, a judgement or an eyeball — this is the *"name what would make
 each AC red"* rule promoted from advice to a precondition, and `close` enforces it mechanically:
 a criterion citing no committed guard refuses the close by name. **The path has to name an
@@ -349,6 +399,9 @@ a red it cannot fix and a scope it must not grow. Write that as the observation 
 X, whose fix is ticket NNNN"). **State any size or budget target absolutely** — bytes, a count, a
 ceiling — never as a percentage of a baseline a sibling ticket in the same project is still moving: two
 independently-written targets over a shifting baseline leave the second one unclosable.
+**An AC on one step of a chained gate names that step's own command**, never the whole gate: "`npm
+run test:all` exits 0" ties this ticket's close to every other ticket's red, since a `&&` chain stops
+at the first. Name the step, and guard that the gate still runs it with a unit check.
 
 **Pin a declared success threshold in a test**, so moving it is a visible diff rather than a quiet
 edit — `develop` iterates toward it and never edits it (quantum-catan 0008). **And before writing a
@@ -520,14 +573,13 @@ Stop at the first one that separates them; do not average them.
 Compare the new ticket against row 1. If it doesn't beat row 1, walk down to the first row it beats and
 insert above that. **Insert; do not re-sort** — rows you aren't comparing against stay where they are.
 
-**Insert with a single `Edit`**, matching the row you're going above and replacing it with your new row
-followed by it (`CONCURRENCY.md`, *Never rewrite `QUEUE.md` by hand* and *Re-read immediately before you
-write*). If the `Edit` fails the queue moved under you — re-read, re-check the placement, edit again;
-never widen the match to force it through.
+**The placement is `./capture`'s position argument**, never an `Edit` to `QUEUE.md` (`CONCURRENCY.md`,
+*Never rewrite `QUEUE.md` by hand*); a refused anchor means the queue moved under you — re-read and
+re-check the placement.
 
 Then re-read rows 1–3: if the new ticket makes the existing row 1 look wrong, that's real information, so
-say so and propose the rerank. **Write the reasoning into `RANKING.md`** — the pared table cannot carry
-it, and a re-rank a month from now is an argument from nothing without it.
+say so and propose the rerank. **The reasoning goes to `RANKING.md` through `--ranking`** — the pared
+table cannot carry it, and a re-rank a month from now is an argument from nothing without it.
 
 If you cannot justify the placement in one sentence, the problem statement is too vague to rank. Sharpen
 it first.
@@ -545,9 +597,9 @@ disagrees they will say so, which is cheaper than a question every time.
 Move whole rows. There is nothing to renumber — line order is the rank. Never add a priority field to
 resolve a tie; the tie is resolved by which line is higher.
 
-A move is two single-line edits — delete from where it was, insert where it goes — each preceded by a
-fresh read. Do not reorder a row that is `in-progress` under a token you did not mint: another session
-is working it, and its rank is no longer the interesting fact about it. Record why in `RANKING.md`.
+A move is `./rank <id> <top|above:<row-id>|below:<row-id>> --ranking <file>`, which moves that one
+line, appends why to `RANKING.md` and commits. It refuses a row `in-progress` under any token: another
+session is working it, and its rank is no longer the interesting fact about it.
 
 ---
 
@@ -600,8 +652,10 @@ a missing test file that now exists, and a click-swallowing bug whose cause a la
 `develop` Step 2 has the right instrument and it applies here unchanged — **grep the symbol the entry
 names, not just `DONE.md`**, because a fix that landed outside the lifecycle leaves no row behind.
 
-**Remove only the entries you processed, and commit in the same turn**, by pathspec. Leaving a processed
-entry is re-read by the next sweep; removing an unprocessed one loses `retro`'s half.
+**Remove only the entries you processed, each with `./drain <date> removed`**, which commits it.
+Leaving a processed entry is re-read by the next sweep; removing an unprocessed one loses `retro`'s half.
+**Enumerate the entries with `./next --findings-list`**, never the header's pattern by hand: the
+header's fenced example matches that pattern, and `./drain` acts only on an entry the listing names.
 
 **Where a ticket was bundled from several entries, the removal list comes from the ticket's FRs, and
 never the cluster that produced it.** A cluster is how you got there; the FRs are what the row
@@ -615,13 +669,14 @@ no FR covers is not swept, whatever the bundle was called.
 disposition, and without it a sweep has only two bad options: a new row that splits one decision
 across two, or a `next: queue` stub that `develop` must refuse. Instead — **name the row**, append
 **one dated line to its *Notes & decisions*** saying what this entry establishes, and mark the entry
-`[->NNNN]` with that row's id. **It is not a new row** and not a stub. Remove the entry only if it
+`[->NNNN]` with `./drain <date> marked:NNNN`. **It is not a new row** and not a stub. Remove the entry only if it
 holds no lesson half; if it holds one, the marker hands it to `retro` exactly as above.
 
 **For an entry that is *both* work and lesson, annotate it in place rather than choosing.** Deleting it
 loses `retro`'s half; leaving it untouched makes the next sweep pay to read it again, which on a large
 buffer is the dominant cost. Neither is acceptable, so **mark it with the head token the buffer's own
-header specifies** — `- 2026-09-05 [->0108] — **what happened.**` — and hand the entry to `retro`.
+header specifies**, through `./drain` as above — `- 2026-09-05 [->0108] — **what happened.**` — and
+hand the entry to `retro`.
 The token goes immediately after the date, so a large buffer partitions with one `grep` on `\[->`
 and both entry shapes still count. Trailing prose was tried in practice and bought the next sweeper
 nothing: partitioning the file still meant reading every entry to its end.
@@ -632,6 +687,9 @@ and removes it, whether or not it writes anything new (`retro` Step 4). So the m
 established — the row the work became — and never that the entry is finished with. Earlier wording
 asked the next sweeper not to re-file it, which read as *leave it alone* and left eight entries sitting
 in the buffer through two sweeps because no outcome existed for *"the row already carries the lesson"*.
+**A marker naming a row now in `DONE.md` is read as unmarked.** Its row closed without the work
+half being discharged, or the entry would have left with it; nothing at close checks the buffer, so
+the marker is the only trace of work no open row carries.
 
 ### The external source (opt-in)
 
@@ -645,24 +703,20 @@ provide, the de-duplication log and the field mapping.
 
 ## Step 6 — Commit the backlog, and only the backlog
 
-`queue` writes backlog files and never source, so **every path in its commit is under
-`.tickets/`** — enforced by what you stage, not by what you believe you edited:
+`queue` writes backlog files and never source. **The scripts commit their own paths**; what is still
+written by hand — a `blocked_by:` or `## Waiting on` edit, a *Notes & decisions* line on an unheld item
+— commits only paths under `.tickets/`, by pathspec, under the lock (`CONCURRENCY.md`, *Lock every write
+to the backlog directory*):
 
 ```bash
-git add -N .tickets/items/0007-*.md          # a file git does not know yet
-git commit -m "Capture 0007: <title>" -m "Co-Authored-By: <model> <noreply@anthropic.com>" -- \
-  .tickets/QUEUE.md .tickets/items/0007-*.md .tickets/config.yml
+git commit -m "Block 0007 on 0009" -m "Co-Authored-By: <model> <noreply@anthropic.com>" -- \
+  .tickets/QUEUE.md .tickets/items/0007-*.md
 ```
 
-**The `git add -N` is not optional**: the item file is the one capture just wrote, and a pathspec
-naming a path git has never seen fails the *whole* commit — queue rows included — with *"did not match
-any file(s) known to git"* (`CONCURRENCY.md`, *The git index is shared*). The retry happens while the
-lock is held and `QUEUE.md` is dirty, which is the worst moment to be improvising.
-
 The `--` and the explicit paths are the whole safety feature; **`git add` then a bare `git commit` is not
-a substitute** (`CONCURRENCY.md`, *The git index is shared*). It matters most here because capture
-usually runs in the window that is *not* developing, so the other window's half-finished work is in the
-same tree and frequently the same index.
+a substitute** (`CONCURRENCY.md`, *The git index is shared*): `queue` usually runs in the window that is
+*not* developing, so the other window's half-finished work is in the same tree and frequently the same
+index.
 
 Source paths already staged when you arrive are the other window's: `git restore --staged <path>` takes
 them out of *your* commit without touching their working tree. Never `git stash` to tidy.
@@ -678,10 +732,13 @@ Triggers: **a template or skill step that had no correct answer for your case**,
 behaved unexpectedly, a scaffolding step you had to invent.
 
 **An explicit "nothing surprised me" is a complete result** — never manufacture one, since an invented
-entry is paid for by every later session. **Commit it in the same turn you write it, by pathspec**;
-uncommitted it is one `git stash` from gone. Anything whose home is obvious goes there instead.
-**The append takes the backlog lock**, being a write inside the backlog directory
+entry is paid for by every later session. Anything whose home is obvious goes there instead.
+**Park it with `./park "<entry>" [--repo <checkout>]`, never by hand.**
+The append takes the backlog lock inside the script and is committed by pathspec in the same call
 (`CONCURRENCY.md`, *Lock every write to the backlog directory*).
+**Where a commit lands in a public repo that ships a privacy guard, run it there before you report**
+— this plugin's repo ships `tests/measurement.test.sh`, which exits non-zero naming each tracked file
+holding a home path; `./park` screens only the entry it writes (0118).
 
 **Route it by subject, not by where you are standing** — a finding about a skill, a reference file, a
 backlog script or a convention belongs in that repo's buffer, not this project's. The destinations, how

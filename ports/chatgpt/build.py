@@ -24,7 +24,7 @@ def replace_once(text, old, new):
 def package_files():
     workflow = (QUEUE / "SKILL.md").read_text()
     _, _, body = workflow.split("---\n", 2)
-    body = replace_once(body, "# /queue", "# Queue engineering work\n\n" + PREFLIGHT)
+    body = replace_once(body, "# /ai-building-tools:queue", "# Queue engineering work\n\n" + PREFLIGHT)
     body = body.replace("plugin root", "skill directory")
     body = replace_once(body, "project's `CLAUDE.md` profile", "project's instruction profile")
     header = (
