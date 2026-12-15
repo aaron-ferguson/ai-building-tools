@@ -53,3 +53,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
+- 2026-12-15 — sprint supervisor (run-20261215T072540Z): a hand-written auto-dispatch helper re-dispatched develop straight after a verify FAIL without the bounce detail pointer (Step 3); caught and the session ended pre-claim. Supervisor turns ran 4.7/cycle vs budget 3 partly from re-arming waiters on mistyped PIDs read by eye from dispatch output. Consider shipping a sprint dispatch/cycle helper that reads the pidfile and refuses auto-dispatch on a fail/blocked outcome.
