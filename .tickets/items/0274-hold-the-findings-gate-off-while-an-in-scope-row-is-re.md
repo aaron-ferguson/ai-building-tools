@@ -68,3 +68,4 @@ dispatched — reads as finished scope, so a crossed gate fires instead of defer
 - 2026-12-13 — retro: **filed** from `.tickets/FINDINGS.md` (2026-12-12, Traitors-and-Allies sprint).
   Filed, not held: observed in a consuming project. A rule that exists (sprint Step 6) and did not fire,
   because the script disagrees with it — so the fix is the script, not more prose.
+- 2026-12-15 — Absorbed by retro: recurred in a consuming project's sprint (run-20261213T080633Z, 2026-12-14) — `next --drive` printed the `NOTE … dispatching queue to repair the contract` line for an in-scope row at `next: queue, ready`, then `DISPATCH retro, then queue` with exit 5. Same shape as this row's Problem; expected exit 0 `DISPATCH queue <id>`.
