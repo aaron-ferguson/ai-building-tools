@@ -18,6 +18,11 @@ the release session, because only a whole-release view can say it.
 - queue runs Step 5's still-true check on every FR taken from a finding, amended or minted, and retro runs it before filing a row (retro 2026-12-15).
 - verify checks that a worktree's `node_modules` link resolves to the checkout's before the first run, and treats a reused e2e server as shared between worktrees when mutating (retro 2026-12-15).
 - prototype names `references/PROTOTYPE-ARTIFACT.md` as sitting at the plugin root (retro 2026-12-15).
+- sprint's stage prompts point at where a fact is recorded instead of restating it: a person's device reply is quoted clause by clause or not at all, a baseline SHA is read at dispatch, and no prompt offers a route the stage's own skill decides (retro 2026-12-22).
+- sprint never skips the full gate in silence: with `commands.full_gate` absent the checklist's first line says so and blocks the push to `main`; and the release checklist adds a line for each change the run's diff ships by its own step, such as a schema migration (retro 2026-12-22).
+- verify resumes an answered `waiting` row with `./reopen <id> --resume verify` before claiming, as design already did (retro 2026-12-22).
+- verify probes a port with `curl` rather than `ss`, runs mutation batches on a free port with reuse off, and records a deferred slice clause already seen falling short as owed against the AC's text (retro 2026-12-22).
+- design reads the FRs queue wrote against the item's verbatim problem statement, not only against the open question (retro 2026-12-22).
 
 ## 0.9.64 — 2026-12-14
 

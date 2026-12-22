@@ -58,7 +58,8 @@ the answered part as the decision (FRs, ACs, `ac_digest:`) and re-briefs only th
 Then read its **Open design question** section. That is the contract — answer *that*, not a broader topic
 you find more interesting. **A row with no such section** — 0180 arrived with its open decisions
 filed as undecided FRs — takes those FRs as the question; name them in the decision, so the answer
-is checkable against something written.
+is checkable against something written. Read queued FRs against the verbatim problem too: one put a
+save with the host that the quote gave the players (0117).
 
 Ad-hoc: take the question as asked. An ad-hoc question takes no claim — there is no row to hold.
 

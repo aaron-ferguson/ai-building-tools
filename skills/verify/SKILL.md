@@ -74,6 +74,10 @@ built yet; a `design` row has no acceptance criteria, so a verdict would be issu
 invented; a `queue` row is not specified enough for any stage. Checking one anyway means QA-ing work
 another session is mid-way through, where a red means "unfinished" and looks like "broken".
 
+**A `verify` row at `waiting` whose person has answered is resumed with `./reopen <id> --resume
+verify` first**, as `design` Step 1 says of its own: `./claim` refuses a `waiting` row, and the
+by-hand status flip a pass reached for instead (2026-12-18) is a write `CONCURRENCY.md` forbids.
+
 No backlog ticket at all: verify against whatever the user stated as the goal, saying explicitly that
 an unwritten contract is weaker. Nothing is closed on that path.
 
@@ -268,6 +272,11 @@ goes red, then restore it.
 an e2e `webServer` serves the mutant mid-run. Stop it first, or mutate in a second worktree. **A
 second worktree isolates files, not a port**: under `reuseExistingServer`, the mutant tree's e2e run
 reuses the server the first run left up, serves the unmutated tree, and every mutation reads green.
+**Probe the port by asking it, not by listing sockets**: `ss` and `netstat` are absent from some
+images, where `ss -ltn | grep :8000 || echo free` printed `free` over a live server and a whole batch
+read green against the wrong tree (2026-12-20). `curl -s -o /dev/null -w '%{http_code}'
+http://localhost:<port>/` answering anything but `000` means taken. Run a mutation batch on a port
+nothing else holds, with reuse off.
 
 **Mutate only what is committed.** `git checkout -- <path>` restores that file to `HEAD` — not to the
 state you found it in — so running it over a fix you have not yet committed **deletes the fix**,
@@ -439,7 +448,10 @@ earlier pass mutated the right behaviour and saw it go red.
 arrives with `slice:` naming the last slice of the leg `develop` handed you (`templates/item.md`).
 Check **that leg's ACs literally, plus the whole suite**, and tick no AC. **A clause only a later
 slice can make true is deferred to the closing verify** and recorded in *Notes & decisions*: the leg
-neither fails on it nor ticks it. A pass hands back with
+neither fails on it nor ticks it. **A deferred clause a leg already observes falling short of the
+AC's own text is recorded as owed against that text**, with the observed figure — never explained in
+QA evidence: one leg did, and the closing verify had to FAIL on it a develop and an e2e round later
+(2026-12-19). A pass hands back with
 `./handoff <id> <token> develop --slice S<n>`, S<n> equal to `slice:`, which ticks the leg's slices;
 report `pass` with `next: develop`. A fail hands back without `--slice`, unchanged, ticking nothing.
 **The leg holding the last slice is the closing verify, and it checks every AC**, since an earlier

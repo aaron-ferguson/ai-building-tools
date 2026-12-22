@@ -613,6 +613,17 @@ Every flag earns its place, and two of them are load-bearing in a way that is no
   named from it** (Step 4), so the develop is pointed at the diagnosis rather than rediscovering it.
   **It names the pointer as the spec and does not summarise the verdict**: a re-develop prompt that
   restated a FAIL listing four gaps as "two AC11 clauses have no guard" built two of them.
+- **Every stage prompt points at where a fact is recorded and restates none of it.** The bounce
+  rule above is one case of a general failure, seen five times in one using project's run
+  (2026-12-20 – 21): a person's device reply that answered one clause of four relayed as "observed
+  AC<n> passing", twice; a baseline "green at HEAD" naming a SHA ~217 commits old; a release stage
+  ("hand it to `develop`") the design skill had to overrule for a sibling consequence; a split
+  route ("hand off for `queue` to split it") the design skill forbids on an outcome; a "record it as
+  a recommendation" path the design skill does not have. So a person's observation is quoted from
+  the item section that records it, clause by clause against the AC's outcomes, or not at all; a
+  SHA is read with `git rev-parse HEAD` at dispatch; and the release stage, a split or any other
+  route the stage's own skill decides is left to that skill, never offered. A stage that trusts the
+  prompt over the item closes on a report nobody gave.
   A bounce's `queue` prompt carries the same two, names the work as a re-specify of `<id>` that
   repairs the failed criteria and returns the row to `develop`. Where only a narrowing would make them
   meetable, it says the session writes that narrowing if the person has already made it explicitly
@@ -883,7 +894,11 @@ gate read low.
 `commands.full_gate` and the run closed at least one ticket, dispatch exactly one ticketless `verify`
 — `/ai-building-tools:verify full-gate <sha>`, the work branch's head SHA — after the last scope
 ticket and before the tail, or before stopping when no tail is due. Never one per ticket, and none
-with the key absent or nothing closed. It runs the gate once in a worktree at that SHA and returns
+with the key absent or nothing closed. **The key absent is never a silent skip**: the checklist's
+first line reads `full gate: not run — commands.full_gate absent from config.yml`, outstanding, and
+the push to `main` blocked on it. `config.yml` is project-owned, so `queue` Step 0's re-sync never
+adds the key, and a run that skipped it without a word reached RUN COMPLETE and handed the person a
+suite the project already required (a using project, 2026-12-19). It runs the gate once in a worktree at that SHA and returns
 `stage: verify` with an empty `tickets` array. **A red reopens nothing**: each ticket closed on its
 own evidence at its own level, which no later run discharges (verify Step 2). Write the red as an
 escalation naming the SHA and the failing specs; the release checklist marks the push to `main`
@@ -957,7 +972,11 @@ and the age limit silently measures one sprint short.
 and the queue sweep's edits committed, then stop. **No gated push, no version bump, no install, no restart, and no further
 stage** — report every remaining step of the chain `retro`'s durability step names, each marked
 done or outstanding, so no step can go silently missing. Where the full gate ran, its line comes
-first: green with its SHA, or red and the push to `main` blocked on it. A chain reported as a sentence is a chain
+first: green with its SHA, or red and the push to `main` blocked on it. **Derive the rest from the
+run's diff as well as from its escalations**: a change that ships by its own step and not by the
+push — a schema migration, above all — is a line of its own, done or outstanding per environment. A
+run that added a migration listed only what stages escalated, and the preview then showed every
+screen the new schema's "being updated" banner (a using project, 2026-12-16). A chain reported as a sentence is a chain
 with a step missing; the installed copy diverging from source at the same version number is exactly
 what a prose summary hides.
 
