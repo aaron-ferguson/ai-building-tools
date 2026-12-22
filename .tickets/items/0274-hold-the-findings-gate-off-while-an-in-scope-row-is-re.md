@@ -69,3 +69,9 @@ dispatched — reads as finished scope, so a crossed gate fires instead of defer
   Filed, not held: observed in a consuming project. A rule that exists (sprint Step 6) and did not fire,
   because the script disagrees with it — so the fix is the script, not more prose.
 - 2026-12-15 — Absorbed by retro: recurred in a consuming project's sprint (run-20261213T080633Z, 2026-12-14) — `next --drive` printed the `NOTE … dispatching queue to repair the contract` line for an in-scope row at `next: queue, ready`, then `DISPATCH retro, then queue` with exit 5. Same shape as this row's Problem; expected exit 0 `DISPATCH queue <id>`.
+- 2026-12-22 — Absorbed by queue (Traitors-and-Allies findings gate after retro 62b942ea): a third
+  recurrence, run-20261218T184737Z (parked there 2026-12-19) — `--drive` printed the `dispatching
+  queue to repair the contract` NOTE and `DISPATCH retro, then queue` for an in-scope row at `next:
+  queue`, and the supervisor routed the repair by hand. Same cause as this row's Problem. The same
+  entry's second half (a contradiction escalation leaving the row at `next: develop`) is not this
+  row's; it went to the routing-gap design ticket filed the same day.
