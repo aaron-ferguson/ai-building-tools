@@ -55,3 +55,11 @@ above add queue and design as resuming stages, and a resume that lands somewhere
 - 2026-12-15 — filed by retro from six consuming-project findings in the tools buffer; supersedes
   withdrawn 0210, whose spec it reuses. next: queue to settle which stages may resume and where a
   resume may land.
+- 2026-12-22 — queue (Traitors-and-Allies findings gate after retro 62b942ea), absorbing the work half
+  of a 2026-12-22 tools-buffer entry: three queue passes (2026-12-16/18/20) resumed an answered
+  waiting row with `./reopen <id> --resume queue` before `./claim`, and verify did the same. So the
+  scripted resume this row asks for exists already (`templates/reopen` header, `--resume`, 0243
+  FR22). The re-specify should first check which of the six instances above `--resume` already
+  discharges. The candidate left is the discoverability gap: `./claim`'s refusal (`templates/claim`
+  ~514, `is 'waiting', not ready — pick another row`) could name `./reopen <id> --resume`. The
+  entry's skill-text lessons stay with retro (`[->0277]` in `FINDINGS.md`).
