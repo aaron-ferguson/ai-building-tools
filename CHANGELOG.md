@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.65 — 2026-12-22
+
 - develop says `./claim <id> <token> --touches` replaces the declared scope, so a session widening it passes every path already held plus the new one (retro 2026-12-15).
 - queue runs Step 5's still-true check on every FR taken from a finding, amended or minted, and retro runs it before filing a row (retro 2026-12-15).
 - verify checks that a worktree's `node_modules` link resolves to the checkout's before the first run, and treats a reused e2e server as shared between worktrees when mutating (retro 2026-12-15).
