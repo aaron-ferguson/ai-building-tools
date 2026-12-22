@@ -611,3 +611,5 @@ Tier 5: a misleading note, no refusal.
 ## 2026-12-09 — retro hand-off U9 from Traitors-and-Allies (queue), after the open work
 
 Tier 5: one decision, seen once; last of the retro's rows.
+
+- 2026-12-22 — queue (Traitors-and-Allies findings gate): handoff slice refusal slotted directly below 0274 — a silent wrong-state defect in every using project with a sliced ticket, cheap and certain; 0274 stays above, having recurred three times.
