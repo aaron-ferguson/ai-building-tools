@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.66 — 2026-12-25
+
 - The backlog scripts and `preflight` refuse to count missing backlog commits in a shallow clone, and name `git fetch --unshallow` as the fix; before, they could report thousands missing where none was (retro 2026-12-25).
 - `./next --findings` counts apart the entries that carry their exact change and wait for a push to another repo, so they no longer hold the findings gate crossed (retro 2026-12-25).
 - `./next --waiting` lists a slice that waits on a person even while an earlier slice is open, and no longer calls its outcome malformed (retro 2026-12-25).
