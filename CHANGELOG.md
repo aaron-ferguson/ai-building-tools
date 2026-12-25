@@ -25,6 +25,10 @@ the release session, because only a whole-release view can say it.
 - A stage outcome can report a ticket as `withdrawn`, with no `next` (retro 2026-12-25).
 - sprint records the checks sent to a person in the ticket before sending them, and asks with the proposal whether design stages may search the web (retro 2026-12-25).
 
+### Did not change
+
+- Which stage runs next and who confirms a sprint's scope, a gated push or a release, and the backlog's file formats, are as they were. No existing backlog needs migrating; re-copy its scripts when queue or sprint's preflight says they differ.
+
 ## 0.9.65 — 2026-12-22
 
 - develop says `./claim <id> <token> --touches` replaces the declared scope, so a session widening it passes every path already held plus the new one (retro 2026-12-15).
