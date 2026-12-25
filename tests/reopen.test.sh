@@ -674,6 +674,18 @@ sl_is "and its own row shows it" "$(sl_cell 0020 4)|$(sl_cell 0020 5)" "design|r
 sl_run reopen 0020 --resume nowhere && sl_rc=0 || sl_rc=$?
 [ "$sl_rc" -ne 0 ] && ok "a stage that is not one is refused" || bad "a stage that is not one is refused"
 
+echo "--resume sends an unheld ready develop ticket back to design or queue, and nowhere else"
+sl_fixture develop develop
+sl_run reopen 0020 --resume design && sl_rc=0 || sl_rc=$?
+sl_is "a ready develop ticket goes back to design" "$sl_rc|$(sl_fm 0020 next)|$(sl_cell 0020 4)" "0|design|design"
+sl_c0="$(sl_commits)"
+sl_run reopen 0020 --resume verify && sl_rc=0 || sl_rc=$?
+sl_is "a ready ticket is not sent on to verify" "$sl_rc|$(sl_fm 0020 next)|$(sl_commits)" "1|design|$sl_c0"
+sl_fixture develop develop
+sl_run claim 0020
+sl_run reopen 0020 --resume design && sl_rc=0 || sl_rc=$?
+sl_is "a held one is refused" "$sl_rc|$(sl_fm 0020 next)" "1|develop"
+
 echo
 echo "a reason holding a line break is recorded, on macOS awk too"
 scaffold '| 0102 | Another row | develop | ready |  |'

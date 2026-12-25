@@ -14,6 +14,17 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- The backlog scripts and `preflight` refuse to count missing backlog commits in a shallow clone, and name `git fetch --unshallow` as the fix; before, they could report thousands missing where none was (retro 2026-12-25).
+- `./next --findings` counts apart the entries that carry their exact change and wait for a push to another repo, so they no longer hold the findings gate crossed (retro 2026-12-25).
+- `./next --waiting` lists a slice that waits on a person even while an earlier slice is open, and no longer calls its outcome malformed (retro 2026-12-25).
+- `./next --drive` names a ticket in the confirmed scope that a ticket outside it blocks, and ends at the findings gate when all that is left in scope waits on a person (retro 2026-12-25).
+- `./next --drive` no longer reads a sliced ticket as a build in progress when only a design session has started it (retro 2026-12-25).
+- `./close` updates the epic's row when closing a ticket frees one of its slices, and `./next --drift` reads the blockers of the slice that the row stands for (retro 2026-12-25).
+- `./reopen <id> --resume queue|design` also takes an unheld `ready` ticket, so a design or queue pass can claim one already at `next: develop` (retro 2026-12-25).
+- An `expects:` path the build will remove is marked `# deleted` and is not reported as missing (retro 2026-12-25).
+- A stage outcome can report a ticket as `withdrawn`, with no `next` (retro 2026-12-25).
+- sprint records the checks sent to a person in the ticket before sending them, and asks with the proposal whether design stages may search the web (retro 2026-12-25).
+
 ## 0.9.65 — 2026-12-22
 
 - develop says `./claim <id> <token> --touches` replaces the declared scope, so a session widening it passes every path already held plus the new one (retro 2026-12-15).

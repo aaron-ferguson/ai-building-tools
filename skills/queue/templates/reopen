@@ -15,8 +15,10 @@
 #
 # **`--resume` is `waiting`'s scripted exit** (0243 FR22), for any ticket, slice or not: the person
 # answered, so the item goes back to `status: ready` at its own `next:`, or at the stage given, and
-# its row (a slice's is its epic's) shows it, in one locked commit. It refuses an item that is not
-# `waiting`, and a held one. Nothing else changes: `## Waiting on` stays as the record of the question.
+# its row (a slice's is its epic's) shows it, in one locked commit. **`--resume queue|design` also takes
+# an unheld `ready` item**: the one way a design or queue pass can `./claim` a ticket already at
+# `next: develop`, which `claim` otherwise reads as a second develop session. It refuses any other
+# item that is not `waiting`, and a held one. Nothing else changes: `## Waiting on` stays as the record of the question.
 #
 # **A slice of an epic is revisited by the second form** (0243 FR21): it has no row, so it takes no
 # rank position, and the reopener names the stage it goes back to. It may be open or done, never
@@ -198,6 +200,12 @@ refuse_off_shared_branch() {
     git -C "$DIR" rev-parse -q --verify "$sb_ref^{commit}" >/dev/null 2>&1 || continue
     sb_n="$(git -C "$DIR" rev-list --count "HEAD..$sb_ref" -- . 2>/dev/null)" || sb_n=0
     [ "${sb_n:-0}" -gt 0 ] || continue
+    if [ "$(git -C "$DIR" rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+      echo "refusing to $1 $ID: this clone is shallow, so its count of missing backlog commits cannot be trusted" >&2
+      echo "run: git fetch --unshallow, then re-run" >&2
+      echo "nothing was changed and no lock was taken" >&2
+      exit 1
+    fi
     sb_name="${sb_ref#refs/heads/}"; sb_name="${sb_name#refs/remotes/}"
     echo "refusing to $1 $ID: '$sb_name' has $sb_n backlog commit(s) this checkout's HEAD lacks, and the shared branch is '$sb'" >&2
     echo "bring them in with: git merge $sb_name, then re-run" >&2
@@ -414,11 +422,13 @@ EPIC_REOPENS=""
 # --- --resume: waiting's exit (0243 FR22) -------------------------------------------------------
 if [ -n "$RESUME" ]; then
   rs_status="$(fm_value "$item" status)"
-  [ "$rs_status" = waiting ] || {
-    echo "refusing to resume $ID: the item reads status: $rs_status, and only a waiting item is resumed" >&2
-    echo "nothing was changed" >&2
-    exit 1
-  }
+  case "$rs_status|$RESUME_STAGE" in
+    waiting\|*|ready\|queue|ready\|design) : ;;
+    *)
+      echo "refusing to resume $ID: the item reads status: $rs_status, and only a waiting item is resumed, or a ready one sent back to queue or design" >&2
+      echo "nothing was changed" >&2
+      exit 1 ;;
+  esac
   [ -z "$(fm_value "$item" claimed_by)" ] || {
     echo "refusing to resume $ID: it is held by token '$(fm_value "$item" claimed_by)'; its session hands it off" >&2
     exit 1

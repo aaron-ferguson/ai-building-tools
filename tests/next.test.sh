@@ -4174,6 +4174,18 @@ assert_eq "three lines, both buffers" "$(printf '%s\n' "$list" | grep -c .)" 3
 assert_contains "the tools entry, by its own path" "$list" "$TOOLS_FIX/.tickets/FINDINGS.md:5  - 2026-11-03 — a tools entry."
 rm -rf "$TOOLS_FIX"
 
+echo "a carried entry, worked out and waiting for a push to another repo, is counted apart from the gate's number"
+printf '# Findings\n\n---\n\n- 2026-11-01 — [for tools] **Lead.** Text. **Exact change (retro):** edit.\n- 2026-11-02 — [for tools] not worked out yet.\n- 2026-11-03 — a local entry that says **Exact change** and names no repo.\n' > "$FIX/.tickets/FINDINGS.md"
+mkdir -p "$TOOLS_FIX/.tickets"
+printf '# Findings\n\n---\n' > "$TOOLS_FIX/.tickets/FINDINGS.md"
+out="$(run_next --findings)" && rc=0 || rc=$?
+assert_rc       "exits 0"                                  "$rc" 0
+assert_contains "the gate counts the other two"            "$out" 'FINDINGS  2 entries'
+assert_contains "and the carried one is named beside them" "$out" 'and 1 carried, not counted'
+assert_contains "the age limit does not date from it"      "$out" 'oldest entry 2026-11-02'
+assert_contains "and the listing still shows it"           "$(run_next --findings-list)" '2026-11-01'
+rm -rf "$TOOLS_FIX"
+
 echo "0242 FR36 — --help documents --findings-list"
 scaffold
 seal

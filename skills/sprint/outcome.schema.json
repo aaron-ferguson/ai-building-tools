@@ -46,7 +46,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "verdict", "next", "status", "detail"],
+        "required": ["id", "verdict", "status", "detail"],
         "properties": {
           "id": {
             "description": "The four-digit backlog id.",
@@ -54,9 +54,9 @@
             "pattern": "^[0-9]{4}$"
           },
           "verdict": {
-            "description": "The word this stage's own hand-off line prints, lowercased. Each stage reaches only its own subset; the schema carries the union because one schema serves every stage. `closed` is develop's fourth, reached only on a `close_by: develop` ticket, where the build stage is also the closing one (0086) — without it a driven light close is a perfectly good stage that reads as a schema failure. `progressed` is develop's at the end of a leg of a sliced ticket that leaves slices still to build with no verify owed (0231 FR7); it requires `slice.next`.",
+            "description": "The word this stage's own hand-off line prints, lowercased. Each stage reaches only its own subset; the schema carries the union because one schema serves every stage. `closed` is develop's fourth, reached only on a `close_by: develop` ticket, where the build stage is also the closing one (0086) — without it a driven light close is a perfectly good stage that reads as a schema failure. `progressed` is develop's at the end of a leg of a sliced ticket that leaves slices still to build with no verify owed (0231 FR7); it requires `slice.next`. `withdrawn` is queue's, for a ticket `./withdraw` took off the list: it goes with `status: withdrawn` and no `next`.",
             "enum": [
-              "queued", "re-specified", "parked",
+              "queued", "re-specified", "parked", "withdrawn",
               "decided", "handed-to-queue",
               "prototyped",
               "built", "red", "blocked", "closed", "progressed",
@@ -64,12 +64,12 @@
             ]
           },
           "next": {
-            "description": "The stage the ticket now sits at, as written in its frontmatter. `done` is terminal and is the only value that is not a skill.",
+            "description": "The stage the ticket now sits at, as written in its frontmatter. `done` is terminal and is the only value that is not a skill. Required for every verdict but `withdrawn`, whose item has an empty `next:`.",
             "enum": ["queue", "design", "develop", "verify", "done"]
           },
           "status": {
             "description": "The ticket's state, as written in its frontmatter.",
-            "enum": ["ready", "waiting", "blocked", "in-progress", "done"]
+            "enum": ["ready", "waiting", "blocked", "in-progress", "done", "withdrawn"]
           },
           "detail": {
             "description": "A path — and where useful an anchor — to where this ticket's detail actually landed: its Notes & decisions, its QA evidence, FINDINGS.md, or the run log. FR14's guarantee that the trim moved the detail rather than deleting it is only checkable because this field exists.",
@@ -92,8 +92,16 @@
           "required": ["verdict"]
         },
         "then": {
-          "required": ["slice"],
+          "required": ["next", "slice"],
           "properties": { "slice": { "type": "object", "required": ["done", "next"] } }
+        },
+        "else": {
+          "if": {
+            "properties": { "verdict": { "enum": ["withdrawn"] } },
+            "required": ["verdict"]
+          },
+          "then": { "properties": { "status": { "enum": ["withdrawn"] } } },
+          "else": { "required": ["next"], "properties": { "status": { "enum": ["ready", "waiting", "blocked", "in-progress", "done"] } } }
         }
       }
     }

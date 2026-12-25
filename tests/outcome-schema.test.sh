@@ -102,6 +102,17 @@ echo "0231 AC6 — an existing built outcome with no slice still validates"
 outcome built-plain "{$T, \"verdict\": \"built\"}"
 valid "built with no slice validates" "$SCHEMA" "$WORK/built-plain.json"
 
+echo "a queue session can report a withdrawal, and only that verdict may leave next out"
+W='"id": "0231", "status": "withdrawn", "detail": ".tickets/items/0231.md"'
+outcome withdrawn "{$W, \"verdict\": \"withdrawn\"}"
+valid "withdrawn with no next validates" "$SCHEMA" "$WORK/withdrawn.json"
+outcome withdrawn-ready "{\"id\": \"0231\", \"status\": \"ready\", \"detail\": \"x\", \"verdict\": \"withdrawn\"}"
+invalid "withdrawn at any other status is refused" "$SCHEMA" "$WORK/withdrawn-ready.json" "status"
+outcome queued-no-next "{\"id\": \"0231\", \"status\": \"ready\", \"detail\": \"x\", \"verdict\": \"queued\"}"
+invalid "queued with no next is refused, naming next" "$SCHEMA" "$WORK/queued-no-next.json" "'next'"
+outcome built-withdrawn "{$W, \"next\": \"verify\", \"verdict\": \"built\"}"
+invalid "another verdict at status withdrawn is refused" "$SCHEMA" "$WORK/built-withdrawn.json" "status"
+
 echo "0231 FR7 — the slice object's own shape"
 outcome built-done-only "{$T, \"verdict\": \"built\", \"slice\": {\"done\": \"S6\"}}"
 valid "built may report the leg it ended with slice.done alone (a leg handed to verify)" \

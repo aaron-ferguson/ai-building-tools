@@ -143,8 +143,18 @@ read_gate_max_rows() {
 # re-derived entry boundaries from the header's regex counted the header's own fenced example as an
 # entry, twice, so the reader that lists and the reader that counts are one awk run and cannot
 # disagree about which lines are entries.
+#
+# A CARRIED entry is the one kind left out of the gate's number, and it is given a number of its own
+# beside it: `- <date> — [for <repo>] …` holding `**Exact change`. A retro has already worked it out
+# and could not push to that repo, so no retro run here can clear it, and counted it breaks the
+# invariant above: one project's 24 of them kept a threshold of 8 crossed for good. This is not the
+# marker-aware count rejected above: `[->NNNN]` still counts, and the carried number is printed on
+# every read, so the pile stays loud. The listing still shows them.
+#
+# Prints `COUNT <entries less carried> <malformed 0|1> <carried>` last.
 count_findings() {
   awk -v src="$1" -v list="${2:-}" '
+    function carried(s) { return s ~ /^- (\*\*)?[0-9-]+ — \[for [^]]+\]/ && index(s, "**Exact change") }
     function dated(s)  { return s ~ /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ }
     function bolded(s) { return s ~ /^- \*\*[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/ }
     # The preamble above the rule is prose about the file, and counting it inflates every read.
@@ -152,14 +162,14 @@ count_findings() {
     !body { next }
     /^- / {
       if (dated($0) || bolded($0)) {
-        n++
+        if (carried($0)) c++; else n++
         if (list == "list") printf "%s:%d  %s\n", src, NR, $0
         next
       }
       printf "MALFORMED %s:%d  %s\n", src, NR, $0
       bad = 1
     }
-    END { printf "COUNT %d %d\n", n + 0, bad + 0 }
+    END { printf "COUNT %d %d %d\n", n + 0, bad + 0, c + 0 }
   ' "$1"
 }
 
@@ -204,6 +214,7 @@ RUNS="$DIR/runs"
 # and never the newest: a buffer still receiving entries would otherwise reset its own clock every
 # sprint, which is precisely the low-yield project this limit exists for.
 #
+# A carried entry has no clock here, for `count_findings`'s reason: no sprint of this project clears it.
 # Both entry shapes `count_findings` tolerates are read here too, and by the same preamble rule —
 # two readers disagreeing about which lines are entries is 0060's defect in miniature.
 oldest_entry_date() {
@@ -212,6 +223,7 @@ oldest_entry_date() {
     awk '
       !body && /^---$/ { body = 1; next }
       !body { next }
+      /^- (\*\*)?[0-9-]+ — \[for [^]]+\]/ && index($0, "**Exact change") { next }
       /^- / {
         v = $0
         sub(/^- (\*\*)?/, "", v)
@@ -321,22 +333,24 @@ read_tools_buffer() {
   TOOLS_NOTE=""
 }
 
-# Sets FCOUNT (the total the gate reads), FLOCAL, FTOOLS and FBAD, and prints any MALFORMED line
+# Sets FCOUNT (the total the gate reads), FLOCAL, FTOOLS, FCARRIED (left out of them) and FBAD, and prints any MALFORMED line
 # from either buffer. One tally, so the line a human reads and the code a driver routes on can
 # never report different numbers — two counts over one question is this ticket's own defect in
 # miniature.
 tally_findings() {
-  FLOCAL=0; FTOOLS=0; FBAD=0
+  FLOCAL=0; FTOOLS=0; FBAD=0; FCARRIED=0
   if [ -f "$FINDINGS" ]; then
     lrep="$(count_findings "$FINDINGS")"
     printf '%s\n' "$lrep" | grep '^MALFORMED' || true
     FLOCAL="$(printf '%s\n' "$lrep" | awk '/^COUNT/ { print $2; exit }')"
+    FCARRIED=$((FCARRIED + $(printf '%s\n' "$lrep" | awk '/^COUNT/ { print $4; exit }')))
     [ "$(printf '%s\n' "$lrep" | awk '/^COUNT/ { print $3; exit }')" = 0 ] || FBAD=1
   fi
   if [ -n "$TOOLS_FINDINGS" ]; then
     trep="$(count_findings "$TOOLS_FINDINGS")"
     printf '%s\n' "$trep" | grep '^MALFORMED' || true
     FTOOLS="$(printf '%s\n' "$trep" | awk '/^COUNT/ { print $2; exit }')"
+    FCARRIED=$((FCARRIED + $(printf '%s\n' "$trep" | awk '/^COUNT/ { print $4; exit }')))
     [ "$(printf '%s\n' "$trep" | awk '/^COUNT/ { print $3; exit }')" = 0 ] || FBAD=1
   fi
   FCOUNT=$((FLOCAL + FTOOLS))
@@ -477,6 +491,8 @@ if [ "${1:-}" = "--findings" ]; then
     "$FCOUNT" "$THRESHOLD" "$state"
   printf '          %s' "$(findings_sources)"
   printf '\n'
+  [ "$FCARRIED" = 0 ] ||
+    printf '          and %s carried, not counted: each has its exact change and waits for a push to the repo it names\n' "$FCARRIED"
   # The second limit, printed only where there is an entry to date. A line reading `oldest entry
   # (none)` on an empty buffer invites the reading that the tail is merely overdue.
   tally_age
@@ -758,7 +774,8 @@ function decomment(s,   i, ch, quote, out, start) {
 # `decomment` does — a quote only quotes as the first character, a `#` only cuts at the start or after
 # whitespace — and returns what follows the cutting `#`, or "". An entry is marked new when that
 # comment BEGINS with the word `new`: `# new` and `# new — created by S8` are, `# renewed` and
-# `# not new` are not. A match of `new` anywhere in the comment is the reading AC81 reds.
+# `# not new` are not. A match of `new` anywhere in the comment is the reading AC81 reds. `# deleted`
+# counts the same way: the build removes that file, so its absence is the ticket's own work.
 NEW_MARK='
 function comment_of(s,   i, ch, quote, start) {
   sub(/^[ \t]+/, "", s)
@@ -775,7 +792,7 @@ function comment_of(s,   i, ch, quote, start) {
 }
 function marked_new(s,   c) {
   c = comment_of(s); sub(/^[ \t]+/, "", c)
-  return c ~ /^new([^A-Za-z0-9_]|$)/
+  return c ~ /^(new|deleted)([^A-Za-z0-9_]|$)/
 }
 '
 
@@ -1353,17 +1370,21 @@ collision_report() {
 if [ "${1:-}" = "--waiting" ]; then
   bad=0
   any=0
-  for id in $(ids_where "$STATUS" waiting); do
+  # An outcome with slices has no brief of its own: each open slice does, and a later one can wait
+  # while the first is being built, when the outcome's own row reads ready.
+  for id in $(candidate_ids); do
+    [ "$(cand_status "$id")" = waiting ] || continue
     any=1
-    row="$(row_for "$id")"
+    wt="$(cand_title "$id")"
+    if [ -z "$(row_for "$id")" ]; then wt="$wt (a slice of $(fm "$(item_for "$id")" parent | tr -d "\"' "))"; fi
     q="$(waiting_on "$(item_for "$id")")"
     if [ -n "$q" ]; then
-      printf 'WAITING   %s | %s\n          %s\n' "$id" "$(field "$row" "$TITLE")" "$q"
+      printf 'WAITING   %s | %s\n          %s\n' "$id" "$wt" "$q"
     else
       # Reported as a defect in the row, never skipped: a `waiting` row with no question is
       # indistinguishable from a forgotten one, and only the person named can clear either.
       printf 'MALFORMED %s | %s\n          status is waiting with no "## Waiting on" section\n' \
-        "$id" "$(field "$row" "$TITLE")"
+        "$id" "$wt"
       bad=1
     fi
   done
@@ -1469,6 +1490,10 @@ drift_report() {
       dr_hid="$(first_open_child "$id")"
       dr_src="$(item_for "$dr_hid")"
     fi
+    dr_bid="$id"
+    if [ -n "$dr_epic" ] && [ -n "$dr_hid" ] && [ "$derived" != blocked ]; then
+      dr_bid="$dr_hid"; derived="$(derived_of "$dr_hid")"
+    fi
 
     # Only `blocked` is derived. `waiting` is cleared by a person and `in-progress` by a claim, so
     # neither can drift against the graph — but a row sitting at either WITH an open blocker is
@@ -1484,7 +1509,7 @@ drift_report() {
       dr_drifted=1
     elif [ "$written" != "blocked" ] && [ "$derived" = "blocked" ]; then
       printf 'DRIFT     %s | written %s, derived blocked — blocked_by still open: %s\n' \
-        "$id" "$written" "$(open_blockers_of "$id")"
+        "$id" "$written" "$(open_blockers_of "$dr_bid")"
       dr_drifted=1
     elif [ -n "$dr_epic" ] && [ -z "$dr_hid" ]; then
       printf 'DRIFT     %s | every slice line under Progress is ticked, and the outcome still holds a row — close it to DONE.md\n' "$id"
@@ -2291,6 +2316,8 @@ if [ "${1:-}" = "--drive" ]; then
     for sg_id in $(takeable_develop); do
       contains_word "$sg_id" "$STARTED" || continue
       [ "$(leg_state "$sg_id")" = clean ] || continue
+      # No slice ticked means no build leg has ended: a design session is what started this ticket.
+      [ "$(last_ticked_position "$(progress_slices "$(item_for "$sg_id")")")" -gt 0 ] || continue
       printf '%s' "$sg_id"
       return 0
     done
@@ -2507,6 +2534,11 @@ if [ "${1:-}" = "--drive" ]; then
     rblockers="$(open_blockers_of "$id")"
     if [ -n "$rblockers" ]; then
       printf 'NOTE      %s is blocked by %s— stepping over it\n' "$id" "$rblockers"
+      if contains_word "$id" "$SCOPE"; then
+        for rb in $rblockers; do
+          contains_word "$rb" "$SCOPE" || printf 'NOTE      %s is in the confirmed scope and %s, which blocks it, is not — this run cannot reach it unless %s joins the scope\n' "$id" "$rb" "$rb"
+        done
+      fi
       continue
     fi
     # 0243 FR23/FR24: the walk is per slice, never per epic, and a later slice's build leg waits while
@@ -2661,6 +2693,10 @@ if [ "${1:-}" = "--drive" ]; then
   # 0168 FR3/FR4: the run is out of work, so the deferral is over — whether the scope finished or
   # there was none to confirm. The gate decides here or it never runs at all.
   if [ -n "$WAITED" ]; then
+    if [ -n "$SCOPE" ]; then
+      printf 'NOTE      %s is waiting on a person and nothing else in the confirmed scope can be dispatched\n' "$WAITED"
+      findings_gate complete
+    fi
     decide "$ESCALATE" "ESCALATE  $WAITED is waiting on a person and nothing else in the confirmed scope could be dispatched
           $(waiting_on "$(item_for "$WAITED")")"
   fi

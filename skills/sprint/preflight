@@ -146,6 +146,13 @@ sync_scripts() { # copies SYNC_FILES, sets the template's mode, commits exactly 
 
 checks() {
   : > "$TMP/out"; : > "$TMP/repairs"
+  # A shallow clone can lack the merge base, and then every ahead, behind or missing-commit count
+  # below is wrong: one read 2075 backlog commits missing where none was.
+  if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+    line "FINDING shallow this clone is shallow, so no count of missing commits can be trusted; nothing else was checked"
+    line "ASK git fetch --unshallow, then re-run preflight; merge nothing on a shallow clone's count"
+    return 0
+  fi
   CUR="$(git symbolic-ref --short -q HEAD 2>/dev/null)" || CUR=""
 
   # --- reasons a checkout repair would be unsafe (FR3); each is reported only where it bites ---

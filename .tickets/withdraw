@@ -231,6 +231,12 @@ refuse_off_shared_branch() {
     git -C "$DIR" rev-parse -q --verify "$sb_ref^{commit}" >/dev/null 2>&1 || continue
     sb_n="$(git -C "$DIR" rev-list --count "HEAD..$sb_ref" -- . 2>/dev/null)" || sb_n=0
     [ "${sb_n:-0}" -gt 0 ] || continue
+    if [ "$(git -C "$DIR" rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+      echo "refusing to $1 $ID: this clone is shallow, so its count of missing backlog commits cannot be trusted" >&2
+      echo "run: git fetch --unshallow, then re-run" >&2
+      echo "nothing was changed and no lock was taken" >&2
+      exit 1
+    fi
     sb_name="${sb_ref#refs/heads/}"; sb_name="${sb_name#refs/remotes/}"
     echo "refusing to $1 $ID: '$sb_name' has $sb_n backlog commit(s) this checkout's HEAD lacks, and the shared branch is '$sb'" >&2
     echo "bring them in with: git merge $sb_name, then re-run" >&2

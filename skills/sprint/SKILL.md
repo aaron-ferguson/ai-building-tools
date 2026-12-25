@@ -414,6 +414,8 @@ whose `pass` with `next: develop` sends the next leg. A started sliced ticket is
 the brief is — never in place of the brief. Every escalation the run reports is that brief
 (`templates/item.md`, `## Waiting on`): outcome, where it stands, what needs the person, two or more
 options, a recommendation, what to do, and what waits if no answer comes.
+**Checks sent to a person in other words than the brief's go into each ticket's `## Waiting on` as
+sent, before sending**, with every step of the brief accounted for; the answer is recorded under them.
 
 **The dispatch unit is a gate, not a row.** `--drive` prints the whole gate — the topmost takeable
 row plus every other takeable row sharing its `expects:` scope or its parent slice, capped at
@@ -539,6 +541,9 @@ sleep 1; STAGE_PID="$(cat "${CAPTURE%.out}.pid")"
 ```
 
 Where the Step 1 probe fell back, drop the stream flags and the gate runs blind.
+
+**A `design` stage gets `WebSearch` and `WebFetch` only where the person allowed them for the run**, so
+ask with the proposal: without them a question that turns on an outside fact reaches the person unchecked.
 
 **The stage is launched detached and waited on by a separate waiter, never run as the harness
 background task itself**: a background task is stopped silently at the harness's 2-hour limit, and in
