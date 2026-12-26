@@ -2158,8 +2158,13 @@ if [ "${1:-}" = "--drive" ]; then
     return 1
   }
 
-  # $1 is the SITE: `gate` where a new gate would be dispatched, `complete` where the walk has run
-  # out of work. The site is what decides whether a crossed gate defers or fires (0168).
+  # $1 is the SITE: `gate` where a new gate would be dispatched, `reentry` where an in-scope row is
+  # about to be dispatched to queue, `complete` where the walk has run out of work. The site is what
+  # decides whether a crossed gate defers or fires (0168).
+  #
+  # `reentry` always defers (0274). Its caller has already established that the row is in scope and
+  # about to be dispatched, which is what `scope_live` asks, and `scope_live` answers no for it: a
+  # row at `next: queue` is outside its stages, because everywhere else such a row is a person's.
   #
   # WHY THE TAIL WAITS. The user's rule: retro and queue run at the very end of the working session,
   # whatever the count says — finish the work, then sweep. Firing at the gate stopped a run with two
@@ -2205,10 +2210,10 @@ if [ "${1:-}" = "--drive" ]; then
         printf 'NOTE      the findings gate crossed and is deferred until the run is out of work — %s\n' "$fg_reason"
         return 0
       fi
-      if scope_live; then
-        printf 'NOTE      the findings gate crossed and is deferred until confirmed scope is finished — %s\n' "$fg_reason"
-        return 0
-      fi
+    fi
+    if [ "$fg_site" = reentry ] || { [ "$fg_site" = gate ] && scope_live; }; then
+      printf 'NOTE      the findings gate crossed and is deferred until confirmed scope is finished — %s\n' "$fg_reason"
+      return 0
     fi
     PROPOSE_STAGE="retro"; PROPOSE_IDS=""
     decide "$FINDINGS_GATE" "DISPATCH  retro, then queue — $fg_reason"
@@ -2461,7 +2466,7 @@ if [ "${1:-}" = "--drive" ]; then
               "$lid" "$lstage" "$lstage" "$(item_for "$lid")"
           fi
           PROPOSE_STAGE="queue"; PROPOSE_IDS="$lid"
-          findings_gate gate
+          findings_gate reentry
           decide "$DISPATCH" "DISPATCH  queue $lid"
         elif [ "$lnext" = "queue" ]; then
           decide "$ESCALATE" "ESCALATE  $lid went back to next: queue after $lstage — the contract is stale, and respecifying it is a person's call"

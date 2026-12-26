@@ -2858,6 +2858,33 @@ assert_rc       "exits 5 — the findings gate"        "$rc" 5 "$out"
 assert_contains "dispatches the whole tail"          "$out" 'retro, then queue'
 assert_not_contains "and not the out-of-scope row"   "$out" 'DISPATCH  develop 9903'
 
+echo "0274 AC1 — a crossed gate defers to the in-scope queue re-entry it was about to dispatch"
+# `scope_live` reads a row at next: queue as finished scope, so the gate fired on the repair itself.
+for reentry_stage in develop verify design; do
+  scaffold
+  set_threshold 8
+  add_row 9901 'Handed to queue' queue ready ''
+  add_ticket 9901 queue ready '[]' '' a/x.md
+  eight_findings
+  seal
+  out="$(run_next --drive --scope 9901 --completed "$reentry_stage:9901")" && rc=0 || rc=$?
+  assert_rc       "after $reentry_stage: exits 0"         "$rc" 0 "$out"
+  assert_contains "dispatches the queue re-entry"         "$out" 'DISPATCH  queue 9901'
+  assert_contains "and says the gate is deferred"         "$out" 'deferred until confirmed scope is finished'
+  assert_not_contains "no tail is dispatched yet"         "$out" 'DISPATCH  retro'
+done
+
+echo "0274 AC2 — a scope whose only row is closed still fires the gate"
+scaffold
+set_threshold 8
+add_item 9901 done '[]'
+printf '# Done\n\n| ID | Title |\n|------|-------|\n| 9901 | Closed |\n' > "$FIX/.tickets/DONE.md"
+eight_findings
+seal
+out="$(run_next --drive --scope 9901 --completed verify:9901)" && rc=0 || rc=$?
+assert_rc       "exits 5 — the findings gate"        "$rc" 5 "$out"
+assert_contains "dispatches the whole tail"          "$out" 'DISPATCH  retro, then queue'
+
 echo "0168 AC4 — the age limit defers on the same rule, and no longer"
 scaffold
 set_findings_limits 8 2
