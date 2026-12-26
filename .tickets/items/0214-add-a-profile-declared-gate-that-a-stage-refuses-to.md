@@ -28,6 +28,8 @@ claimed_by: "27ae"
 claimed_at: 2026-12-26T14:06:16Z
 touches:
   - references/ARTIFACT-GATES.md  # new
+  - references/CONCURRENCY.md
+  - README.md
   - skills/queue/SKILL.md
   - skills/queue/templates/close
   - skills/queue/templates/handoff
@@ -37,8 +39,8 @@ touches:
   - skills/queue/templates/config.yml
   - skills/develop/SKILL.md
   - skills/verify/SKILL.md
-  - references/TRACKER.md
   - tests/artifact-gate.test.sh  # new
+  - tests/skill-size.test.sh
   - .tickets/close
   - .tickets/handoff
   - .tickets/capture
