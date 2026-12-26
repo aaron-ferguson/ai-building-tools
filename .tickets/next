@@ -308,9 +308,9 @@ upstream_state() {
 # copy-end: upstream-state
 
 # A TOOLS BUFFER ITS RETRO COULD NOT DRAIN IS LEFT OUT, by the rule above (0279). `retro` Step 3
-# treats a repo behind its upstream as unavailable unless the fast-forward in CONCURRENCY.md, *A
-# behind checkout fast-forwards only over backlog commits*, is open to it: ahead of nothing, a clean
-# tree, and every incoming path inside the backlog directory. This asks the same three questions.
+# treats a repo behind its upstream as unavailable unless one fast-forward is open to it, CONCURRENCY.md,
+# *A behind checkout fast-forwards only over backlog commits*: ahead of nothing, a clean tree, and
+# every incoming path inside the backlog directory. This asks the same three questions.
 # Counted, those entries hold the gate crossed with nothing able to clear it. Left out silently, they
 # would be the low count this file warns about, so TOOLS_OMITTED carries the sentence every reader prints.
 #

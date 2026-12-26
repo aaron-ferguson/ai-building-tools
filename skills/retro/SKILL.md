@@ -223,8 +223,9 @@ breaks the generalising test below. Where that buffer is this project's own, it 
 written as `- <date> — [for <repo>] …` with its worked-out edit after `**Exact change`, all on one
 line, so the pass that can reach the repo applies it without re-deriving it: `./park "[for <repo>] …"`
 the new line, then `./drain` the old one. `./next --findings` counts an entry of that shape apart from
-the gate, since no retro here can clear it. The report names each repo skipped with
-its divergence and every finding left in the buffer because of it, and the pull is outstanding on that run's checklist,
+the gate, since no retro here can clear it.
+The report names each repo skipped with its divergence and
+every finding left in the buffer because of it, and the pull is outstanding on that run's checklist,
 the one Step 5's *Nobody to ask* clause puts the release chain on. An attended pass still stops.
 
 **Grep the destination before writing anything.** One command, and the difference between sharpening a
