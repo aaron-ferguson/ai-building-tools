@@ -1389,3 +1389,52 @@ RATIO verify_usd_per_ticket unbatched session ad5dde22 = 0.78
   denominator 1 ticket(s) (run-20261213T205406Z.jsonl outcome events @ 2026-12-13T21:22:34Z)
 DESIGN 0275 session 6aa570d1 sequential: predicted USD 2.32 (MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-12-13T21:22:34Z) observed USD 1.16 (harvest-usage.sh over 1 session id(s) @ 2026-12-13T21:22:34Z)
 FINDINGS parked 0 (run-20261213T205406Z.jsonl outcome events @ 2026-12-13T21:22:34Z)
+
+## sprint run-20261226T133920Z -- ended 2026-12-26T15:12:45Z
+
+| Figure | Estimate | Actual | Estimate source |
+|---|---|---|---|
+| tickets | 7 | 7 | confirmed scope @ 2026-12-26T15:12:45Z |
+| active_min | 187 | 93 | LEDGER.md 26 recorded sprint(s) over 126 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T13:52:21Z, actual from run-20261226T133920Z.jsonl event timestamps |
+| elapsed_min | 908 | 93 | LEDGER.md 26 recorded sprint(s) over 126 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T13:52:21Z, actual from run-20261226T133920Z.jsonl event timestamps |
+| interruptions | 0 | 0 | LEDGER.md 26 recorded sprint(s) over 126 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T13:52:21Z, actual from run-20261226T133920Z.jsonl event timestamps |
+| tokens | 47428201 | unpriced | LEDGER.md 26 recorded sprint(s) over 126 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T13:52:21Z — unpriced: 156 turn(s) on a model with no published rate |
+| usd | 29.15 | unpriced | LEDGER.md 26 recorded sprint(s) over 126 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T13:52:21Z — unpriced: 156 turn(s) on a model with no published rate |
+| tail_tokens | no prior | 0 | harvest-usage.sh over 0 session id(s) @ 2026-12-26T15:12:45Z |
+| tail_usd | no prior | 0.00 | harvest-usage.sh over 0 session id(s) @ 2026-12-26T15:12:45Z |
+
+| Window | Stage | Elapsed min | Context tokens | USD | Effort |
+|---|---|---|---|---|---|
+| 5cd88429 | design | unpriced | unpriced | unpriced | medium |
+| 291736f1 | design | unpriced | unpriced | unpriced | medium |
+| d58da5e8 | develop | unpriced | unpriced | unpriced | medium |
+| c471f2c6 | verify | unpriced | unpriced | unpriced | medium |
+| 2cfb81b6 | develop | unpriced | unpriced | unpriced | medium |
+| 6b7be1b8 | verify | unpriced | unpriced | unpriced | medium |
+| 13a58432 | develop | unpriced | unpriced | unpriced | medium |
+| aca2fda6 | verify | unpriced | unpriced | unpriced | medium |
+WINDOWS elapsed is first to last turn per transcript and excludes start-up (harvest-usage.sh --by-session over 8 session id(s) @ 2026-12-26T15:12:45Z)
+CLOSED 0274 0214 0069 0070 0138 0282 0276 (run-20261226T133920Z.jsonl outcome events @ 2026-12-26T15:12:45Z)
+TICKET 0274 verdict pass title Hold the findings gate off while an in-scope row is re-entering queue (run-20261226T133920Z.jsonl outcome events, DONE.md @ 2026-12-26T15:12:45Z)
+TICKET 0214 verdict pass title Add a profile-declared gate that a stage refuses to pass without its artifact (run-20261226T133920Z.jsonl outcome events, DONE.md @ 2026-12-26T15:12:45Z)
+TICKET 0069 verdict pass title Add a live domain-model and decision-record discipline to design and develop (run-20261226T133920Z.jsonl outcome events, DONE.md @ 2026-12-26T15:12:45Z)
+TICKET 0070 verdict pass title Add a structured, feedback-loop-first debugging discipline (run-20261226T133920Z.jsonl outcome events, DONE.md @ 2026-12-26T15:12:45Z)
+TICKET 0138 verdict pass title outside the ledger character set, read DONE.md (run-20261226T133920Z.jsonl outcome events, DONE.md @ 2026-12-26T15:12:45Z)
+TICKET 0282 verdict pass title Decide how a criteria contradiction found mid-slice reaches queue without re-dispatching develop (run-20261226T133920Z.jsonl outcome events, DONE.md @ 2026-12-26T15:12:45Z)
+TICKET 0276 verdict pass title outside the ledger character set, read DONE.md (run-20261226T133920Z.jsonl outcome events, DONE.md @ 2026-12-26T15:12:45Z)
+
+GATE develop 5 ticket(s) session d58da5e8: predicted USD 22.17 (config.yml stage_budget_usd, as at 2026-08-30 @ 2026-12-26T15:12:45Z) observed unpriced, unpriced: 49 turn(s) on a model with no published rate (harvest-usage.sh over 1 session id(s) @ 2026-12-26T15:12:45Z)
+GATE develop 1 ticket(s) session 2cfb81b6: predicted USD 6.05 (config.yml stage_budget_usd, as at 2026-08-30 @ 2026-12-26T15:12:45Z) observed unpriced, unpriced: 11 turn(s) on a model with no published rate (harvest-usage.sh over 1 session id(s) @ 2026-12-26T15:12:45Z)
+GATE develop 1 ticket(s) session 13a58432: predicted USD 6.05 (config.yml stage_budget_usd, as at 2026-08-30 @ 2026-12-26T15:12:45Z) observed unpriced, unpriced: 20 turn(s) on a model with no published rate (harvest-usage.sh over 1 session id(s) @ 2026-12-26T15:12:45Z)
+RATIO verify_usd_per_ticket batched session c471f2c6 = unpriced, unpriced: 26 turn(s) on a model with no published rate
+  numerator unpriced, unpriced: 26 turn(s) on a model with no published rate (harvest-usage.sh over 1 session id(s) @ 2026-12-26T15:12:45Z)
+  denominator 5 ticket(s) (run-20261226T133920Z.jsonl outcome events @ 2026-12-26T15:12:45Z)
+RATIO verify_usd_per_ticket unbatched session 6b7be1b8 = unpriced, unpriced: 9 turn(s) on a model with no published rate
+  numerator unpriced, unpriced: 9 turn(s) on a model with no published rate (harvest-usage.sh over 1 session id(s) @ 2026-12-26T15:12:45Z)
+  denominator 1 ticket(s) (run-20261226T133920Z.jsonl outcome events @ 2026-12-26T15:12:45Z)
+RATIO verify_usd_per_ticket unbatched session aca2fda6 = unpriced, unpriced: 17 turn(s) on a model with no published rate
+  numerator unpriced, unpriced: 17 turn(s) on a model with no published rate (harvest-usage.sh over 1 session id(s) @ 2026-12-26T15:12:45Z)
+  denominator 1 ticket(s) (run-20261226T133920Z.jsonl outcome events @ 2026-12-26T15:12:45Z)
+DESIGN 0282 session 5cd88429 sequential: predicted USD 2.32 (MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-12-26T15:12:45Z) observed unpriced, unpriced: 13 turn(s) on a model with no published rate (harvest-usage.sh over 1 session id(s) @ 2026-12-26T15:12:45Z)
+DESIGN 0276 session 291736f1 sequential: predicted USD 2.32 (MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-12-26T15:12:45Z) observed unpriced, unpriced: 11 turn(s) on a model with no published rate (harvest-usage.sh over 1 session id(s) @ 2026-12-26T15:12:45Z)
+FINDINGS parked 5 (run-20261226T133920Z.jsonl outcome events @ 2026-12-26T15:12:45Z)
