@@ -23,7 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0274 | Hold the findings gate off while an in-scope row is re-entering queue | develop | in-progress |  |
+| 0274 | Hold the findings gate off while an in-scope row is re-entering queue | verify | ready |  |
 | 0281 | Refuse a develop to verify hand-off that names no slice on a ticket with its own Progress | develop | ready |  |
 | 0282 | Decide how a criteria contradiction found mid-slice reaches queue without re-dispatching develop | develop | ready |  |
 | 0277 | Resume a waiting row through a script once its person has answered | queue | ready |  |

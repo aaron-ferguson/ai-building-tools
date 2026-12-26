@@ -2,8 +2,8 @@
 id: "0274"
 title: Hold the findings gate off while an in-scope row is re-entering queue
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -16,12 +16,9 @@ relates: []
 expects:
   - skills/queue/templates/next
   - tests/next.test.sh
-claimed_by: "27ae"
-claimed_at: 2026-12-26T13:56:37Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/templates/next
-  - tests/next.test.sh
-  - .tickets/next  # re-copied from the template
 slice:
 ac_digest: AC1=716e33c8 AC2=4457f6b4 AC3=7dd74d21
 ---
