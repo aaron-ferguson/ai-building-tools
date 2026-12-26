@@ -439,7 +439,9 @@ failure mode is an unrelated-looking test going red with the rule to be reconstr
 
 Follow the TDD cycle and the commit rules exactly as the conventions core states them — non-negotiable
 there, and not restated here. Read it before the first line. For a bug, the first test reproduces the
-bug and stays as a permanent guard.
+bug and stays as a permanent guard. **On a `type: bug` item whose first reproduction attempt did not go
+red, or that records the symptom as intermittent or not yet reproduced, read `references/DIAGNOSING.md`
+before writing any fix.**
 
 **Read one sibling test in the target directory before writing the first test.** Not for style — for
 what is wired up: which matchers exist (no `jest-dom` means no `toBeInTheDocument`), which helpers and
