@@ -21,6 +21,7 @@ claimed_at: 2026-12-26T13:56:37Z
 touches:
   - skills/queue/templates/next
   - tests/next.test.sh
+  - .tickets/next  # re-copied from the template
 slice:
 ac_digest: AC1=716e33c8 AC2=4457f6b4 AC3=7dd74d21
 ---
