@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- `./handoff <id> <token> verify` now refuses on a ticket with its own open `## Progress` slices unless `--slice S<n>` says where the leg ended. It lists the slices the leg could end at and the command to run, where before `./close` refused the ticket a stage later, after a green verify (0281).
+
 ## 0.9.68 — 2026-12-26
 
 No behaviour change — internal guards and records only.

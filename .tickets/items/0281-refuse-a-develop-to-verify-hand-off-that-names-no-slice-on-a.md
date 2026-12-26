@@ -2,8 +2,8 @@
 id: "0281"
 title: Refuse a develop to verify hand-off that names no slice on a ticket with its own Progress
 type: bug
-next: develop
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: develop
 qa_manual:
@@ -17,13 +17,11 @@ expects:
   - skills/queue/templates/handoff
   - tests/handoff.test.sh
   - .tickets/handoff
-claimed_by: "b2b5"
-claimed_at: 2026-12-26T23:13:16Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/templates/handoff
-  - tests/handoff.test.sh
-  - .tickets/handoff
 ac_digest: AC1=ace68eb3 AC2=6fcca2f4
+closed: 2026-12-26
 ---
 
 ## Problem
