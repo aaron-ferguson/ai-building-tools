@@ -295,6 +295,14 @@ check "0268 AC2 it touches exactly .tickets/rank and .tickets/reopen" '[ "$(git 
 check "0268 AC2 the project's own edit and untracked file stay out of it" '[ "$(git -C "$C" status --porcelain | LC_ALL=C sort | tr "\n" " ")" = " M .tickets/config.yml ?? .tickets/untracked.txt " ]'
 check "0268 AC2 the RECHECK finds every script matching" 'printf "%s\n" "$OUT" | sed -n "/^RECHECK$/,\$p" | grep "^FINDING scripts " | grep -q "matches"'
 
+echo "0276 AC8 — a re-copy git refuses is relayed as FAILED with its reason, never dropped"
+fixture
+consumer_backlog
+printf '#!/bin/sh\necho no commits today >&2\nexit 1\n' > "$C/.git/hooks/pre-commit"; chmod +x "$C/.git/hooks/pre-commit"
+run --repair
+check "0276 AC8 refused re-copy: exits 0" '[ "$RC" -eq 0 ]'
+check "0276 AC8 refused re-copy: prints FAILED with git's reason, and no APPLIED" 'printf "%s\n" "$OUT" | grep -q "^FAILED re-copy.*no commits today" && ! printf "%s\n" "$OUT" | grep -q "^APPLIED "'
+
 echo "0268 AC3 — the shared branch carrying a backlog commit HEAD lacks is ASK naming both; nothing copied"
 fixture
 consumer_backlog
