@@ -408,7 +408,8 @@ Exit 1 is an unreadable log and stops it.
 
 **A sliced ticket is its own dispatch unit, a leg per session** (`templates/item.md`, `## Progress`).
 A leg ending in `progressed` gets the next leg's `develop`; one returning `built` gets one `verify`,
-whose `pass` with `next: develop` sends the next leg. A started sliced ticket is finished first.
+whose `pass` with `next: develop` sends the next leg. A `pass` with `next: queue` (a later slice's
+criteria are wrong) sends a `queue` repair, then the next leg. A started sliced ticket is finished first.
 
 **Every outcome leaving a row `waiting` sends one notification line** — ticket, decision, and where
 the brief is — never in place of the brief. Every escalation the run reports is that brief

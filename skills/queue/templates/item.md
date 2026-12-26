@@ -289,10 +289,13 @@ One line per slice, in order, each ending in exactly one of three forms:
 - **A leg is one or more consecutive slices**, ended by `./handoff <id> <token> <stage> --slice S<n>`,
   which also writes `slice:` above. A leg discharging no AC goes develop → develop and is ticked
   then; one discharging an AC goes to `verify`, and is ticked only when verify passes it
-  (`./handoff … develop --slice S<n>`). `./close` ticks the closing leg and refuses while an earlier
-  slice is unticked.
+  (`./handoff … develop --slice S<n>`). A leg that passes while a later slice's criteria are wrong is
+  ticked the same way and goes to `queue` for the repair (`./handoff … queue --slice S<n>`), never on
+  the closing leg. `./close` ticks the closing leg and refuses while an earlier slice is unticked.
 - **Ticked slices are history.** `develop` may re-split or re-order unticked slices, with a dated
-  line in *Notes & decisions*, and never changes an AC in doing so.
+  line in *Notes & decisions*, and never changes an AC in doing so. A `queue` repair that changes an
+  AC a ticked slice named moves that AC to the first unticked slice where its new text becomes true,
+  and leaves the tick alone.
 
 ## QA plan
 

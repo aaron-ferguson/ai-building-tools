@@ -326,7 +326,10 @@ existed to fix.
 record in *Notes & decisions* which `ACn`, why, and the proposed text, then
 `./handoff <id> <token> queue`. It does not edit the criterion, even to correct it; `close` refuses
 one that no longer matches `ac_digest:`. A correct fix (5 → 6 VP) once passed two `verify` passes
-unseen (0195).
+unseen (0195). **On a sliced ticket, where this leg has already built an AC-discharging slice** and the
+wrong criterion is a later slice's, record the same entry and end the leg with
+`./handoff <id> <token> verify --slice S<n>`: verify checks the leg and sends the row on to `queue`.
+With nothing built this leg, the plain `queue` hand-off stands (0282).
 
 **And a figure a ticket quotes about a file it does not own is a cache, not a fact — re-read the
 source, never the FR.** A cited number is an assertion about another file, and it is the one kind of

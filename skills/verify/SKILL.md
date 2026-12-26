@@ -454,6 +454,10 @@ QA evidence: one leg did, and the closing verify had to FAIL on it a develop and
 (2026-12-19). A pass hands back with
 `./handoff <id> <token> develop --slice S<n>`, S<n> equal to `slice:`, which ticks the leg's slices;
 report `pass` with `next: develop`. A fail hands back without `--slice`, unchanged, ticking nothing.
+**A leg that passed while a later slice's criteria contradict it** goes to `queue` instead, with
+`./handoff <id> <token> queue --slice S<n>`, which ticks the leg the same way: first write a *Notes &
+decisions* entry naming both `ACn`, why they cannot both hold, and the proposed text; report `pass`
+with `next: queue` (0282). Sent to `develop`, the next leg would build into the contradiction.
 **The leg holding the last slice is the closing verify, and it checks every AC**, since an earlier
 leg's pass cannot survive a later regression; `./close` ticks the ACs and that leg's slices once, and
 refuses while an earlier slice is unticked. A leg discharging no AC never reaches you. It is a gate's
@@ -515,6 +519,7 @@ reading the result back first:
 ```bash
 .tickets/handoff 0007 8a04 develop           # red — back to the bench
 .tickets/handoff 0007 8a04 queue             # stale contract — re-specify it, not you
+.tickets/handoff 0007 8a04 queue --slice S2  # the leg passed; a later slice's criteria contradict it
 .tickets/handoff 0007 8a04 develop waiting   # a person is needed
 ```
 
@@ -538,7 +543,8 @@ the snippet**, named on the first FAIL. A send-back that dictates grep shapes in
 
 - **Red** → `develop`, `ready`.
 - **A stale contract** — the ACs no longer describe reality, so neither pass nor fail is honest →
-  `queue`, `ready`. Do not re-specify it yourself.
+  `queue`, `ready`. Do not re-specify it yourself. On a sliced ticket, add `--slice S<n>` only where
+  the leg passed and the wrong criteria are a later slice's; a leg that did not pass goes without it.
 - **ACs only a person can clear** → the stage that resumes, `waiting`. The fourth branch, routinely
   forced into one of the three above: a ticket green on its scripted half whose rest needs a device or
   the author's eye is not closeable, is owed no code, and has no stale contract, and sending it to
