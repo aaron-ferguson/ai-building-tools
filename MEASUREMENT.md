@@ -338,6 +338,56 @@ The second column is the cache reads every *later* turn no longer pays for what 
 appended. **A removed turn is worth more than its own request**, which is the opposite of the
 direction the risk was in.
 
+### Opus 5.6, and what a stage costs now
+
+**Recorded 2026-12-26, from sprint run-20261226T133920Z**: eight stage sessions, 156 turns, every one
+on `claude-opus-5-6` at medium effort. The per-stage table after this section is Opus 5 in
+August and no longer predicts a stage; this one does.
+
+**The price is Opus 5.5's**: USD 4.00 input, 20.00 output, 0.20 cache read, 5.00 for a 5-minute cache
+write and 8.00 for a 1-hour one, per million tokens (the claude-api skill's model table, cached
+2026-12-10, and its prompt-caching reference, read 2026-12-26). Checked independently: the harvest at
+those rates gives USD 21.61 for the eight sessions, and so does the sum of the `total_cost_usd` the
+CLI reported for each.
+
+| Stage | Opus 5.6 sessions | Opus 5.6 USD | Earlier sessions | Earlier mean USD |
+|---|---|---|---|---|
+| design, one ticket | 2 | 1.47, 1.51 (mean 1.49) | 38 | 0.95 |
+| develop, one ticket | 2 | 1.62, 3.16 (mean 2.39) | 66 | 2.03 |
+| develop, five tickets | 1 | 7.95 (1.59 a ticket) | 1 | 6.67 |
+| verify, one ticket | 2 | 1.08, 1.75 (mean 1.42) | 74 | 1.19 |
+| verify, five tickets | 1 | 3.07 (0.61 a ticket) | 10 batched | 0.91 a ticket |
+| queue | 0 | not measured | 26 | 0.94 |
+| retro | 0 | not measured | 8 | 1.19 |
+
+*Earlier* is every priced window in `.tickets/LEDGER.md` from the sprints of 2026-10-25 to 2026-12-13,
+as at 2026-12-26. The ledger does not name a model; Opus 5.5 was the default throughout, so read that
+column as mostly Opus 5.5.
+
+**What it supports.** Most single-ticket sessions here cost more than the earlier mean and the verify
+batch cost less, on tickets that were not matched for size. Eight sessions cannot separate a model
+difference from that, so the working assumption is *the same price per token and about the same cost
+per session*. The whole run was USD 3.09 a closed ticket, with no queue or retro stage in it and the
+supervisor's own spend left out.
+
+**Starting a stage costs about USD 0.29** before it does anything: 35,000 to 37,000 tokens of
+one-hour cache write on the first turn, in seven of the eight sessions. It is why five tickets in one
+session beat five sessions.
+
+**The figure to plan one single-ticket session on** is the higher of the two means:
+
+| Stage | $/session | Taken from |
+|---|---|---|
+| develop | 2.39 | Opus 5.6 |
+| verify | 1.42 | Opus 5.6 |
+| design | 1.49 | Opus 5.6 |
+| queue | 0.94 | earlier sessions |
+| retro | 1.19 | earlier sessions |
+
+`stage_budget_usd` in `.tickets/config.yml` is 1.5 times these. Re-run it with
+`tools/harvest-usage.sh <transcript-store> --by-session --session <prefix>` over 5cd88429, 291736f1,
+d58da5e8, c471f2c6, 2cfb81b6, 6b7be1b8, 13a58432 and aca2fda6.
+
 ### Per stage, which is what a reduction is aimed at
 
 | Stage | Sessions | Turns/session | Protocol turns/session | $/session | **Protocol share of $** |

@@ -75,25 +75,27 @@ lock_stale_seconds: 900
 # leaves a held claim, a dirty tree and possibly a taken lock -- which is why the limit became a
 # judgement point. The key keeps its name so a consuming config needs no migration.
 #
-# DERIVED, NOT CHOSEN. Every figure is MEASUREMENT.md's "Per stage, which is what a reduction is
-# aimed at" table, `$/session` column, 30 sessions as at 2026-08-30: develop 4.03, verify 3.63,
-# retro 2.51 per session. Each base is that mean times 1.5, because the mean is not the maximum and
-# an estimate crossed by every ordinary stage spends a checkpoint on nothing. `per_extra_ticket` is
-# the same mean again, added once per ticket beyond the first in a gate, since a gate's saving is
-# the startup floor and not the work.
+# DERIVED, NOT CHOSEN. Every figure is from MEASUREMENT.md's "Opus 5.6, and what a stage costs now"
+# table, as at 2026-12-26: the higher of its Opus 5.6 mean and its earlier-session mean, times 1.5,
+# because the mean is not the maximum and an estimate crossed by every ordinary stage spends a
+# checkpoint on nothing. `queue` and `retro` have no Opus 5.6 session yet and rest on the earlier mean
+# alone. `per_extra_ticket` is added once per ticket beyond the first in a gate: develop is what each
+# of the four extra tickets added on Opus 5.6, (7.95 - 2.39) / 4, and verify is the earlier batched
+# mean per ticket. The figures before these were 1.5x August's Opus 5 means, and predicted USD 22.17
+# for a develop gate that cost 7.95.
 #
 # RECOMPUTE from that table rather than rounding these; a quoted figure is a cache of another file,
-# and this repo has already shipped one that went stale. An estimate below a session's ~20k-token
-# startup floor is crossed by every stage at its first turn, so every checkpoint reads alike.
+# and this repo has already shipped one that went stale. An estimate below a session's start-up cost
+# (about USD 0.29) is crossed by every stage at its first turn, so every checkpoint reads alike.
 stage_budget_usd:
-  develop: 6.05          # 4.03 x 1.5
-  verify: 5.45           # 3.63 x 1.5
-  retro: 3.75            # 2.51 x 1.5
-  queue: 6.36            # 4.24 x 1.5
-  design: 3.48           # 2.32 x 1.5 (one session in that table; recompute as it grows)
+  develop: 3.59          # 2.39 x 1.5
+  verify: 2.13           # 1.42 x 1.5
+  retro: 1.79            # 1.19 x 1.5, not measured on Opus 5.6
+  queue: 1.41            # 0.94 x 1.5, not measured on Opus 5.6
+  design: 2.24           # 1.49 x 1.5
   per_extra_ticket:
-    develop: 4.03
-    verify: 3.63
+    develop: 1.39
+    verify: 0.91
 #
 # TAIL SCALING. The base estimates above are calibrated for a typical buffer. A buffer that has
 # grown far past the threshold holds more entries per sweep, and an unscaled estimate is crossed

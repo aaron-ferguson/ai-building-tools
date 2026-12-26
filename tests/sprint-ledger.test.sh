@@ -654,10 +654,10 @@ case "$GATELINE" in
   *observed*) ok "beside the observed cost" ;;
   *) bad "AC4 -- the GATE line records no observed cost: $GATELINE" ;;
 esac
-# config.yml's model is base + per_extra x (n-1): 6.05 + 4.03 x 2 = 14.11 for three tickets.
+# config.yml's model is base + per_extra x (n-1): 3.59 + 1.39 x 2 = 6.37 for three tickets.
 case "$GATELINE" in
-  *14.11*) ok "and the prediction is config.yml's model evaluated at three tickets, 14.11" ;;
-  *) bad "AC4 -- the prediction is not config.yml's model at n=3 (expected 14.11): $GATELINE" ;;
+  *"predicted USD 6.37 "*) ok "and the prediction is config.yml's model evaluated at three tickets, 6.37" ;;
+  *) bad "AC4 -- the prediction is not config.yml's model at n=3 (expected 6.37): $GATELINE" ;;
 esac
 case "$GATELINE" in
   *10.00*) ok "against the gate session's observed USD 10.00" ;;
