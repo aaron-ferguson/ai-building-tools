@@ -3,7 +3,7 @@ id: "0138"
 title: Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it
 type: chore
 next: verify
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 size: m
@@ -20,8 +20,8 @@ expects:
   - tests/next.test.sh
   - CHANGELOG.md
 ac_digest: AC1=aec276f1 AC2=23fbf736 AC3=6237742a AC4=889cc26f AC5=9ef57bc4 AC6=206a8305 AC7=842e75d7 AC8=43c70b83
-claimed_by:
-claimed_at:
+claimed_by: "1579"
+claimed_at: 2026-12-26T14:37:17Z
 touches:
 ---
 
