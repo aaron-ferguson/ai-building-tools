@@ -2,8 +2,8 @@
 id: "0070"
 title: Add a structured, feedback-loop-first debugging discipline
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 size: m
 created: 2026-08-26
@@ -14,10 +14,11 @@ relates: ["0069"]
 expects:
   - skills/develop/SKILL.md
   - references/DIAGNOSING.md  # new
-claimed_by: "e1d7"
-claimed_at: 2026-12-26T14:37:16Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=ed0c9e36 AC2=65ed8d88 AC3=cde253fc AC4=6b6aa257 AC5=08a531bd AC6=4b1cd3e1 AC7=2f558120
+closed: 2026-12-26
 ---
 
 ## Problem
@@ -82,13 +83,13 @@ anywhere, and `/develop`'s single line for bugs assumes the hard part is already
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given `references/DIAGNOSING.md`, when read, then its first section states that no hypothesis is tested until a reproduction command has been run at least once and shown red on the reported symptom.
-- [ ] AC2 — Given `references/DIAGNOSING.md`, when read, then it requires 3–5 ranked, falsifiable hypotheses, each with a prediction, before any instrumentation step, and names jumping to a single hypothesis as the failure it prevents.
-- [ ] AC3 — Given a bug whose only test seam is shallower than its trigger path, when a session follows `references/DIAGNOSING.md`, then it writes no shallow regression test, records the trigger path and the seam in *Notes & decisions*, and, where an AC requires the test, hands off to `queue` by develop's existing criterion path.
-- [ ] AC4 — Given any command output or artifact the reference has a session show, when the reference is read, then it requires secrets and company, court, case or client-identifying content redacted before display, item file or commit, and cites `security-conventions.md` and `data-privacy-conventions.md`.
-- [ ] AC5 — Given a session that cannot build a red-capable loop, when the reference is read, then it directs the attempts and the null result into *Notes & decisions*, no guessed cause, and a release by `./handoff <id> <token> develop`.
-- [ ] AC6 — Given `skills/develop/SKILL.md` Step 4, when read, then it carries one pointer to `references/DIAGNOSING.md` gated on `type: bug` plus a first reproduction that did not go red, and restates none of the discipline.
-- [ ] AC7 — Given the change, when `git diff --stat` is read against the base, then no new `skills/*/` directory, no backlog script, and no stage-outcome schema file is touched, and `for t in tests/*.test.sh; do "$t" || exit 1; done` is green.
+- [x] AC1 — Given `references/DIAGNOSING.md`, when read, then its first section states that no hypothesis is tested until a reproduction command has been run at least once and shown red on the reported symptom.
+- [x] AC2 — Given `references/DIAGNOSING.md`, when read, then it requires 3–5 ranked, falsifiable hypotheses, each with a prediction, before any instrumentation step, and names jumping to a single hypothesis as the failure it prevents.
+- [x] AC3 — Given a bug whose only test seam is shallower than its trigger path, when a session follows `references/DIAGNOSING.md`, then it writes no shallow regression test, records the trigger path and the seam in *Notes & decisions*, and, where an AC requires the test, hands off to `queue` by develop's existing criterion path.
+- [x] AC4 — Given any command output or artifact the reference has a session show, when the reference is read, then it requires secrets and company, court, case or client-identifying content redacted before display, item file or commit, and cites `security-conventions.md` and `data-privacy-conventions.md`.
+- [x] AC5 — Given a session that cannot build a red-capable loop, when the reference is read, then it directs the attempts and the null result into *Notes & decisions*, no guessed cause, and a release by `./handoff <id> <token> develop`.
+- [x] AC6 — Given `skills/develop/SKILL.md` Step 4, when read, then it carries one pointer to `references/DIAGNOSING.md` gated on `type: bug` plus a first reproduction that did not go red, and restates none of the discipline.
+- [x] AC7 — Given the change, when `git diff --stat` is read against the base, then no new `skills/*/` directory, no backlog script, and no stage-outcome schema file is touched, and `for t in tests/*.test.sh; do "$t" || exit 1; done` is green.
 
 ## QA plan
 
@@ -171,3 +172,28 @@ anywhere, and `/develop`'s single line for bugs assumes the hard part is already
   - AC7: no new `skills/*/` directory, script or schema in the diff. The whole suite was 5410 passed and
     1 failed before the commit. The one was `citations` 0189 AC1, which compares a worktree of HEAD with
     the checkout, so it reds on any uncommitted new citation; it is green at 834fa5c0 with nothing else changed.
+
+## QA evidence
+
+**PASS**, 2026-12-26, verify `e1d7`. Checked the committed tree at 8f2f7c22, in a detached worktree.
+
+Conventions: ../ai-building-conventions
+Command: `.tickets/runs/suite.sh .tickets/runs/ver2/base .tickets/runs/ver2/suite-out 3`, which runs every `tests/*.test.sh` three at a time: `files 53, red 0, cases passed 5539`. No lint or typecheck is configured.
+`./next --ac-digest 0070 --check`: `ac_digest matches`.
+
+AC1 to AC6 are readings of prose, as the QA plan sets; no guard greps it, so there is no mutation to run.
+
+| AC / clause | How it was checked | Result |
+|---|---|---|
+| AC1 the first section: no hypothesis before a command has run and gone red on the reported symptom | `references/DIAGNOSING.md` section 1, heading and first paragraph; it also refuses a red on a neighbouring symptom | pass |
+| AC2 three to five ranked, falsifiable hypotheses, each with a prediction, before instrumentation | section 2, ahead of section 3's instrumentation | pass |
+| AC2 names the single hypothesis as the failure prevented | section 2, first sentence | pass |
+| AC3 no shallow test; the path and seam recorded; `queue` where an AC needs the test | section 4; the path it cites, develop Step 2 *Only the author changes a criterion*, exists and gives the same command | pass |
+| AC4 secrets and company, court, case or client content redacted before display, item file or commit; both conventions cited | section 5; both files exist and hold the redaction rules | pass |
+| AC5 attempts and null result recorded, no guessed cause, `./handoff <id> <token> develop` | section 6; run in a throwaway repo, that hand-off from `develop` to `develop` is accepted | pass |
+| AC6 one pointer in Step 4, gated, restating none of it | one sentence, beside the bug sentence. Its gate also covers a symptom recorded as intermittent or not yet reproduced, which FR6 asks for | pass |
+| AC7 no new skill directory, backlog script or schema; suite green | `git show --stat 834fa5c0`: `references/DIAGNOSING.md` and `skills/develop/SKILL.md` only; the command above | pass |
+| NFR Security, Privacy & data | section 5, read against `security-conventions.md` and `data-privacy-conventions.md` | hold; a reading, unguarded: the rows name no check |
+| NFR Documentation, Performance | the discipline is in the reference only; develop gains the single pointer | hold; a reading, unguarded |
+
+- Evidence set: `references/DIAGNOSING.md`, `skills/develop/SKILL.md`. The tree was clean at both captures, so the verdict is not advisory.
