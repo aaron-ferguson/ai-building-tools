@@ -78,7 +78,8 @@ lock_stale_seconds: 900
 # DERIVED, NOT CHOSEN. Every figure is from MEASUREMENT.md's "Opus 5.6, and what a stage costs now"
 # table, as at 2026-12-26: the higher of its Opus 5.6 mean and its earlier-session mean, times 1.5,
 # because the mean is not the maximum and an estimate crossed by every ordinary stage spends a
-# checkpoint on nothing. `queue` and `retro` have no Opus 5.6 session yet and rest on the earlier mean
+# checkpoint on nothing. Per session: develop 2.39, verify 1.42, design 1.49, queue 0.94, retro 1.19.
+# `queue` and `retro` have no Opus 5.6 session yet and rest on the earlier mean
 # alone. `per_extra_ticket` is added once per ticket beyond the first in a gate: develop is what each
 # of the four extra tickets added on Opus 5.6, (7.95 - 2.39) / 4, and verify is the earlier batched
 # mean per ticket. The figures before these were 1.5x August's Opus 5 means, and predicted USD 22.17
