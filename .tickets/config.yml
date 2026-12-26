@@ -173,8 +173,8 @@ routing:
 # red, run the files individually instead — that form is `unit_by_file` below, read by verify's
 # attribution and sprint's baseline check (0180).
 #
-# A MUTATION RERUN OF tests/next.test.sh REDIRECTS, IT DOES NOT PIPE. That file is 485 cases,
-# each scaffolding a git repo, and on a loaded host it runs past a 600s tool timeout. The
+# A MUTATION RERUN OF tests/next*.test.sh REDIRECTS, IT DOES NOT PIPE. Those are 919 cases in four
+# files, each scaffolding a git repo, and on a loaded host one can run past a 600s tool timeout. The
 # natural form is the worst one: `tests/next.test.sh 2>&1 | grep -E 'FAIL|passed,' | head`
 # cannot flush through `head`, so a run cut short delivers NOTHING — not a partial tally, not
 # the reds already printed — and a slow run is indistinguishable from a hung one. Redirect

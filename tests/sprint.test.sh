@@ -1488,7 +1488,7 @@ fi
 #
 # WHY THESE ARE GREPS AND WHAT THAT BUYS. The mechanical half of 0130 — that the proposal can
 # actually name the file a gate is held together by, and how many rows join through it — is asserted
-# in tests/next.test.sh against the real `./next --drive --propose` and a fixture backlog. What is
+# in tests/next-proposal.test.sh against the real `./next --drive --propose` and a fixture backlog. What is
 # left here is the supervisor's own obligation, which is an instruction to a session: the only
 # reachable property of an instruction is that it is present, and these cases are honest about that.
 #
@@ -2216,7 +2216,7 @@ pr_rc=0; pr_out="$( cd "$PR" && .tickets/next --drive --propose 2>&1 )" || pr_rc
 # scope is the supervisor's job, not the script's. The premise is unchanged in substance — the one
 # --propose call already names that row, so reporting it as the scope's edge costs no second read.
 # 0188 (the user's call, 2026-09-24) keeps this premise: the decision line still names the design row,
-# while the PROPOSE block plans from the develop head below it (tests/next.test.sh, 0188 AC1).
+# while the PROPOSE block plans from the develop head below it (tests/next-design.test.sh, 0188 AC1).
 if [ "$pr_rc" = 0 ] && printf '%s' "$pr_out" | grep -q '^DISPATCH  design 0001'; then
   ok "premise — --drive --propose names the design row, from the call the proposal already makes"
 else
@@ -2663,7 +2663,7 @@ guard_says "$VERIFY_SKILL" "Step 7" 'repo-relative' \
   "retro 2026-09-13 — verify Step 7 allows an absolute path into QA evidence; measurement.test.sh's privacy NFR reds after the suite already ran"
 
 # --- 0158 AC7 — a join decides batching, never selection ----------------------------------------
-# The script-side rule is pinned by tests/next.test.sh; this is the prose half. Both files are read
+# The script-side rule is pinned by tests/next-proposal.test.sh; this is the prose half. Both files are read
 # by a session deciding what goes into one gate, and prose that still reads as "a join selects" is
 # how the rule gets widened back the next time the walk is edited.
 DEVELOP_SKILL="$ROOT/skills/develop/SKILL.md"

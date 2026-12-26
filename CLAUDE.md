@@ -68,7 +68,8 @@ rewrap splits, absences nothing can assert. A rule that must hold exactly goes i
 refuses when it is broken, with a behaviour test; anything else stays prose, unguarded. An existing
 prose guard that reds on a correct rewording is deleted, not re-anchored.
 
-No test runner. The suite is `tests/*.test.sh`, each self-contained and printing its own tally:
+No test runner. The suite is `tests/*.test.sh`, each self-contained (the four `next*` files share
+`tests/next-fixture.sh`) and printing its own tally:
 `for t in tests/*.test.sh; do "$t" || exit 1; done`. `tools/run-suite` is the faster way, and CI's:
 files run several at once, and any file that calls `sleep` runs alone after them, since a busy
 machine fails a timed check falsely. The pre-push hook and `tools/release` stay one at a time.

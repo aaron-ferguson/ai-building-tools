@@ -379,7 +379,10 @@ tests/rank.test.sh         # ./rank — one row moved, every other line kept, in
 tests/withdraw.test.sh     # ./withdraw — the record kept, the row removed, blocked_by: re-pointed
 tests/drain.test.sh        # ./drain — one listed entry removed, marked or held; the header never touched
 tests/close.test.sh        # ./close — ticking ACs, DONE.md, reconciling dependents
-tests/next.test.sh         # ./next — takeability, --waiting, --drift, --findings, --drive
+tests/next.test.sh         # ./next — takeability, --waiting, --drift, --findings, --drive's first rules
+tests/next-design.test.sh  # ./next --drive — design rows, planning from a develop head, a sliced ticket's legs
+tests/next-outcomes.test.sh # ./next --drive — re-entries, held rows, expects: drift, child slices, --parked
+tests/next-proposal.test.sh # ./next --drive --propose — which rows join a gate, and when the findings gate fires
 tests/batching.test.sh     # develop and verify state the batching rule, not the old prohibition
 tests/skill-size.test.sh   # every skills/*/SKILL.md within its byte goal, or over it with a reason
 tests/reference-size.test.sh     # the same soft goal over references/*.md
@@ -435,7 +438,7 @@ including on failure. Refusals are asserted on the *message* and on *files uncha
 exit status alone: "exits non-zero" is satisfied by the silent refusal the guard exists to forbid. There
 is no runner and no framework; a guard is a `sh` file that exits non-zero.
 
-The three script suites — `tests/claim.test.sh`, `tests/close.test.sh` and `tests/next.test.sh` —
+The script suites — `tests/claim.test.sh`, `tests/close.test.sh` and the four `tests/next*.test.sh` —
 print one line per case and the tally, and nothing else. Set `SHOW_MATCHED=1` to make every
 assertion also print the text it matched against:
 
