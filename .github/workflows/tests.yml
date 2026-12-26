@@ -7,6 +7,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: How many test files run at once
+        default: "3"
 
 permissions:
   contents: read
@@ -50,20 +54,9 @@ jobs:
           fi
       - name: Run every suite
         working-directory: ai-building-tools
-        run: |
-          red=""
-          mkdir -p "$RUNNER_TEMP/suites"
-          for t in tests/*.test.sh; do
-            out="$RUNNER_TEMP/suites/$(basename "$t" .test.sh).log"
-            "$t" > "$out" 2>&1 < /dev/null && continue
-            red="$red $t"
-            echo "::group::$t is red"
-            grep -E -A6 'FAIL|^Traceback|Error:' "$out" | head -150
-            echo "--- last lines"
-            tail -30 "$out"
-            echo "::endgroup::"
-          done
-          [ -z "$red" ] || { echo "red:$red"; exit 1; }
+        env:
+          JOBS: ${{ inputs.jobs || '3' }}
+        run: tools/run-suite --jobs "$JOBS" --logs "$RUNNER_TEMP/suites"
       - name: Keep the full output of a red run
         if: failure()
         uses: actions/upload-artifact@v4

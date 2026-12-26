@@ -1,0 +1,80 @@
+#!/bin/sh
+# Run every tests/*.test.sh, several at once, and fail if any is red or never reports.
+#
+# A file that calls `sleep` is checking something against the clock, and a busy machine is what makes
+# such a check fail falsely. Those run one at a time, after the rest have finished. The file's own
+# text decides, so a new timed test needs no list updated.
+#
+# The pre-push hook and tools/release do not use this: they run every file in turn, so each release
+# still gets one full run in order.
+#
+# Usage: tools/run-suite [--jobs <n>] [--logs <dir>] [--checkout <dir>]
+#   --jobs      files at once, 3 by default
+#   --logs      where each file's full output is kept; a temporary directory by default
+# Exit: 0 every file green; 1 a red; 2 bad usage or nothing to run.
+
+set -eu
+
+# The child mode xargs calls: run one file and record its exit status and seconds. It always exits 0,
+# because xargs stops handing out work on some failures and one red must not hide the others.
+if [ "${1:-}" = --one ]; then
+  name="$(basename "$3" .test.sh)"; start="$(date +%s)"; rc=0
+  "$3" > "$2/$name.log" 2>&1 < /dev/null || rc=$?
+  echo "$rc $(( $(date +%s) - start ))" > "$2/$name.rc"
+  exit 0
+fi
+
+usage() { echo "run-suite: $1" >&2; exit 2; }
+
+JOBS=3 LOGS="" CHECKOUT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+SELF="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/$(basename "$0")"
+while [ $# -gt 0 ]; do
+  [ $# -ge 2 ] || usage "$1 needs a value"
+  case "$1" in
+    --jobs) JOBS="$2" ;;
+    --logs) LOGS="$2" ;;
+    --checkout) CHECKOUT="$2" ;;
+    *) usage "unknown argument $1" ;;
+  esac
+  shift 2
+done
+case "$JOBS" in ''|*[!0-9]*|0*) usage "--jobs takes a whole number from 1, not '$JOBS'" ;; esac
+
+if [ -n "$LOGS" ]; then mkdir -p "$LOGS"; else LOGS="$(mktemp -d)"; fi
+LOGS="$(CDPATH= cd -- "$LOGS" && pwd)"
+rm -f "$LOGS"/*.rc "$LOGS"/*.log
+cd "$CHECKOUT"
+[ -n "$(ls tests/*.test.sh 2>/dev/null)" ] || usage "no tests/*.test.sh in $CHECKOUT"
+
+is_timed() { grep -vE '^[[:space:]]*#' "$1" | grep -qE '(^|[^[:alnum:]_.-])sleep [0-9]'; }
+
+# Largest first, so the longest file is not the last to start.
+together="" alone=""
+for t in $(ls -S tests/*.test.sh); do
+  if is_timed "$t"; then alone="$alone $t"; else together="$together $t"; fi
+done
+
+# A failure of xargs itself is caught below: a file it never ran has no result, which is red.
+[ -z "$together" ] || printf '%s\n' $together | xargs -P "$JOBS" -n 1 "$SELF" --one "$LOGS" || true
+for t in $alone; do "$SELF" --one "$LOGS" "$t" || true; done
+
+files=0 cases=0 red=""
+for t in tests/*.test.sh; do
+  name="$(basename "$t" .test.sh)"; files=$((files + 1))
+  rc=none; [ ! -s "$LOGS/$name.rc" ] || read -r rc _seconds < "$LOGS/$name.rc"
+  passed="$(grep -oE '[0-9]+ passed' "$LOGS/$name.log" 2>/dev/null | tail -1 | cut -d' ' -f1)" || true
+  cases=$((cases + ${passed:-0}))
+  if [ "$rc" = 0 ] && [ -n "$passed" ]; then continue; fi
+  red="$red $t"
+  echo "--- $t is red (exit $rc)"
+  grep -E -A6 'FAIL|ABORTED|^Traceback|Error:' "$LOGS/$name.log" 2>/dev/null | head -150 || true
+  echo "--- its last lines"
+  tail -30 "$LOGS/$name.log" 2>/dev/null || true
+done
+
+echo "slowest, in seconds:"
+for r in "$LOGS"/*.rc; do [ ! -s "$r" ] || echo "$(cut -d' ' -f2 "$r") $(basename "$r" .rc)"; done | sort -rn | head -8 | sed 's/^/  /'
+[ -z "$alone" ] || echo "alone:$alone"
+[ -z "$red" ] || echo "red:$red"
+echo "$files files, $(echo $red | wc -w | tr -d ' ') red, $cases cases passed"
+[ -z "$red" ]

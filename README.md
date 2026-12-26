@@ -418,6 +418,7 @@ tests/remote-anchor.test.sh              # a session editing a tool repo anchors
 tests/reopen.test.sh                     # ./reopen — a done ticket back to verify, ACs unticked, dependents re-blocked
 tests/retro-lock-citation.test.sh        # retro Step 4 cites the by-hand lock forms, never restates them
 tests/retro-tool-edit.test.sh            # retro runs the target repo's suite before committing a tool edit
+tests/run-suite.test.sh                  # the parallel runner: timed files run alone, and no red is lost
 tests/scaffold-close.test.sh             # a backlog scaffolded from the queue templates alone can close a ticket
 tests/self-sufficient-refusal.test.sh    # develop requires a script refusal that precedes its skill to explain itself
 tests/shared-dirty-tree.test.sh         # a suite result over a shared dirty tree is attributed before it is believed

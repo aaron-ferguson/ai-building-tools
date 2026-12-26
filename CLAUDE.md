@@ -69,7 +69,10 @@ refuses when it is broken, with a behaviour test; anything else stays prose, ung
 prose guard that reds on a correct rewording is deleted, not re-anchored.
 
 No test runner. The suite is `tests/*.test.sh`, each self-contained and printing its own tally:
-`for t in tests/*.test.sh; do "$t" || exit 1; done`. Every guard greps prose, which is why
+`for t in tests/*.test.sh; do "$t" || exit 1; done`. `tools/run-suite` is the faster way, and CI's:
+files run several at once, and any file that calls `sleep` runs alone after them, since a busy
+machine fails a timed check falsely. The pre-push hook and `tools/release` stay one at a time.
+Every guard greps prose, which is why
 `testing-conventions.md`'s rules on guards that cannot fail carry unusual weight here — and why
 **rewrapping a guarded paragraph is a breaking change**: `grep` is line-based, so an asserted
 phrase that straddles a line break cannot be matched at all.
