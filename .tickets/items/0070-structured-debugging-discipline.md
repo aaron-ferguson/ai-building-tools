@@ -3,7 +3,7 @@ id: "0070"
 title: Add a structured, feedback-loop-first debugging discipline
 type: feature
 next: verify
-status: ready
+status: in-progress
 qa_level: verify
 size: m
 created: 2026-08-26
@@ -14,8 +14,8 @@ relates: ["0069"]
 expects:
   - skills/develop/SKILL.md
   - references/DIAGNOSING.md  # new
-claimed_by:
-claimed_at:
+claimed_by: "e1d7"
+claimed_at: 2026-12-26T14:37:16Z
 touches:
 ac_digest: AC1=ed0c9e36 AC2=65ed8d88 AC3=cde253fc AC4=6b6aa257 AC5=08a531bd AC6=4b1cd3e1 AC7=2f558120
 ---
