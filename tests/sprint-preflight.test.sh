@@ -253,8 +253,10 @@ check "AC9 missing record: no OK for the install" '[ "$(after install-record)" !
 
 # consumer_backlog -> a consuming project's .tickets holding byte copies of this checkout's templates
 # (every executable plus item.md, and the project-owned config.yml/QUEUE.md), committed and pushed;
-# then `reopen` gains one byte and loses its executable bit, and `rank` is deleted, both committed. TPL is the template dir.
+# then `reopen` becomes an older released version, listed in superseded-scripts.txt, without its
+# executable bit, and `rank` is deleted, both committed. TPL is the template dir.
 TPL="$ROOT/skills/queue/templates"
+OLD_REOPEN="$(awk -v now="$(git hash-object --stdin < "$TPL/reopen")" '$1 == "reopen" && $2 != now { print $2; exit }' "$ROOT/skills/queue/superseded-scripts.txt")"
 consumer_backlog() {
   mkdir -p "$C/.tickets"
   for f in "$TPL"/*; do
@@ -262,7 +264,7 @@ consumer_backlog() {
     if [ -x "$f" ] || [ "$n" = item.md ] || [ "$n" = config.yml ] || [ "$n" = QUEUE.md ]; then cp -p "$f" "$C/.tickets/$n"; fi
   done
   git -C "$C" add -A && git -C "$C" commit -qm backlog && git -C "$C" push -q origin main
-  printf '#\n' >> "$C/.tickets/reopen"; chmod -x "$C/.tickets/reopen"   # cp keeps an existing file's mode
+  git -C "$ROOT" cat-file blob "$OLD_REOPEN" > "$C/.tickets/reopen"; chmod -x "$C/.tickets/reopen"
   git -C "$C" rm -q .tickets/rank
   git -C "$C" add -A && git -C "$C" commit -qm drift && git -C "$C" push -q origin main
 }
@@ -307,6 +309,45 @@ check "0268 AC3 exits 0" '[ "$RC" -eq 0 ]'
 check "0268 AC3 ASK names claude/x and main" 'after scripts | grep "^ASK " | grep -q "claude/x" && after scripts | grep "^ASK " | grep -q "'"'"'main'"'"'"'
 check "0268 AC3 no REPAIR or APPLIED for the scripts" '! printf "%s\n" "$OUT" | grep -q "^REPAIR re-copy\|^APPLIED re-copy"'
 check "0268 AC3 nothing copied: reopen still differs, rank absent, HEAD unchanged" '! cmp -s "$TPL/reopen" "$C/.tickets/reopen" && [ ! -e "$C/.tickets/rank" ] && [ "$(git -C "$C" rev-parse HEAD)" = "$HEAD_BEFORE" ]'
+
+echo "0276 AC8 — preflight relays sync-scripts: an unrecognised script is ASK and nothing is committed"
+fixture
+consumer_backlog
+printf '# a local edit\n' >> "$C/.tickets/claim"; git -C "$C" commit -qam "hand edit"; git -C "$C" push -q origin main
+HEAD_BEFORE="$(git -C "$C" rev-parse HEAD)"
+run --repair
+check "0276 AC8 exits 0" '[ "$RC" -eq 0 ]'
+check "0276 AC8 ASK names claim" 'after scripts | grep -q "^ASK .*claim"'
+check "0276 AC8 no REPAIR or APPLIED for the scripts" '! printf "%s\n" "$OUT" | grep -q "^REPAIR re-copy\|^APPLIED re-copy"'
+check "0276 AC8 HEAD and the tree are unchanged" '[ "$(git -C "$C" rev-parse HEAD)" = "$HEAD_BEFORE" ] && [ -z "$(git -C "$C" status --porcelain)" ]'
+
+echo "0276 AC8 — preflight holds no second copy of the compare: a stubbed sync-scripts is what answers"
+# scratch_plugin <sync-scripts body> -> sets TOOL to a scratch plugin's preflight beside that stub
+scratch_plugin() {
+  PLUG="$WORK/plug$N"
+  mkdir -p "$PLUG/.claude-plugin" "$PLUG/skills/sprint" "$PLUG/skills/queue/templates" "$PLUG/tools"
+  cp "$ROOT/.claude-plugin/plugin.json" "$PLUG/.claude-plugin/"
+  cp "$ROOT/tools/release" "$PLUG/tools/"; cp "$ROOT/skills/sprint/preflight" "$PLUG/skills/sprint/"
+  cp "$TPL/reopen" "$TPL/rank" "$PLUG/skills/queue/templates/"
+  printf '#!/bin/sh\n%s\n' "$1" > "$PLUG/skills/queue/sync-scripts"; chmod +x "$PLUG/skills/queue/sync-scripts"
+  TOOL="$PLUG/skills/sprint/preflight"
+}
+REAL_TOOL="$TOOL"
+fixture
+consumer_backlog
+scratch_plugin 'echo "FINDING scripts MARKER args=[$*]"; echo OK'
+run --repair
+check "0276 AC8 the stub's marker is relayed" 'has "FINDING scripts MARKER"'
+check "0276 AC8 it is the only scripts finding" '[ "$(printf "%s\n" "$OUT" | grep -c "^FINDING scripts ")" -eq 1 ]'
+scratch_plugin 'echo "FINDING scripts MARKER args=[$*]"; echo "REPAIR re-copy x"; [ "${1:-}" != --apply ] || echo "APPLIED MARKER"'
+run
+check "0276 AC8 without --repair, --apply is never passed" 'has "FINDING scripts MARKER" && ! has "--apply" && ! has "APPLIED"'
+run --repair
+check "0276 AC8 with --repair, the APPLIED line is the script's own, before the RECHECK" 'printf "%s\n" "$OUT" | sed "/^RECHECK$/q" | grep -qx "APPLIED MARKER"'
+scratch_plugin 'echo "no templates here" >&2; exit 2'
+run --repair
+check "0276 AC8 a sync-scripts that cannot read the state is a finding, not silence" '[ "$RC" -eq 0 ] && printf "%s\n" "$OUT" | grep "^FINDING scripts " | grep -q "no templates here" && after scripts | grep -q "^ASK "'
+TOOL="$REAL_TOOL"
 
 echo "FR1 — usage and a non-checkout are the only non-zero exits"
 OUT="$("$TOOL" --bogus 2>&1)" && RC=0 || RC=$?

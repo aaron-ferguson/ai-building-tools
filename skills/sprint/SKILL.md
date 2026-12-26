@@ -75,8 +75,8 @@ It reports and never refuses (0246): one `FINDING` per state — branch, fetch, 
 `origin/<shared>`, the reasons a repair is unsafe, and in this plugin's own checkout the install's
 version and bytes and any `## Unreleased`, and in a consuming project its backlog scripts and
 `item.md` against this install's `queue` templates, by bytes (0268) — then `REPAIR`, `ASK` or `OK`.
-`--repair` applies only `git merge --ff-only` and, where `queue` Step 0's branch check accepts, that
-re-copy, committing only those paths (else `ASK`); it never switches branch: a `claude/*` branch is the session's own (0257), so
+`--repair` applies only `git merge --ff-only` and `queue` Step 0's `sync-scripts --apply`, which
+re-copies only scripts this install has superseded and commits only those paths (else `ASK`, 0276); it never switches branch: a `claude/*` branch is the session's own (0257), so
 it is `OK` unless the shared branch holds backlog commits it lacks, then `ASK git merge <ref>`
 (0258). Every `ASK` is the person's, carried to the proposal. A `SCOPE` line names a rule the scope expects that the stages will not be running.
 
