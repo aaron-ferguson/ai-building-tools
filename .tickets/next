@@ -291,10 +291,63 @@ age_gate_crossed() {
 #
 # Unlike the threshold, a `#` is NOT stripped here: it can be part of a path. That asymmetry is
 # stated in read_threshold above and is the reason these two readers are not unified.
+# copy-begin: upstream-state
+# Where the checkout holding directory $1 stands against its branch's upstream (0279), from the refs
+# already on disk: nothing here fetches, so "behind" is as of the last fetch and "ahead" is exact.
+# Sets US_BRANCH, US_NAME, US_BEHIND and US_AHEAD. Returns 1, the last three empty, where the branch
+# has no upstream that resolves, HEAD is detached, or $1 is not in git.
+upstream_state() {
+  US_NAME=""; US_BEHIND=""; US_AHEAD=""
+  US_BRANCH="$(git -C "$1" symbolic-ref --short -q HEAD 2>/dev/null)" || return 1
+  us_name="$(git -C "$1" rev-parse --abbrev-ref '@{u}' 2>/dev/null)" || return 1
+  us_counts="$(git -C "$1" rev-list --left-right --count '@{u}...HEAD' 2>/dev/null)" || return 1
+  US_NAME="$us_name"
+  US_BEHIND="$(printf '%s\n' "$us_counts" | awk '{ print $1 }')"
+  US_AHEAD="$(printf '%s\n' "$us_counts" | awk '{ print $2 }')"
+}
+# copy-end: upstream-state
+
+# A TOOLS BUFFER ITS RETRO COULD NOT DRAIN IS LEFT OUT, by the rule above (0279). `retro` Step 3
+# treats a repo behind its upstream as unavailable unless the fast-forward in CONCURRENCY.md, *A
+# behind checkout fast-forwards only over backlog commits*, is open to it: ahead of nothing, a clean
+# tree, and every incoming path inside the backlog directory. This asks the same three questions.
+# Counted, those entries hold the gate crossed with nothing able to clear it. Left out silently, they
+# would be the low count this file warns about, so TOOLS_OMITTED carries the sentence every reader prints.
+#
+# The reads change nothing: `--no-optional-locks` stops `status` refreshing the index of a checkout
+# another session may be using. `diff-tree` with an exclusion rather than a list of names, since a
+# rename out of code into the backlog directory lists only its destination.
+#
+# $1 the backlog directory in the tools checkout. Succeeds, with TOOLS_BLOCK the reason, where no
+# retro could reach it; call after `upstream_state`.
+TOOLS_BLOCK=""
+tools_unreachable() {
+  [ "$US_BEHIND" -gt 0 ] || return 1
+  if [ "$US_AHEAD" -gt 0 ]; then TOOLS_BLOCK="it holds commits of its own"; return 0; fi
+  if ! tu_dirty="$(git --no-optional-locks -C "$1" status --porcelain 2>/dev/null)" || [ -n "$tu_dirty" ]; then
+    TOOLS_BLOCK="its tree is not clean"; return 0
+  fi
+  if ! git -C "$1" diff-tree -r --quiet HEAD '@{u}' -- ':(top)' ':(exclude).' 2>/dev/null; then
+    TOOLS_BLOCK="an incoming path is outside its backlog directory"; return 0
+  fi
+  return 1
+}
+
+# The tools checkout's state as `--findings` prints it: what was left out, and what waits for a push
+# there. The second covers `retro` and `./drain`, which commit there without going through `park`.
+print_tools_state() {
+  [ -z "$TOOLS_OMITTED" ] || printf '          %s\n' "$TOOLS_OMITTED"
+  [ -z "$TOOLS_UNPUSHED" ] || printf '          %s\n' "$TOOLS_UNPUSHED"
+}
+
 TOOLS_FINDINGS=""
 TOOLS_NOTE=""
+TOOLS_OMITTED=""
+TOOLS_UNPUSHED=""
 read_tools_buffer() {
   TOOLS_FINDINGS=""
+  TOOLS_OMITTED=""
+  TOOLS_UNPUSHED=""
   TOOLS_NOTE="local buffer only — config.yml names no tools.path"
   [ -f "$CONFIG" ] || return 0
   tpath="$(awk '
@@ -328,6 +381,21 @@ read_tools_buffer() {
      = "$(cd -- "$(dirname -- "$FINDINGS")" && pwd)/$(basename -- "$FINDINGS")" ]; then
     TOOLS_NOTE="local buffer only — tools.path resolves to this project's own buffer"
     return 0
+  fi
+  tdir="$(dirname -- "$tbuf")"
+  tshown="$(cd -- "$troot" && pwd)"
+  if upstream_state "$tdir"; then
+    if [ "$US_AHEAD" -gt 0 ]; then
+      if [ "$US_AHEAD" = 1 ]; then tcommits="1 unpushed commit"; else tcommits="$US_AHEAD unpushed commits"; fi
+      TOOLS_UNPUSHED="$tcommits on $US_BRANCH in $tshown, ahead of $US_NAME"
+    fi
+    if tools_unreachable "$tdir"; then
+      tleft="$(count_findings "$tbuf" | awk '/^COUNT/ { print $2; exit }')"
+      if [ "$tleft" = 1 ]; then tentries="1 tools entry"; else tentries="$tleft tools entries"; fi
+      TOOLS_OMITTED="$tentries left out: $tshown is $US_BEHIND behind and $US_AHEAD ahead of $US_NAME as of the last fetch, and no retro can fast-forward it ($TOOLS_BLOCK) — a person has to bring it up to date"
+      TOOLS_NOTE="local buffer only — the tools buffer is left out"
+      return 0
+    fi
   fi
   TOOLS_FINDINGS="$tbuf"
   TOOLS_NOTE=""
@@ -393,7 +461,10 @@ usage: ./next [<stage> | --waiting | --parked | --drift | --ac-digest <id> [--ch
                      naming each criterion changed, added or removed
   ./next --findings  how many entries FINDINGS.md holds, and the TWO limits a driver gates on:
                      the count against findings_threshold, and the oldest entry's age in completed
-                     sprints against findings_max_sprints. Either one crossed dispatches the tail
+                     sprints against findings_max_sprints. Either one crossed dispatches the tail.
+                     A tools.path checkout behind its upstream that a retro could not fast-forward
+                     is left out of both, here and in --findings-list and --drive, and named; one
+                     holding unpushed commits is named with their count
   ./next --findings-list
                      every entry --findings counts, one line each, as <buffer>:<line> and the
                      entry's first line, from both buffers it reads. A line it cannot date is
@@ -485,6 +556,7 @@ if [ "${1:-}" = "--findings" ]; then
   read_tools_buffer
   if [ ! -f "$FINDINGS" ] && [ -z "$TOOLS_FINDINGS" ]; then
     printf 'FINDINGS  0 entries; threshold %s — no FINDINGS.md at %s\n' "$THRESHOLD" "$FINDINGS"
+    print_tools_state
     exit 0
   fi
   tally_findings
@@ -493,6 +565,7 @@ if [ "${1:-}" = "--findings" ]; then
     "$FCOUNT" "$THRESHOLD" "$state"
   printf '          %s' "$(findings_sources)"
   printf '\n'
+  print_tools_state
   [ "$FCARRIED" = 0 ] ||
     printf '          and %s carried, not counted: each has its exact change and waits for a push to the repo it names\n' "$FCARRIED"
   # The second limit, printed only where there is an entry to date. A line reading `oldest entry
@@ -2356,6 +2429,7 @@ if [ "${1:-}" = "--drive" ]; then
   findings_gate() {
     fg_site="$1"
     read_tools_buffer
+    [ -z "$TOOLS_OMITTED" ] || printf 'NOTE      %s\n' "$TOOLS_OMITTED"
     [ -f "$FINDINGS" ] || [ -n "$TOOLS_FINDINGS" ] || return 0
     # The same tally the `--findings` line prints (0060 FR10). A driver routing on one number while
     # the human beside it reads another is the divergence this gate exists to prevent, not to add.

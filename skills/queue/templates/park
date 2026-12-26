@@ -24,6 +24,8 @@
 # `--repo <checkout>` parks into the backlog of another git checkout — a finding about a skill or a
 # backlog script belongs in the tools repo's buffer — and commits it in THAT repo, under THAT
 # backlog's lock, never in this one. Without it the destination is the backlog this script sits in.
+# The commit goes on the branch that checkout is on, so a park there refuses while that branch is
+# behind its upstream, and one that lands says how many commits now wait there for a push (0279).
 #
 # **The public-repo screen.** When the destination repo's CLAUDE.md says `public` anywhere in its
 # `## Profile` section (case-insensitive, as a word), the entry is screened for a home-directory path
@@ -37,8 +39,8 @@
 # **It refuses rather than guesses**, changing nothing and leaving no lock: an entry as above; a
 # `--repo` that is no git checkout, or holds no backlog, or more than one; a buffer with no `---` rule
 # (./next counts nothing above it, so the entry would be invisible); FINDINGS.md already changed
-# against HEAD; a linked worktree; a branch other than the destination's shared one. A busy lock is
-# retried for BACKLOG_LOCK_TRIES seconds (default 10), then refused — never broken.
+# against HEAD; a linked worktree; a branch other than the destination's shared one; another repo's
+# branch that is behind its upstream. A busy lock is retried for BACKLOG_LOCK_TRIES seconds (default 10), then refused — never broken.
 #
 # See references/CONCURRENCY.md — 'Lock every write to the backlog directory'.
 
@@ -89,7 +91,8 @@ park_usage() {
   echo "  entry   one line, the text after the date: '**what happened.** why it matters (pointer: …)'"
   echo "          written as '- <today, UTC> — <entry>'; no date and no [->…] token of its own"
   echo "  --repo  park into the backlog of this git checkout instead, and commit it there; when its"
-  echo "          CLAUDE.md profile says public, an entry holding a home-directory path is refused"
+  echo "          CLAUDE.md profile says public, an entry holding a home-directory path is refused;"
+  echo "          refused too while that checkout's branch is behind its upstream"
   echo "prints the line it wrote as its last line"
 }
 
@@ -180,6 +183,9 @@ fi
 # session reads (CONCURRENCY.md, 'A second checkout never writes the backlog').
 # From here on DIR is the DESTINATION backlog: the declared blocks below read $DIR, and what they
 # must judge is the repo being written, not the one this script was run from.
+# FOREIGN is set where that is another backlog than this script's, however --repo spelled it.
+FOREIGN=""
+[ "$(cd -- "$DEST" && pwd -P)" = "$(cd -- "$DIR" && pwd -P)" ] || FOREIGN=yes
 DIR="$DEST"
 ID="a finding"
 if git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 &&
@@ -248,6 +254,33 @@ refuse_off_shared_branch() {
 # copy-end: shared-branch
 refuse_off_shared_branch park
 
+# copy-begin: upstream-state
+# Where the checkout holding directory $1 stands against its branch's upstream (0279), from the refs
+# already on disk: nothing here fetches, so "behind" is as of the last fetch and "ahead" is exact.
+# Sets US_BRANCH, US_NAME, US_BEHIND and US_AHEAD. Returns 1, the last three empty, where the branch
+# has no upstream that resolves, HEAD is detached, or $1 is not in git.
+upstream_state() {
+  US_NAME=""; US_BEHIND=""; US_AHEAD=""
+  US_BRANCH="$(git -C "$1" symbolic-ref --short -q HEAD 2>/dev/null)" || return 1
+  us_name="$(git -C "$1" rev-parse --abbrev-ref '@{u}' 2>/dev/null)" || return 1
+  us_counts="$(git -C "$1" rev-list --left-right --count '@{u}...HEAD' 2>/dev/null)" || return 1
+  US_NAME="$us_name"
+  US_BEHIND="$(printf '%s\n' "$us_counts" | awk '{ print $1 }')"
+  US_AHEAD="$(printf '%s\n' "$us_counts" | awk '{ print $2 }')"
+}
+# copy-end: upstream-state
+
+# --- another repo's branch, behind its upstream (0279) -----------------------------------------
+# A commit there would turn a checkout that may still fast-forward into one that cannot, and that
+# repo's branch may be one only a release pushes. The finding is safe in this project's own buffer.
+# This project's own backlog is exempt: a write to it does not wait on a code merge (0257).
+if [ -n "$FOREIGN" ] && upstream_state "$DIR" && [ "$US_BEHIND" -gt 0 ]; then
+  echo "refusing to park: in $DEST_ROOT, '$US_BRANCH' is behind its upstream $US_NAME: $US_BEHIND behind and $US_AHEAD ahead, as of the last fetch" >&2
+  echo "park it in this project's own backlog instead, for a retro to forward: run it without --repo, the entry prefixed [for $(basename "$DEST_ROOT")]" >&2
+  echo "nothing was changed and no lock was taken" >&2
+  exit 1
+fi
+
 git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
   echo "refusing to park: $DIR is not in a git repository, and a backlog write is a commit" >&2
   echo "nothing was changed and no lock was taken" >&2
@@ -305,4 +338,12 @@ done
 rel="$(git -C "$DIR" rev-parse --show-prefix 2>/dev/null || true)FINDINGS.md"
 if [ -n "$PUBLIC" ]; then screened=", screened (public per its CLAUDE.md profile)"; else screened=""; fi
 echo "parked in $(basename "$DEST_ROOT")/$rel$screened"
+if [ -n "$FOREIGN" ]; then
+  if upstream_state "$DIR"; then
+    if [ "$US_AHEAD" = 1 ]; then waits="1 commit"; stay="it stays"; else waits="$US_AHEAD commits"; stay="they stay"; fi
+    echo "unpushed: $waits on $US_BRANCH, ahead of $US_NAME; $stay on this machine until someone pushes $US_BRANCH"
+  else
+    echo "unpushed: $US_BRANCH has no upstream, so this commit stays on this machine"
+  fi
+fi
 echo "$LINE"

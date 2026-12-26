@@ -310,6 +310,87 @@ assert_nonzero "the --repo destination behind its main: exits non-zero" "$RC" "$
 assert_contains "and names the destination's main" "$ERR" "'main' has 1 backlog commit(s) this checkout's HEAD lacks"
 assert_eq "and commits nothing there" "$(commits "$FIX/other")" "$before_o"
 
+# --- 0279 ---------------------------------------------------------------------------------------
+# An upstream made of a bare clone beside the repo, so ahead and behind are real refs and nothing
+# here needs a network.
+track() { # track <repo> — give its main an origin/main level with it
+  git clone -q --bare "$1" "$1.git"
+  git -C "$1" remote add origin "$1.git"
+  git -C "$1" fetch -q origin
+  git -C "$1" branch -q --set-upstream-to=origin/main main
+}
+fall_behind() { # fall_behind <repo> — push one code-only commit, then step back off it
+  echo code >> "$1/code.txt"
+  git -C "$1" add code.txt; git -C "$1" commit -q -m code -- code.txt
+  git -C "$1" push -q origin main; git -C "$1" reset -q --hard HEAD~1
+}
+go_ahead() { # go_ahead <repo> — one local commit nobody pushed
+  echo mine >> "$1/mine.txt"
+  git -C "$1" add mine.txt; git -C "$1" commit -q -m mine -- mine.txt
+}
+unpushed_line() { printf '%s\n' "$OUT" | grep '^unpushed: ' || true; }
+
+echo "0279 AC1 — a --repo destination behind its upstream is refused, and neither repo changes"
+fresh
+track "$FIX/other"; fall_behind "$FIX/other"
+fp="$(fingerprint "$FIX/repo")"; fpo="$(fingerprint "$FIX/other")"
+before="$(commits "$FIX/repo")"; before_o="$(commits "$FIX/other")"
+refused "one code-only commit behind" "'main' is behind its upstream origin/main" "x" --repo "$FIX/other"
+assert_contains "gives both counts, as of the last fetch" "$ERR" "1 behind and 0 ahead, as of the last fetch"
+assert_contains "and the way out, naming the destination directory" "$ERR" "[for other]"
+assert_eq "and commits nothing in the destination" "$(commits "$FIX/other")" "$before_o"
+go_ahead "$FIX/other"
+before_o="$(commits "$FIX/other")"
+refused "behind and also ahead" "'main' is behind its upstream origin/main" "x" --repo "$FIX/other"
+assert_contains "gives both counts then too" "$ERR" "1 behind and 1 ahead, as of the last fetch"
+assert_contains "and the same way out" "$ERR" "[for other]"
+assert_eq "and commits nothing there either" "$(commits "$FIX/other")" "$before_o"
+
+echo "0279 FR1 — where the shared-branch refusal applies too, its message wins"
+fresh
+track "$FIX/other"
+diverge_main "$FIX/other" .tickets main
+git -C "$FIX/other" push -q origin main; git -C "$FIX/other" reset -q --hard HEAD~1
+run "x" --repo "$FIX/other"
+assert_nonzero "behind by a backlog commit: exits non-zero" "$RC" "$ERR"
+assert_contains "with the shared-branch message" "$ERR" "'origin/main' has 1 backlog commit(s)"
+assert_not_contains "and not the upstream one" "$ERR" "is behind its upstream"
+
+echo "0279 AC2 — a park that lands says what it left unpushed, before the entry line"
+fresh
+track "$FIX/other"
+run "first" --repo "$FIX/other"
+assert_eq "the first exits 0" "$RC" 0
+assert_contains "says 1 commit, the branch and its upstream" "$(unpushed_line)" "1 commit on main, ahead of origin/main"
+assert_contains "and that it waits for a push" "$(unpushed_line)" "until someone pushes main"
+assert_eq "the entry is still the last line" "$(printf '%s\n' "$OUT" | tail -1)" "- $TODAY — first"
+run "second" --repo "$FIX/other"
+assert_eq "the second exits 0" "$RC" 0
+assert_contains "says 2 commits, the branch and its upstream" "$(unpushed_line)" "2 commits on main, ahead of origin/main"
+assert_eq "one such line" "$(unpushed_line | wc -l | tr -d ' ')" 1
+assert_eq "and the entry is still the last line" "$(printf '%s\n' "$OUT" | tail -1)" "- $TODAY — second"
+
+echo "0279 AC3 — a destination with no upstream still takes the park, and says there is none"
+fresh
+before_o="$(commits "$FIX/other")"
+run "x" --repo "$FIX/other"
+assert_eq "exits 0" "$RC" 0
+assert_contains "says there is no upstream" "$(unpushed_line)" "main has no upstream"
+assert_eq "the entry is the last line" "$(printf '%s\n' "$OUT" | tail -1)" "- $TODAY — x"
+assert_eq "and is committed" "$(commits "$FIX/other") $(git -C "$FIX/other" status --porcelain)" "$((before_o + 1)) "
+
+echo "0279 AC4 — this project's own backlog is parked in as before, however it is named"
+fresh
+track "$FIX/repo"; fall_behind "$FIX/repo"
+for own in "" "$FIX/repo" "$FIX/repo/.tickets"; do
+  before="$(commits "$FIX/repo")"
+  if [ -n "$own" ]; then run "x" --repo "$own"; else run "x"; fi
+  label="${own:+--repo naming it (${own#"$FIX/"})}"; label="${label:-no --repo}"
+  assert_eq "$label: lands while one code-only commit behind" "$RC $(commits "$FIX/repo")" "0 $((before + 1))"
+  assert_not_contains "$label: no upstream refusal or line" "$OUT$ERR" "upstream"
+  assert_not_contains "$label: no unpushed line" "$OUT$ERR" "unpushed"
+done
+
 # --- FR1 ----------------------------------------------------------------------------------------
 echo "0242 FR1 — a busy lock is retried, then refused, and never broken"
 fresh

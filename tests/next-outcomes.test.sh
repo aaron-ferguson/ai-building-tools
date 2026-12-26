@@ -509,6 +509,127 @@ assert_contains "the age limit does not date from it"      "$out" 'oldest entry 
 assert_contains "and the listing still shows it"           "$(run_next --findings-list)" '2026-11-01'
 rm -rf "$TOOLS_FIX"
 
+# --- 0279 — a tools buffer no retro could drain is left out of the gate, and named ---------------
+# Two local entries and two in a tools checkout with a real upstream, against a threshold of 4: the
+# count crosses exactly when the tools buffer is in it. $T is the checkout.
+T="$WORK/toolsco"
+tools_fixture() { # tools_fixture [git] — `git` gives the checkout a repo and an upstream level with it
+  scaffold
+  rm -rf "$T" "$T.git"
+  printf 'project: Fixture\nfindings_threshold: 4\ntools:\n  path: ../toolsco\n' > "$FIX/.tickets/config.yml"
+  add_findings "$(printf -- '- 2026-09-05 — a local entry.\n- 2026-09-06 — a second local entry.')"
+  mkdir -p "$T/.tickets"
+  printf '# Findings\n\n---\n\n- 2026-09-01 — a tools entry.\n- 2026-09-07 — a second tools entry.\n' > "$T/.tickets/FINDINGS.md"
+  echo code > "$T/code.txt"
+  add_row 0101 'A ready ticket' develop ready ''
+  add_ticket 0101 develop ready '[]' '' a/one.md
+  seal
+  [ "${1:-}" = git ] || return 0
+  git -C "$T" init -q -b main
+  git -C "$T" config user.email test@example.invalid
+  git -C "$T" config user.name "next test"
+  git -C "$T" add -A; git -C "$T" commit -q -m tools
+  git clone -q --bare "$T" "$T.git"
+  git -C "$T" remote add origin "$T.git"
+  git -C "$T" fetch -q origin
+  git -C "$T" branch -q --set-upstream-to=origin/main main
+}
+tools_commit() { # tools_commit <path> — one commit in the checkout, unpushed
+  echo x >> "$T/$1"; git -C "$T" add -- "$1"; git -C "$T" commit -q -m "touch $1" -- "$1"
+}
+tools_behind() { # tools_behind <path> — one pushed commit touching <path> that the checkout then lacks
+  tools_commit "$1"; git -C "$T" push -q origin main; git -C "$T" reset -q --hard HEAD~1
+}
+# Files, index bytes, refs and commits: what a read may not change. A tracked file is given a new
+# mtime first, so a `git status` that refreshes the index would rewrite it and show here.
+tools_state() {
+  (cd "$T" && find . -type f ! -path './.git/*' | LC_ALL=C sort | xargs cksum; cksum .git/index
+   git for-each-ref; git rev-list --all HEAD)
+}
+
+echo "0279 AC5 — a tools checkout behind its upstream that cannot fast-forward is left out, and named"
+for why in ahead dirty outside; do
+  tools_fixture git
+  case "$why" in
+    ahead)   tools_behind .tickets/more.md; tools_commit .tickets/mine.md; counts='1 behind and 1 ahead' ;;
+    dirty)   tools_behind .tickets/more.md; echo edit > "$T/scratch.txt"; counts='1 behind and 0 ahead' ;;
+    outside) tools_behind code.txt; counts='1 behind and 0 ahead' ;;
+  esac
+  touch -t 203001010000 "$T/code.txt"
+  state="$(tools_state)"
+  out="$(run_next --findings)" && rc=0 || rc=$?
+  assert_rc       "$why: --findings exits 0"             "$rc" 0 "$out"
+  assert_contains "$why: counts the local two"           "$out" 'FINDINGS  2 entries'
+  assert_contains "$why: names the two left out"         "$out" '2 tools entries left out'
+  assert_contains "$why: the checkout and both counts"   "$out" "toolsco is $counts of origin/main"
+  assert_contains "$why: and that a person has to act"   "$out" 'a person has to bring it up to date'
+  list="$(run_next --findings-list)" && rc=0 || rc=$?
+  assert_eq       "$why: the listing is the local two"   "$rc $(printf '%s\n' "$list" | grep -c .) $(printf '%s\n' "$list" | grep -c 'local entry')" '0 2 2'
+  out="$(run_next --drive --scope 9999)" && rc=0 || rc=$?
+  assert_rc       "$why: --drive does not dispatch retro" "$rc" 3 "$out"
+  assert_not_contains "$why: nor name it"                "$out" 'DISPATCH  retro'
+  note="$(printf '%s\n' "$out" | grep '^NOTE .*left out' || true)"
+  assert_contains "$why: --drive carries it as a NOTE"   "$note" "2 tools entries left out"
+  assert_contains "$why: with the checkout and counts"   "$note" "toolsco is $counts of origin/main"
+  assert_eq       "$why: the tools checkout is unchanged" "$(tools_state)" "$state"
+done
+
+echo "0279 FR4 — a rename out of code into the backlog directory is an incoming path outside it"
+tools_fixture git
+git -C "$T" mv code.txt .tickets/code.txt; git -C "$T" commit -q -m move
+git -C "$T" push -q origin main; git -C "$T" reset -q --hard HEAD~1
+assert_contains "left out" "$(run_next --findings)" '2 tools entries left out'
+
+echo "0279 AC6 — a tools checkout a retro can reach is counted as before"
+for why in level backlog-only no-upstream not-git; do
+  case "$why" in
+    level)        tools_fixture git ;;
+    backlog-only) tools_fixture git; tools_behind .tickets/more.md ;;
+    no-upstream)  tools_fixture git; git -C "$T" branch -q --unset-upstream ;;
+    not-git)      tools_fixture ;;
+  esac
+  out="$(run_next --findings)" && rc=0 || rc=$?
+  assert_rc           "$why: exits 0"           "$rc" 0 "$out"
+  assert_contains     "$why: counts all four"   "$out" 'FINDINGS  4 entries'
+  assert_not_contains "$why: leaves nothing out" "$out" 'left out'
+  assert_not_contains "$why: and nothing is unpushed" "$out" 'unpushed'
+  out="$(run_next --drive --scope 9999)" && rc=0 || rc=$?
+  assert_rc           "$why: --drive exits 5"   "$rc" 5 "$out"
+done
+
+echo "0279 AC7 — an entry left out has no clock, and the omission needs no local buffer to be printed"
+tools_fixture git; tools_behind code.txt
+printf 'findings_max_sprints: 1\n' >> "$FIX/.tickets/config.yml"
+mkdir -p "$FIX/.tickets/runs"
+printf '{"event": "sprint_ended", "run": "r", "at": "2026-09-03T00:00:00Z"}\n' > "$FIX/.tickets/runs/r.jsonl"
+out="$(run_next --findings)" && rc=0 || rc=$?
+assert_contains     "dates the local entry"           "$out" 'oldest entry 2026-09-05 has survived 0 completed'
+assert_not_contains "and not the older tools one"     "$out" '2026-09-01'
+out="$(run_next --drive --scope 9999)" && rc=0 || rc=$?
+assert_rc           "so the age limit is not crossed" "$rc" 3 "$out"
+rm "$FIX/.tickets/FINDINGS.md"
+out="$(run_next --findings)" && rc=0 || rc=$?
+assert_rc       "no local buffer: exits 0"            "$rc" 0 "$out"
+assert_contains "counts nothing"                      "$out" 'FINDINGS  0 entries'
+assert_contains "and still prints the omission"       "$out" '2 tools entries left out'
+out="$(run_next --drive --scope 9999)" && rc=0 || rc=$?
+assert_contains "and so does --drive"                 "$(printf '%s\n' "$out" | grep '^NOTE' || true)" '2 tools entries left out'
+
+echo "0279 AC8 — unpushed commits in the tools checkout are named, and its entries still counted"
+tools_fixture git
+out="$(run_next --findings)" && rc=0 || rc=$?
+assert_not_contains "level: no such line"             "$out" 'unpushed'
+tools_commit code.txt; tools_commit .tickets/a.md; tools_commit .tickets/b.md
+out="$(run_next --findings)" && rc=0 || rc=$?
+assert_rc       "three ahead: exits 0"                "$rc" 0 "$out"
+assert_contains "names the count and the branch"      "$out" '3 unpushed commits on main'
+assert_contains "and the entries are still counted"   "$out" 'FINDINGS  4 entries'
+# other.txt, not code.txt: a commit identical to the pushed one, made in the same second, is that commit.
+tools_fixture git; tools_behind code.txt
+tools_commit other.txt; tools_commit .tickets/a.md; tools_commit .tickets/b.md
+out="$(run_next --findings)" && rc=0 || rc=$?
+assert_contains "ahead and behind: the line is there too" "$out" '3 unpushed commits on main'
+
 echo "0242 FR36 — --help documents --findings-list"
 scaffold
 seal
