@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.67 — 2026-12-26
+
 - queue can park an idea without specifying it: say "just note it" and `./capture --park` writes a problem statement with an id and no row; `./next --parked` lists parked ideas, and `./capture --promote` gives one its place in the queue once it is specified (0138).
 - sprint no longer runs the closing retro in the middle of a run when a ticket in the confirmed scope goes back to queue: `./next --drive` dispatches that repair first and holds the findings gate until the scope is finished (0274).
 - A company profile can declare an artifact gate, a stage that a ticket may not leave until a named artifact exists: queue copies it into `config.yml` and asks its question on every new ticket, and `./handoff`, `./close`, `./capture` and `./reopen` refuse the move while it is unanswered. A project with no declared gate sees no change (0214).
