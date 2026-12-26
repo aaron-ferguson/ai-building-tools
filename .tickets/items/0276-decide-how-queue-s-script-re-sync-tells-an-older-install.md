@@ -198,3 +198,51 @@ this repo's current template bytes.
   FR7 moved the commit unchanged, so this was left; it has no row.
 - 2026-12-26 — develop 2789: `skills/sprint/SKILL.md` was edited beyond `expects:`: its Step 1 described the
   old branch-check-only repair.
+
+## QA evidence
+
+Verified 2026-12-26 by verify dceb at `80323048`. **PASS.**
+
+Conventions: ../ai-building-conventions
+
+- Command run: `.tickets/runs/suite.sh . .tickets/runs/verify-0276 3` (every `tests/*.test.sh`, one log
+  per file, the `commands.unit` set without its fail-fast): `files 54, red 0, cases passed 5701`.
+- `./next --ac-digest 0276 --check`: `0276: ac_digest matches`.
+- Tree clean before the suite and after the last check, so not advisory.
+- The repo copy is what was verified. The installed 0.9.66 has no `sync-scripts`.
+- Mutations: 49, each in its own full clone of `80323048`, all run by this pass, all red. Controls green:
+  `tests/sync-scripts.test.sh` `100 passed, 0 failed`; `tests/sprint-preflight.test.sh`
+  `85 passed, 0 failed`; `tests/release.test.sh` `93 passed, 0 failed`. One mutation, `shared_branch:`
+  ignored, was first written so that it changed nothing and read green; corrected, it reds 3.
+
+| Row | How checked | Result |
+|---|---|---|
+| AC1 | `tests/sync-scripts.test.sh` AC1, two unlisted scripts. Reds: every difference counts as superseded 14; ASK names only the last file 1; ASK exits 1 6 | pass |
+| AC2 | same file, AC2. Reds: list not read 15; commit takes the whole tree 2; `--apply` not checked 3; mode not set 1; missing script not copied 4; a second commit 2 | pass |
+| AC3 | same file, AC3. Reds: ASK only when every differing script is unrecognised 3; missing files copied before the ASK 1 | pass |
+| AC4 | same file, AC4. Reds: absent list reads as superseded 5; empty list not checked 2; name ignored 2 | pass |
+| AC5 | same file, AC5, listed and current versions. Reds: raw-byte hash 3; current template not accepted 2 | pass |
+| AC6 | same file, AC6. Reds: lacks-a-script rule restored 2; the unknown executable deleted 2 | pass |
+| AC7 | same file, AC7. Reds: detached check 3; shallow check 3; local ref 6; `origin/` ref 3; `shared_branch:` 3; each of the five project-owned files written, one at a time, 28 or 29; project-owned files in the compared set 19 | pass |
+| AC8 | `tests/sprint-preflight.test.sh` 0276 AC8 and 0268 AC1 to AC3. Reds: `preflight` from before the change 8; lines not relayed 10; `--apply` without `--repair` 4; `--apply` never passed 6; unrecognised script copied 3 | pass |
+| AC9 | `tests/sync-scripts.test.sh` AC9. Reds: `--first-parent` 2; `-m --full-history` dropped 2; newest commit only 3; duplicates kept 5; shallow refusal removed 2; refusal empties the list 1; refusal not naming `--unshallow` 1 | pass |
+| AC10 | `tests/release.test.sh` 0276 AC10 and the older fixtures. Reds: step 7 call removed 2; list left out of the commit 2; step 4 refusal removed 2; refusal exits 1 1; templates-directory check removed 13 | pass |
+| AC11 | `tests/sync-scripts.test.sh` AC11. Reds: first, middle and last line deleted, 1 each. In a fresh full clone `tools/superseded-scripts` rewrites the committed list byte for byte, 240 versions | pass |
+| NFR Portability | No `<rev>:<path>` argument in either script, `LC_ALL=C sort`, CRs removed before hashing; AC5's raw-byte mutation reds. **Observed on Linux only**: CI runs on `main` or a pull request, so its macOS and Windows runs come after this branch is pushed there | pass on Linux |
+| NFR Single definition | `skills/sprint/preflight` holds no compare, copy or commit of its own. AC8's stub case reds against the old `preflight` | pass |
+| NFR Documentation | Prose only: `queue` Step 0, `sprint` Step 1, the README test list and the `## Unreleased` note read against the script's behaviour | pass |
+
+Clause table, every row asserted and none green under its mutation: AC1 Given (two unlisted names), ASK
+naming both, exit, HEAD and files unchanged; AC2 Given (listed, and lacking `rank`), REPAIR and nothing
+changed, both equal, both executable, one commit, those paths only; AC3 Given (one of each kind), nothing
+copied; AC4 absent, empty, other name, each ASK and nothing copied; AC5 listed and current, each replaced;
+AC6 OK, file untouched; AC7 detached, shared branch ahead (local, `origin/`, configured), shallow, each ASK
+and nothing copied, five files unchanged; AC8 ASK relayed and no commit, APPLIED, RECHECK matches, marker;
+AC9 A, B on a merged branch, C, once each, shallow exit, message, list unchanged; AC10 list in the bump
+commit, exit 3, HEAD and `plugin.json` unchanged, older fixtures; AC11 every version.
+
+Beyond the criteria, by hand: 0.9.52 and 0.9.59 installs, each with the list it would have shipped, over
+this commit's scripts print `ASK` and change nothing; this install over each of those backlogs prints
+`APPLIED` in one commit, then `OK`. A hand edit's way out (`git rm`, commit, re-run) restores the template
+and leaves another session's staged file staged, from an install path with a space in it. Always-on rules:
+refusals are loud and precede any write; the diff adds no log field, egress, auth or UI.
