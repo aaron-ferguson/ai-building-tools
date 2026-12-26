@@ -2389,13 +2389,14 @@ fi
 # it the check read a correctly stopped heartbeat as an orphan. Where PID 1 reaps late -- a container
 # whose init is not a reaper, or any machine under load -- that is the intermittent `0234 AC25` red
 # 0165's clean child copy hit (seen: 1, alive: <pid>), 1 run in 12 with three copies running at once.
-# The zombie is FORCED here rather than waited for: a shell that backgrounds a `sleep 0` and then
+# The zombie is FORCED here rather than waited for: a shell that backgrounds a `sleep 1` and then
 # execs into a `sleep` never waits on it, so the dead child stays a zombie for as long as that sleep
-# runs. A live control beside it keeps the helper from passing by calling everything dead.
+# runs. It must die AFTER the exec: a `sleep 0` could die first, the shell then reaped it, and the
+# case red on a macOS runner with no zombie to look at (2026-12-26). A live control beside it keeps the helper from passing by calling everything dead.
 echo "0247 AC3 — the heartbeat survivor check counts a zombie as dead and a running process as alive"
 ZDIR="$FIX/0247-zombie"
 mkdir -p "$ZDIR"
-sh -c 'sleep 0 & echo $! > "$1/zombie"; exec sleep 8' sh "$ZDIR" & Z_HOLDER=$!
+sh -c 'sleep 1 & echo $! > "$1/zombie"; exec sleep 8' sh "$ZDIR" & Z_HOLDER=$!
 sleep 8 & Z_LIVE=$!
 z_n=0
 until [ -s "$ZDIR/zombie" ] && ps -o stat= -p "$(cat "$ZDIR/zombie")" 2>/dev/null | grep -q Z; do
