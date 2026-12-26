@@ -20,6 +20,7 @@ the release session, because only a whole-release view can say it.
 - design keeps a glossary of a project's own terms in `docs/glossary.md`, starting it when the first term is settled, and develop reads it before building and stops on a ticket that uses a term against its entry (0069).
 - develop has a written method for a bug that will not reproduce at first: get one command that fails on the reported symptom before testing any theory, then rank three to five causes, and record a null result rather than guess. It loads only on those bugs (0070).
 - verify can pass a finished leg of a sliced ticket and send the ticket to queue in one step, when a later slice's criteria contradict what was built: `./handoff <id> <token> queue --slice S<n>`. A sprint then runs the queue repair before the next build, instead of building into the contradiction (0282).
+- An older install no longer downgrades a newer backlog's scripts, whether through queue or sprint's `preflight --repair`: both run one `sync-scripts`, which copies only when every differing script is a version the install has replaced. Otherwise it copies nothing and prints `ASK`, so a script edited by hand is now reported, not overwritten; to take the template instead, `git rm` that copy, commit, and re-run (0276).
 
 ## 0.9.66 — 2026-12-25
 

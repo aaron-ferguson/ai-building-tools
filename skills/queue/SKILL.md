@@ -115,29 +115,25 @@ test/lint/typecheck commands rather than guessing. Leave `tracker:`, `cost_track
 mirrored into the wrong project is noise on someone else's board.
 
 **A backlog that already exists can still be missing the scripts — or be running stale copies of
-them.** Check every executable in this skill's `templates/`, plus `item.md`, each time you open a
-backlog rather than only when you create one: every backlog predating a script has none, and the
-project that develops them is the last to receive them — six sessions hit that before it became a
-ticket. **Compare the bytes, not a version string.** Drift is silent and fast: one project was
-measured 582 lines behind, re-synced, and behind again the same day when an upstream release added a
-script it did not have. A version line would be a second thing to keep true, and the release chain
-already learned the harder half of this — a reported success can extract nothing, and only a
-byte-level comparison catches it. Re-copy whatever is absent or differs, `chmod +x`, commit.
-**A difference has a direction, and the bytes do not show it**: where the backlog holds a script the
-install's `templates/` lacks, the install is the older side — re-copy nothing and report the stale
-install, or the re-sync downgrades every newer script. **Read the source with `cat <src> > <dest>`,
-not `cp <src> <dest>`**: an unattended harness can refuse a `cp` whose source is the plugin cache as a
-sensitive path, and the re-sync stalls on a prompt nobody answers.
+them.** So each time you open one, not only when you create it, run the re-sync from the directory this
+skill was loaded from, at the project root:
 
-**Check the branch before you re-copy** (0257). The current scripts refuse a write when `HEAD` is
-detached, or when the shared branch (`shared_branch:`, then `origin/HEAD`, then `main`) carries
-backlog commits `HEAD` lacks: `git rev-list --count HEAD..<ref> -- <backlog dir>` above 0 for its
-local or `origin/` ref (`CONCURRENCY.md`, *The backlog is written on one branch*). Run that check
-first. Where it would refuse, re-copy nothing and escalate, naming the current branch and the shared
-one: a re-sync that refuses the next `./claim` breaks a sprint mid-run. Where it accepts, re-copy.
+```sh
+<this skill's directory>/sync-scripts --apply      # --backlog <dir> for a legacy location
+```
+
+It compares bytes, never a version string, and decides which side is newer from
+`superseded-scripts.txt`, the list of versions this install has replaced (0276). Act on what it prints:
+
+- **`OK`, or `REPAIR` then `APPLIED`** — carry on; it copied and committed exactly the paths it names.
+- **`ASK`** — it copied nothing. Report the line as printed: the install is older than the backlog, a
+  copy was edited by hand, or the branch is one the scripts would refuse to write on
+  (`CONCURRENCY.md`, *The backlog is written on one branch*). Carry on with the backlog's own scripts,
+  and never copy a script across by hand to clear it.
+- **`FAILED`** — report the reason it gives.
 
 **Which files that covers, and which it must never touch.** The executables and `item.md` belong to
-the plugin and are replaced whenever they differ. `config.yml`, `QUEUE.md`, `DONE.md`, `FINDINGS.md`
+the plugin and are replaced once this install has superseded them. `config.yml`, `QUEUE.md`, `DONE.md`, `FINDINGS.md`
 and `RANKING.md` belong to the project — seeded once at scaffold, never overwritten, because they
 hold the project's own content. **The templates are the source and a fix flows one way** — a copy
 that needs to differ is a defect in the template, fixed there and re-copied. Editing the copy leaves
