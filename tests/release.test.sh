@@ -600,6 +600,54 @@ else
   esac
 fi
 
+# --- 0276 AC10 — the bump regenerates the superseded-scripts list ---------------------------------
+if PATH="$NOCLAUDE" command -v claude >/dev/null 2>&1; then
+  bad "0276 — could not build a PATH without \`claude\`; the cases would run the real install chain"
+else
+  unset MK_CHANGELOG
+  LIST_PATH="skills/queue/superseded-scripts.txt"
+  add_templates() { # two committed versions of one template, pushed, with no list yet
+    mkdir -p "$CO2/skills/queue/templates"
+    for v in one two; do
+      printf '#!/bin/sh\necho %s\n' "$v" > "$CO2/skills/queue/templates/claim"
+      chmod +x "$CO2/skills/queue/templates/claim"
+      git -C "$CO2" add skills/queue; git -C "$CO2" update-index --chmod=+x skills/queue/templates/claim
+      git -C "$CO2" commit -q -m "template $v"
+    done
+    git -C "$CO2" push -q origin main
+    SHA2="$(git -C "$CO2" rev-parse HEAD)"
+  }
+  echo "0276 AC10 — --bump commits the regenerated list in the bump commit"
+  L1="$FIX/list"; mkdir -p "$L1"; mk_case "$L1"; add_templates
+  L1OUT="$(PATH="$NOCLAUDE" "$TOOL" --bump --yes --record "$REC2" --plugin "$KEY" \
+            --checkout "$CO2" --confirm-device "$L1/none" 2>&1)" || true
+  case "$(git -C "$CO2" log -1 --name-only --format=%s)" in
+    *"Bump the plugin version to 1.2.4"*"$LIST_PATH"*) ok "the bump commit carries the list" ;;
+    *) bad "0276 AC10 — the bump commit does not carry $LIST_PATH: $L1OUT" ;;
+  esac
+  WANT="$(for v in one two; do printf 'claim %s\n' "$(printf '#!/bin/sh\necho %s\n' "$v" | git hash-object --stdin)"; done | LC_ALL=C sort)"
+  if [ "$(cat "$CO2/$LIST_PATH" 2>/dev/null)" = "$WANT" ]; then ok "the list holds both template versions"
+  else bad "0276 AC10 — the list is not both versions of claim: $(cat "$CO2/$LIST_PATH" 2>&1)"; fi
+  if [ -z "$(git -C "$CO2" status --porcelain)" ]; then ok "nothing is left uncommitted"
+  else bad "0276 AC10 — the release left the tree dirty: $(git -C "$CO2" status --porcelain)"; fi
+
+  echo "0276 AC10 — a shallow checkout is refused at step 4, before anything is authorised or written"
+  L2="$FIX/list-shallow"; mkdir -p "$L2"; mk_case "$L2"; add_templates
+  git clone -q --no-local --depth 1 "$REMOTE2" "$L2/shallow"
+  L2ST=0
+  L2OUT="$(PATH="$NOCLAUDE" "$TOOL" --bump --yes --record "$REC2" --plugin "$KEY" \
+            --checkout "$L2/shallow" --confirm-device "$L2/none" 2>&1)" || L2ST=$?
+  if [ "$L2ST" -eq 3 ]; then ok "exits 3"; else bad "0276 AC10 — exit $L2ST, not 3: $L2OUT"; fi
+  case "$L2OUT" in
+    *"step 5/9"*) bad "0276 AC10 — the refusal came at or after step 5: $L2OUT" ;;
+    *"step 4/9"*"git fetch --unshallow"*) ok "refused at step 4, naming git fetch --unshallow" ;;
+    *) bad "0276 AC10 — the refusal does not name git fetch --unshallow at step 4: $L2OUT" ;;
+  esac
+  if untouched "$L2/shallow" "$SHA2" && [ -z "$(git -C "$L2/shallow" status --porcelain)" ]; then
+    ok "HEAD, plugin.json and the tree are unchanged"
+  else bad "0276 AC10 — the refusal left something changed"; fi
+fi
+
 # --- every install record is updated and verified, not only the user one ------------------------
 #
 # WHY. On 2026-11-18 this repo enabled the plugin in its own committed settings, so the record

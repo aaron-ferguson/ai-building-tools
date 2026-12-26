@@ -70,6 +70,9 @@
 # `### Did not change` line that ends a version section is the release session's to write under
 # `## Unreleased` before the bump, because only a whole-release view can say it.
 #
+# THE SUPERSEDED-SCRIPTS LIST RIDES THE BUMP TOO (0276). `tools/superseded-scripts` rewrites it at step
+# 7 from the whole git history, so a shallow checkout is refused at step 4.
+#
 # Requires: sh, git, python3. Every step says whether it acted or was already satisfied, and the
 # whole thing is safe to re-run.
 #
@@ -83,6 +86,11 @@ ME="release"
 
 die() { printf '%s: %s\n' "$ME" "$1" >&2; exit "${2:-1}"; }
 say() { printf '%s\n' "$1"; }
+
+# The list a re-sync reads to tell which scripts this release supersedes (0276). A bump regenerates it
+# from history, so a checkout holding the templates must hold their whole history too.
+SCRIPT_TEMPLATES="skills/queue/templates"
+SUPERSEDED_LIST="skills/queue/superseded-scripts.txt"
 
 # --- reading the two JSON files ----------------------------------------------------------------
 
@@ -490,6 +498,11 @@ cmd_release() {
       say "  STOPPED   CHANGELOG.md's ## Unreleased is empty, so this release would ship no notes"
       die "add the release notes under ## Unreleased, or re-run with --no-behaviour-change if this release changes no behaviour -- nothing has been committed or pushed" 3
     fi
+    if [ -d "$CHECKOUT/$SCRIPT_TEMPLATES" ] \
+       && [ "$(git -C "$CHECKOUT" rev-parse --is-shallow-repository)" = true ]; then
+      say "  STOPPED   this clone is shallow, so $SUPERSEDED_LIST cannot list every version"
+      die "run git fetch --unshallow, then re-run -- nothing has been committed or pushed" 3
+    fi
     BUMP_DUE=1
     say "  acted     will bump .claude-plugin/plugin.json to $NEXT_VERSION (applied at step 7)"
   else
@@ -527,7 +540,18 @@ cmd_release() {
   # 7 — apply the bump the gate decided on, then commit it by pathspec: another session may have
   #     staged something in this repo.
   say "$ME: step 7/9 bump and commit"
+  BUMP_PATHS=".claude-plugin/plugin.json"
   if [ "$BUMP_DUE" -eq 1 ]; then
+    BUMP_PATHS=".claude-plugin/plugin.json CHANGELOG.md"
+    # First, because it is the one part of the bump that can refuse: nothing else is written yet.
+    if [ -d "$CHECKOUT/$SCRIPT_TEMPLATES" ]; then
+      "$SELF_DIR/superseded-scripts" --checkout "$CHECKOUT" >/dev/null \
+        || die "could not regenerate $SUPERSEDED_LIST; nothing has been bumped, committed or pushed" 1
+      git -C "$CHECKOUT" ls-files --error-unmatch -- "$SUPERSEDED_LIST" >/dev/null 2>&1 \
+        || git -C "$CHECKOUT" add -N -- "$SUPERSEDED_LIST"
+      BUMP_PATHS="$BUMP_PATHS $SUPERSEDED_LIST"
+      say "  acted     regenerated $SUPERSEDED_LIST"
+    fi
     python3 -c 'import json,sys
 p, v = sys.argv[1], sys.argv[2]
 d = json.load(open(p))
@@ -543,8 +567,6 @@ open(p, "w", newline="\n").write(json.dumps(d, indent=2) + "\n")' "$PLUGIN_FILE"
   if git -C "$CHECKOUT" diff --quiet -- .claude-plugin/plugin.json; then
     say "  satisfied .claude-plugin/plugin.json has no uncommitted change"
   else
-    BUMP_PATHS=".claude-plugin/plugin.json"
-    [ "$BUMP_DUE" -eq 1 ] && BUMP_PATHS="$BUMP_PATHS CHANGELOG.md"
     # shellcheck disable=SC2086
     git -C "$CHECKOUT" commit -q -m "Bump the plugin version to $LOCAL_VERSION
 
