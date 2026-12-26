@@ -3,7 +3,7 @@ id: "0276"
 title: Decide how queue's script re-sync tells an older install from a newer backlog
 type: bug
 next: design
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -15,8 +15,8 @@ blocked_by: []
 relates: []
 expects:
   - skills/queue/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "c00a"
+claimed_at: 2026-12-26T13:52:43Z
 touches:
 slice:
 ac_digest: AC1=7ecbb8b7
