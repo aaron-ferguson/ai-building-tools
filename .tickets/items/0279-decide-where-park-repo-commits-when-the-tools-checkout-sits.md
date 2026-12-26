@@ -2,8 +2,8 @@
 id: "0279"
 title: Decide where ./park --repo commits when the tools checkout sits on a main only a release may push
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -23,20 +23,9 @@ expects:
   - references/CONVENTIONS.md
   - skills/retro/SKILL.md
   - skills/sprint/SKILL.md
-claimed_by: "276f"
-claimed_at: 2026-12-26T23:22:23Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/templates/park
-  - .tickets/park
-  - skills/queue/templates/next
-  - .tickets/next
-  - tests/park.test.sh
-  - tests/next-outcomes.test.sh
-  - tests/next-fixture.sh
-  - references/CONVENTIONS.md
-  - skills/retro/SKILL.md
-  - skills/sprint/SKILL.md
-  - CHANGELOG.md
 slice:
 ac_digest: AC1=fe098742 AC2=1e4614ec AC3=3f6b6808 AC4=2df92e7d AC5=70596cb3 AC6=defdb568 AC7=c7929462 AC8=29006fdd AC9=3b679855
 ---
@@ -164,3 +153,40 @@ and kept, since AC9 is a reading. `size` goes from s to m, because `./next` is n
 rewrapping the guarded phrases. The tools fixtures in `tests/next.test.sh` and
 `tests/next-outcomes.test.sh` are not git checkouts, which AC6 keeps counted. Edit the `templates/`
 copies and carry the same bytes to `.tickets/`.
+
+### Build — 2026-12-26, develop 276f
+
+Commits `89026ac3` (scripts and tests), `c6734a68` (prose), `be6c3416` (two wraps the suite refused).
+`tools/run-suite --jobs 4` at `be6c3416`, clean tree: 58 files, 0 red, 5872 cases.
+
+- `upstream_state` is a declared copy in `park` and `next` (`tests/declared-copies.test.sh`).
+- `park` compares resolved directories, not whether `--repo` was given, so naming its own repo by any
+  path is exempt (FR3).
+- `next` tests "an incoming path outside the backlog directory" with `diff-tree` and an exclusion
+  pathspec. `git diff --name-only`, the form `CONCURRENCY.md` gives, lists only a rename's destination,
+  so a file moved out of code into `.tickets/` would have read as backlog-only. A test covers it.
+- `--findings-list` prints no omission line: FR5 names `--findings` and `--drive`, and a sweeper reads
+  the listing by line.
+- `--drive` prints its NOTE where it evaluates the findings gate. A call that dispatches verify or queue
+  before reaching the gate prints none, since no count was read.
+- In a shallow clone the counts are only what git can see. `park` then errs towards the local fallback.
+  Reasoned, not run.
+
+**Mutations, all run**, one per scratch clone, against the 0279 sections of `tests/park.test.sh` and
+`tests/next-outcomes.test.sh`; both unmutated controls green, all 19 red:
+
+| Criterion | Mutation that reds it |
+|---|---|
+| AC1 | refusal removed; refusal only when ahead is 0; counts swapped; directory name replaced by a literal `<repo>`; shared-branch refusal removed (FR1 order) |
+| AC2, AC3 | each `unpushed:` line silenced |
+| AC4 | every destination treated as another repo; any `--repo` treated as another repo |
+| AC5 | ahead, dirty and outside-path tests each removed; `--no-optional-locks` removed; NOTE removed; buffer still counted when left out |
+| AC6 | every incoming path blocks; a level checkout blocks |
+| AC7 | omission removed from the no-local-buffer path |
+| AC8 | unpushed line removed |
+
+AC9 is a reading: `references/CONVENTIONS.md` *Routing a finding to the repo it is about*,
+`skills/sprint/SKILL.md` the supervisor's parking paragraph, `skills/retro/SKILL.md` Step 3 and Step 5
+*Nobody to ask*.
+
+Nothing surprising to park.
