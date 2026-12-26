@@ -2,8 +2,8 @@
 id: "0214"
 title: Add a profile-declared gate that a stage refuses to pass without its artifact
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -24,10 +24,11 @@ expects:
   - skills/verify/SKILL.md
   - references/TRACKER.md
   - tests/artifact-gate.test.sh  # new
-claimed_by: "baa7"
-claimed_at: 2026-12-26T14:32:28Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=e2ea7fad AC2=291e3dc1 AC3=16470853 AC4=1771099a AC5=6d77ca4a AC6=5b68e076 AC7=a9c8663c AC8=3d4b5a88
+closed: 2026-12-26
 ---
 
 ## Problem
@@ -60,14 +61,14 @@ Settled by design 1727 on 2026-12-13 (*Notes & decisions*). Called an **artifact
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture `config.yml` with one artifact gate on field `x_record` blocking `verify` and a ticket at `next: verify` whose `x_record:` is empty, when `close` runs, then it exits non-zero, names the gate and `x_record`, and leaves the tree unchanged. Red: removing the check lets the close succeed (`tests/artifact-gate.test.sh`).
-- [ ] AC2 — Given the AC1 fixture with `x_record:` set to a path, and again with it set to `n/a`, when `close` runs, then it succeeds. Red: a check that refuses whenever a gate is declared fails this (`tests/artifact-gate.test.sh`).
-- [ ] AC3 — Given the AC1 fixture with the `x_record:` key absent, when `close` runs, then it exits non-zero and says the gate was never answered. Red: a check that treats an absent key as `n/a` passes it (`tests/artifact-gate.test.sh`).
-- [ ] AC4 — Given a gate blocking `develop` and an item at `next: develop` with the field empty, when `handoff <id> <token> verify` runs, then it refuses; given the same gate and an item at `next: verify` with the field empty, `handoff <id> <token> develop` (a move backwards) is not refused on the gate; and given a `capture` draft at `next: verify` with the field empty, `capture` refuses. Red: enforcing in `close` alone lets the handoff and the capture through (`tests/artifact-gate.test.sh`).
-- [ ] AC5 — Given an `artifact_gates:` block with an unknown key, and separately one with a `field` colliding with `next`, when `close`, `handoff` and `next` run, then each exits non-zero naming the offending line. Red: a parser that defaults to "no gate" on error lets the close succeed (`tests/artifact-gate.test.sh`).
-- [ ] AC6 — Given the AC1 fixture, when `next` lists the ticket, then its output carries one line naming the gate and `x_record`, and the row is still listed. Red: removing the annotation, or skipping the row (`tests/artifact-gate.test.sh`).
-- [ ] AC7 — Given a `config.yml` with no `artifact_gates:` block, when the existing suite runs, then every file in `tests/*.test.sh` is green with no expected output changed. Red: any new line in `close`, `handoff`, `capture` or `next` output reds an existing case.
-- [ ] AC8 — Given `references/ARTIFACT-GATES.md` and the changed `queue`, `develop` and `verify` skills, when verify reads them, then the four keys and the pass rule appear in the reference only, each skill cites it, and no organization's name or gate appears in any changed file or the commit. Red: a reading finding a restated key list or company material.
+- [x] AC1 — Given a fixture `config.yml` with one artifact gate on field `x_record` blocking `verify` and a ticket at `next: verify` whose `x_record:` is empty, when `close` runs, then it exits non-zero, names the gate and `x_record`, and leaves the tree unchanged. Red: removing the check lets the close succeed (`tests/artifact-gate.test.sh`).
+- [x] AC2 — Given the AC1 fixture with `x_record:` set to a path, and again with it set to `n/a`, when `close` runs, then it succeeds. Red: a check that refuses whenever a gate is declared fails this (`tests/artifact-gate.test.sh`).
+- [x] AC3 — Given the AC1 fixture with the `x_record:` key absent, when `close` runs, then it exits non-zero and says the gate was never answered. Red: a check that treats an absent key as `n/a` passes it (`tests/artifact-gate.test.sh`).
+- [x] AC4 — Given a gate blocking `develop` and an item at `next: develop` with the field empty, when `handoff <id> <token> verify` runs, then it refuses; given the same gate and an item at `next: verify` with the field empty, `handoff <id> <token> develop` (a move backwards) is not refused on the gate; and given a `capture` draft at `next: verify` with the field empty, `capture` refuses. Red: enforcing in `close` alone lets the handoff and the capture through (`tests/artifact-gate.test.sh`).
+- [x] AC5 — Given an `artifact_gates:` block with an unknown key, and separately one with a `field` colliding with `next`, when `close`, `handoff` and `next` run, then each exits non-zero naming the offending line. Red: a parser that defaults to "no gate" on error lets the close succeed (`tests/artifact-gate.test.sh`).
+- [x] AC6 — Given the AC1 fixture, when `next` lists the ticket, then its output carries one line naming the gate and `x_record`, and the row is still listed. Red: removing the annotation, or skipping the row (`tests/artifact-gate.test.sh`).
+- [x] AC7 — Given a `config.yml` with no `artifact_gates:` block, when the existing suite runs, then every file in `tests/*.test.sh` is green with no expected output changed. Red: any new line in `close`, `handoff`, `capture` or `next` output reds an existing case.
+- [x] AC8 — Given `references/ARTIFACT-GATES.md` and the changed `queue`, `develop` and `verify` skills, when verify reads them, then the four keys and the pass rule appear in the reference only, each skill cites it, and no organization's name or gate appears in any changed file or the commit. Red: a reading finding a restated key list or company material.
 
 ## QA plan
 
@@ -148,3 +149,44 @@ Settled by design 1727 on 2026-12-13 (*Notes & decisions*). Called an **artifact
   - AC7: the whole suite at 8f4314c2, 53 files, 5404 passed, 0 failed; no existing expectation was edited
     except the recorded size argument in `tests/skill-size.test.sh` and README's list of suites.
   - AC8 is verify's reading. The gate names in the test are invented.
+
+## QA evidence
+
+**PASS**, 2026-12-26, verify `baa7`. Checked the committed tree at 8f2f7c22, in a detached worktree.
+
+Conventions: ../ai-building-conventions
+Command: `tests/artifact-gate.test.sh` (`artifact-gate: 146 passed, 0 failed`), then `.tickets/runs/suite.sh .tickets/runs/ver2/base .tickets/runs/ver2/suite-out 3`, which runs every `tests/*.test.sh` three at a time: `files 53, red 0, cases passed 5539`. No lint or typecheck is configured.
+`./next --ac-digest 0214 --check`: `ac_digest matches`.
+
+Clause table and mutations. Each mutant ran `tests/artifact-gate.test.sh` in its own scratch copy; the unmutated control was 146 passed, 0 failed. A mutation of the shared block went into every copy of it.
+
+| AC / clause | Mutation | Result |
+|---|---|---|
+| AC1 `close` exits non-zero, tree unchanged | check removed from `close` | red, 83 |
+| AC1 empty field | empty read as filled | red, 40 |
+| AC1 names the gate / names `x_record` | each name dropped from the refusal | red, 4 / 6 |
+| AC2 a path, and `n/a`, both close | refuse whenever a gate is declared / `n/a` read as empty | red, 9 / 5 |
+| AC3 absent key refused | absent read as answered | red, 7 |
+| AC3 says it was never answered | absent reported as empty | red, 2 |
+| AC4 `handoff` develop to verify refused | check removed | red, 12 |
+| AC4 backward hand-off not refused | direction and range tests removed | red, 7, the verify to develop case among them |
+| AC4 `capture` draft at verify refused | check removed | red, 7 |
+| AC5 unknown key / colliding `field` | each allowed | red, 21 / 37 |
+| AC5 `close`, `handoff`, `next` each exit non-zero | each alone defaults to no gate | red, 59 / 6 / 20 |
+| AC5 names the offending line | the line dropped from the message | red, 48 |
+| AC6 one line naming the gate and `x_record` | annotation removed / field omitted | red, 6 / 3 |
+| AC6 the row is still listed | annotated row skipped | red, 4 |
+| FR4 beyond the ACs: `--split`, `reopen --resume`, a light close over a develop gate | each check removed | red, 3 / 5 / 3 |
+
+- **AC7:** the suite is green, and the only existing test file the build changed is `tests/skill-size.test.sh`, in its recorded size argument. No expected output changed.
+- **AC8, a reading:** the four keys and the pass rule are stated in `references/ARTIFACT-GATES.md` only. `queue` (Steps 0 and 2), `develop` (Step 5) and `verify` (Step 5) each cite it and list no keys. The diff, the item and the commit messages hold no organization's name or gate; the test's gate names are invented.
+- **Walk-through in a throwaway repo:** a gate declared after an item was open made `./next develop` print the `GATE` line with the row still offered, refused `./handoff … verify` with exit 1, and let `./handoff … develop` through.
+
+| NFR | How it was checked | Result |
+|---|---|---|
+| Security | the AC5 mutations: a parser that defaults to no gate reds | holds, guarded |
+| Privacy & data | the diff and the commit messages read against `data-privacy-conventions.md` | holds; a reading, no standing guard, as the row says |
+| Documentation | each changed skill read for a restated key list | holds; a reading, no standing guard, as the row says |
+
+- **Newly reachable:** nothing without a declared gate. With one, every forward move can be refused, and each refusal says how to answer it.
+- Evidence set: the five changed scripts under `skills/queue/templates/`, `references/ARTIFACT-GATES.md`, the three skill files, `tests/artifact-gate.test.sh`. The tree was clean at both captures, so the verdict is not advisory.
