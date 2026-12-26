@@ -183,8 +183,8 @@ Re-generate only what's called out, re-display, repeat until approved.
 **A path the ticket pins wins over this default.** Where an AC or `expects` names the file — quantum-catan
 0014 required `prototypes/turn-loop/index.html` because it is served to phones — build there, and say
 so in the report. Only level 3 builds inside `prototype.root`; for levels 1 and 2 with no `prototype:`
-block configured, resolve the path from the repo root rather than stopping. Level 3 with no block has its
-own rule: *Level 3 on a pinned file*, below.
+block configured, resolve the path from the repo root rather than stopping. Level 3 with no block
+follows *Level 3 on a pinned file*, below.
 
 ### Level 1 — Diagram
 

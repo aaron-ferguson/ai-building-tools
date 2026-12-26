@@ -146,7 +146,7 @@ justification() {
 # together; moving this number alone is the drift the bound exists to catch.
 argued_at() {
   case "$1" in
-    skills/prototype/SKILL.md) echo 32961 ;;   # grandfathered by 0190, re-argued by 0250
+    skills/prototype/SKILL.md) echo 32951 ;;   # grandfathered by 0190, re-argued by 0250
     skills/design/SKILL.md)    echo 20850 ;;   # argued by 0069
     skills/queue/SKILL.md)     echo 59657 ;;   # grandfathered by 0190, re-argued by 0257 and 0214
     skills/develop/SKILL.md)   echo 56655 ;;   # grandfathered by 0190, re-argued by 0256
