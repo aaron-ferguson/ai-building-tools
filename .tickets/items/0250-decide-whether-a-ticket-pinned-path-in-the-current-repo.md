@@ -20,6 +20,7 @@ claimed_at: 2026-12-26T23:42:01Z
 touches:
   - skills/prototype/SKILL.md
   - CHANGELOG.md
+  - tests/skill-size.test.sh  # re-argued size reason
 ac_digest: AC1=7e6d5f24 AC2=cb8c7548 AC3=20e5bd2f AC4=4187e15c AC5=e53c2814 AC6=9af008aa AC7=484d4d17
 ---
 
