@@ -14,6 +14,10 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+## 0.9.68 — 2026-12-26
+
+No behaviour change — internal guards and records only.
+
 ## 0.9.67 — 2026-12-26
 
 - queue can park an idea without specifying it: say "just note it" and `./capture --park` writes a problem statement with an id and no row; `./next --parked` lists parked ideas, and `./capture --promote` gives one its place in the queue once it is specified (0138).
