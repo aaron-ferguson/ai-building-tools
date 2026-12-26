@@ -20,6 +20,7 @@ claimed_at: 2026-12-26T14:15:29Z
 touches:
   - skills/design/SKILL.md
   - skills/develop/SKILL.md
+  - tests/skill-size.test.sh
 ---
 
 ## Problem
