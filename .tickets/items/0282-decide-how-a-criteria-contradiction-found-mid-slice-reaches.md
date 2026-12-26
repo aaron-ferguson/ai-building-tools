@@ -139,3 +139,23 @@ leg it passed and send the contract to `queue` cannot do both in one hand-off. T
   extends. Routed `design`: which of two route shapes is a decision that changes 0231's route table.
   Ranked below the slice-refusal ticket filed the same day: it recurred once against that one's
   certain cost on every omitted flag.
+
+- 2026-12-26 — develop (d49f): **built.** Tests `3d0adf6e`, script `eb606548`, prose `2018d460`.
+  - **Red first (run):** the new cases gave 19 reds on the unchanged script, AC2 and AC3 on their
+    message rather than on the exit code, as the QA plan expected.
+  - **Refusal order is deliberate:** the handed-slice check runs before the closing-leg check, so
+    `--slice S3` over `slice: S2` names the handed slice (AC3), not the last one (AC2).
+  - **Closing leg means the last slice line by position**, whether or not it is ticked.
+  - **Not changed, as FR3 asks:** `skills/queue/templates/next`. `verify -> develop --slice` on the
+    closing leg still ticks every slice; that is design's parked finding of today, not this ticket.
+  - **Mutations, all run** against `tests/handoff.test.sh` in scratch trees, control 346 passed, 0
+    failed. Reds: route removed 18; closing leg allowed 5; closing message adding `--slice` 1;
+    handed-slice check off for queue 7; no tick on queue 4; dirty check off for queue 3; unspecified
+    check off for queue 3; refusal text without the route 1.
+  - **AC5 is a reading**, so no guard was written for the prose (`CLAUDE.md`, *Tests*). The sites:
+    `skills/verify/SKILL.md` Step 5 (sliced paragraph, command block, stale-contract branch),
+    `skills/develop/SKILL.md` *Only the author changes a criterion*, `skills/sprint/SKILL.md`
+    sliced paragraph, `skills/queue/templates/item.md` `## Progress`.
+  - **Suite (run at `2018d460`, clean tree):** `files 53, red 0, cases passed 5579`. The diff to
+    `tests/` is additions only, in `tests/handoff.test.sh`; `tests/next.test.sh` is untouched.
+  - **Release note:** none written here; it is verify's, through `./close --note`.
