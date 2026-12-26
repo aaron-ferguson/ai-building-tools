@@ -177,6 +177,9 @@ tracker:
     debt: Task
   mirror_on: [claim, close, block]
 
+# `artifact_gates:` appears here only when a company profile declares one. `queue` writes it from the
+# profile and every script enforces it; see references/ARTIFACT-GATES.md before editing it by hand.
+
 # Optional. Record what each item actually cost when it closes — the only moment
 # per-item attribution exists, because only the session that did the work knows
 # which item its tokens belonged to. See references/TRACKER.md.

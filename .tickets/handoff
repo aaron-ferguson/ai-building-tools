@@ -261,6 +261,165 @@ refuse_off_shared_branch() {
 # copy-end: shared-branch
 refuse_off_shared_branch "hand off"
 
+# copy-begin: artifact-gates
+# A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
+# --- artifact gates (0214) ----------------------------------------------------------------------
+# The gates `queue` cached in config.yml from a company profile: references/ARTIFACT-GATES.md owns
+# the shape and the pass rule. A script reads the cache and never the profile.
+#
+# artifact_gates <config.yml>: one `<name> <field> <blocks>` line per gate, nothing where the file
+# declares none. A block that is not exactly the reference's shape prints why, with the line at
+# fault, and answers 1: a gate nobody can read must stop the move, never read as no gate.
+artifact_gates() {
+  [ -f "$1" ] || return 0
+  awk '
+    function fail(n, text, why) {
+      if (!bad) { sub(/^[ \t]+/, "", text); printf "config.yml line %d, `%s`: %s\n", n, text, why }
+      bad = 1; exit 1
+    }
+    function plain(v,   q) {
+      sub(/^[ \t]+/, "", v); sub(/[ \t]+#.*$/, "", v); sub(/[ \t]+$/, "", v)
+      if (v ~ /^#/) v = ""
+      q = substr(v, 1, 1)
+      if (length(v) > 1 && (q == "\"" || q == "\047") && substr(v, length(v), 1) == q) v = substr(v, 2, length(v) - 2)
+      return v
+    }
+    # A quoted string holding something, with nothing after its closing quote but a comment.
+    function quoted(v,   q, i, c) {
+      sub(/^[ \t]+/, "", v); q = substr(v, 1, 1)
+      if (q != "\"" && q != "\047") return 0
+      for (i = 2; i <= length(v); i++) {
+        c = substr(v, i, 1)
+        if (q == "\"" && c == "\\") { i++; continue }
+        if (c == q) { if (q == "\047" && substr(v, i + 1, 1) == q) { i++; continue } break }
+      }
+      return i > 2 && i <= length(v) && substr(v, i + 1) ~ /^([ \t]+#.*|[ \t]*)$/
+    }
+    function end_gate(   i) {
+      if (!open) return
+      for (i = 1; i <= 4; i++) if (!(want[i] in got)) fail(gate_line, gate_text, "this artifact gate has no " want[i] ":")
+      out = out got["name"] " " got["field"] " " got["blocks"] "\n"
+      open = 0
+    }
+    function take(s,   k, v) {
+      if (s !~ /^[A-Za-z_][A-Za-z0-9_-]*:([ \t]|$)/) fail(NR, $0, "not a `key: value` line of an artifact gate")
+      k = s; sub(/:.*/, "", k); v = substr(s, length(k) + 2)
+      if (!(k in known)) fail(NR, $0, "an artifact gate has no key `" k "`")
+      if (k in got) fail(NR, $0, "`" k "` is given twice in one artifact gate")
+      if (k == "question") { if (!quoted(v)) fail(NR, $0, "question: must be one quoted string that is not empty"); got[k] = 1; return }
+      v = plain(v)
+      if (k == "blocks") { if (v !~ /^(queue|design|develop|verify)$/) fail(NR, $0, "blocks: must be queue, design, develop or verify") }
+      else if (v !~ /^[a-z][a-z0-9_]*$/) fail(NR, $0, k ": must be lowercase letters, digits and underscores, starting with a letter")
+      if (k == "field" && (v in reserved)) fail(NR, $0, "`" v "` is already a key every item carries")
+      got[k] = v
+    }
+    BEGIN {
+      split("name field blocks question", want, " "); for (i in want) known[want[i]] = 1
+      # The keys of the item template, which a gate may not take over.
+      n = split("id title type next status qa_level close_by qa_manual size created source parent blocked_by relates expects ac_digest claimed_by claimed_at touches slice closed wake tracker_key", keys, " ")
+      for (i = 1; i <= n; i++) reserved[keys[i]] = 1
+    }
+    { sub(/\r$/, "") }
+    /^[ \t]*["\047]?artifact_gates["\047]?[ \t]*:/ {
+      if ($0 !~ /^artifact_gates:([ \t]+#.*|[ \t]*)$/) fail(NR, $0, "the key stands at the margin and alone, its gates listed under it")
+      if (seen++) fail(NR, $0, "a second artifact_gates: block")
+      inside = 1; head_line = NR; head_text = $0; next
+    }
+    !inside || /^[ \t]*(#.*)?$/ { next }
+    /^[^ \t-]/ { end_gate(); inside = 0; next }
+    /^ *\t/ { fail(NR, $0, "a tab in the indentation") }
+    /^ +- +[^ ]/ {
+      end_gate()
+      match($0, /^ +/); if (gates++ && RLENGTH != dash) fail(NR, $0, "this gate is not indented like the one above it")
+      dash = RLENGTH
+      match($0, /^ +- +/); indent = RLENGTH
+      split("", got); open = 1; gate_line = NR; gate_text = $0
+      take(substr($0, indent + 1)); next
+    }
+    {
+      match($0, /^ */)
+      if (!open || RLENGTH != indent) fail(NR, $0, "not indented as a key of an artifact gate")
+      take(substr($0, indent + 1))
+    }
+    END {
+      if (bad) exit 1
+      end_gate()
+      if (bad) exit 1
+      if (seen && !gates) fail(head_line, head_text, "the block lists no gate; remove the key when none is declared")
+      if (bad) exit 1
+      printf "%s", out
+    }
+  ' "$1"
+}
+
+# artifact_stage_rank <stage>: its place in the order an item moves through, `done` last and
+# anything that is not a stage first.
+artifact_stage_rank() {
+  case "$1" in queue) echo 1 ;; design) echo 2 ;; develop) echo 3 ;; verify) echo 4 ;; done) echo 5 ;; *) echo 0 ;; esac
+}
+
+# artifact_gates_unmet <gates> <item> <from-rank> <to-rank>: `<name> <field> <blocks> <absent|empty>`
+# for each gate whose blocking stage a move from one rank to the other would leave, where the item's
+# field does not answer it. Absent is never asked, empty is triggered with no artifact yet; any
+# other value, `n/a` included, passes.
+artifact_gates_unmet() {
+  printf '%s\n' "$1" | while read -r ag_name ag_field ag_blocks; do
+    [ -n "$ag_name" ] || continue
+    ag_rank="$(artifact_stage_rank "$ag_blocks")"
+    [ "$ag_rank" -ge "$3" ] && [ "$ag_rank" -lt "$4" ] || continue
+    ag_state="$(awk -v key="$ag_field" '
+      NR == 1 { if ($0 !~ /^---\r?$/) exit; next }
+      /^---\r?$/ { exit }
+      index($0, key ":") == 1 {
+        v = substr($0, length(key) + 2); sub(/\r$/, "", v)
+        sub(/^[ \t]+/, "", v); if (v ~ /^#/) v = ""
+        sub(/[ \t]+#.*$/, "", v); sub(/[ \t]+$/, "", v)
+        state = (v == "" || v == "\"\"" || v == "\047\047") ? "empty" : "filled"; exit
+      }
+      END { print (state == "" ? "absent" : state) }
+    ' "$2")"
+    [ "$ag_state" = filled ] || printf '%s %s %s %s\n' "$ag_name" "$ag_field" "$ag_blocks" "$ag_state"
+  done
+}
+# copy-end: artifact-gates
+
+# copy-begin: artifact-gate-refusal
+# A declared copy: tests/declared-copies.test.sh reds unless every copy of this block is identical.
+# artifact_gate_refuse <verb> <id> <item> <from> <to>: exits 1, writing nothing, where the move would
+# leave a gate's blocking stage unanswered or where the gates cannot be read. Called BEFORE the
+# lock. A move backwards or within a stage is never checked.
+artifact_gate_refuse() {
+  agr_from="$(artifact_stage_rank "$4")"
+  agr_to="$(artifact_stage_rank "$5")"
+  [ "$agr_to" -gt "$agr_from" ] || return 0
+  if ! agr_gates="$(artifact_gates "$DIR/config.yml")"; then
+    echo "refusing to $1 $2: an artifact gate in ${agr_gates:-config.yml, which could not be read}" >&2
+    echo "while the block cannot be read no item moves forward; correct it, or re-run queue, which rewrites" >&2
+    echo "it from the company profile (references/ARTIFACT-GATES.md)" >&2
+    echo "nothing was changed and no lock was taken" >&2
+    exit 1
+  fi
+  agr_unmet="$(artifact_gates_unmet "$agr_gates" "$3" "$agr_from" "$agr_to")"
+  [ -n "$agr_unmet" ] || return 0
+  echo "refusing to $1 $2: it would leave a stage an artifact gate blocks" >&2
+  printf '%s\n' "$agr_unmet" | while read -r agr_name agr_field agr_blocks agr_state; do
+    if [ "$agr_state" = absent ]; then
+      echo "  $agr_name was never answered: the frontmatter has no $agr_field: (blocks $agr_blocks)" >&2
+    else
+      echo "  $agr_name is triggered and its artifact is missing: $agr_field: is empty (blocks $agr_blocks)" >&2
+    fi
+  done
+  echo "fill the field with where the artifact is, or n/a where the gate's question in config.yml is" >&2
+  echo "answered no (references/ARTIFACT-GATES.md)" >&2
+  echo "nothing was changed and no lock was taken" >&2
+  exit 1
+}
+# copy-end: artifact-gate-refusal
+# The item as it stands, ahead of the lock; one that cannot be found is refused by name below.
+gate_item="$(ls "$DIR/items/$ID-"*.md 2>/dev/null | head -1 || true)"
+[ -z "$gate_item" ] || artifact_gate_refuse "hand off" "$ID" "$gate_item" \
+  "$(awk 'NR > 1 && /^---$/ { exit } /^next:/ { print $2; exit }' "$gate_item")" "$STAGE"
+
 # Anything already dirty in QUEUE.md would ride along on our commit, so REFUSE rather than warn and
 # carry on (0090 FR3). A pathspec limits a commit to the paths it names and never to authorship
 # (`CONCURRENCY.md`, *A pathspec is necessary but not sufficient*), so there is no form of the commit

@@ -319,7 +319,9 @@ A few decisions that look odd until you know why:
 
 Full protocol in [`references/CONCURRENCY.md`](references/CONCURRENCY.md), with each rule's incident
 in [`CONCURRENCY-INCIDENTS.md`](references/CONCURRENCY-INCIDENTS.md); the conventions lookup in
-[`references/CONVENTIONS.md`](references/CONVENTIONS.md). Two more are read only when
+[`references/CONVENTIONS.md`](references/CONVENTIONS.md);
+[`ARTIFACT-GATES.md`](references/ARTIFACT-GATES.md) is how a company profile declares an artifact a stage
+cannot be left without, and applies to no project whose profile declares none. Two more are read only when
 `config.yml` opts in: [`TRACKER.md`](references/TRACKER.md) for mirroring to an external tracker and
 recording cost, [`EXTERNAL-FEEDBACK.md`](references/EXTERNAL-FEEDBACK.md) for sweeping feedback
 other people reported. Which product holds those reports is a profile preference, so the suite
@@ -387,6 +389,7 @@ tests/reporting.test.sh          # every stage skill cites references/REPORTING.
 tests/last-line.test.sh          # every stage skill ends on the hand-off line naming the next stage
 tests/abort-announce.test.sh             # every suite says ABORTED with its counts when it dies before its tally
 tests/ac-digest.test.sh                  # ./next --ac-digest, the --drift class it feeds, and close refusing a changed contract
+tests/artifact-gate.test.sh              # close, handoff, capture and reopen refuse a move past an unmet artifact gate; next names it
 tests/backlog-scripts-installed.test.sh  # this repo's installed backlog scripts still match their templates
 tests/citations.test.sh                  # cited CONCURRENCY.md rules and conventions files resolve, and this block names every suite
 tests/by-hand-lock.test.sh               # a by-hand backlog write takes the lock and proves its commit; a busy lock at close keeps the verdict

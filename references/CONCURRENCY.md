@@ -359,7 +359,8 @@ capturing or re-stamping a ticket (`./capture`), ranking (`./rank`), withdrawing
 parking (`./park`), draining the buffer (`./drain`), and claiming, handing off, closing or reopening a
 row. Widening or narrowing the `touches:` of a row you hold is `./claim <id> <your token> --touches
 <path>...`, one argument per entry, `'path  # note'` included (0269). **Still without a script, so the only writes a by-hand lock is for:** a *Notes & decisions* line
-on an unheld item (`retro`, `queue`'s *Absorbed*), and a `blocked_by:` or `## Waiting on` edit to an
+on an unheld item (`retro`, `queue`'s *Absorbed*), `queue`'s `artifact_gates:` rewrite in `config.yml`
+(`ARTIFACT-GATES.md`), and a `blocked_by:` or `## Waiting on` edit to an
 unclaimed one (`queue` Step 1).
 
 **The lock covers the backlog *directory*, not `QUEUE.md` alone**, and the difference is not academic.
