@@ -217,6 +217,17 @@ kids="$(grep -l '^parent: "0001"' "$FIX/$BL"/items/*.md | wc -l | tr -d ' ')"
 carried="$(grep -l '^parent: "0001"' "$FIX/$BL"/items/*.md | xargs grep -l '^x_record: docs/record.md' | wc -l | tr -d ' ')"
 if [ "$kids" = 2 ] && [ "$carried" = 2 ]; then ok "both children carry the item's answer"; else bad "$carried of $kids children carry the answer"; fi
 
+echo "FR4 — splitting a slice gives its new siblings the slice's answer"
+scaffold "$(gate develop)"
+printf '| 0001 | An outcome | develop | ready |  |\n' >> "$FIX/$BL/QUEUE.md"
+printf -- '---\nid: "0001"\ntitle: An outcome\ntype: chore\nnext:\nstatus: active\nqa_level: verify\nparent:\nblocked_by: []\nclaimed_by:\ntouches:\nac_digest:\n---\n\n## Progress\n\n- [ ] S1 — 0002 — the slice\n' > "$FIX/$BL/items/0001-outcome.md"
+printf -- '---\nid: "0002"\ntitle: The slice\ntype: chore\nnext: develop\nstatus: ready\nqa_level: verify\nparent: "0001"\nrelates: []\nx_record: n/a\nblocked_by: []\nclaimed_by:\ntouches:\nac_digest:\n---\n\n## Progress\n\n- [ ] S1 — one — discharges none\n- [ ] S2 — two — discharges none\n' > "$FIX/$BL/items/0002-slice.md"
+seal
+run capture --split 0002
+accepted "the slice splits"
+sib="$(grep -l '^id: "0003"' "$FIX/$BL"/items/*.md || true)"
+if [ -n "$sib" ] && grep -q '^x_record: n/a' "$sib"; then ok "the new sibling carries the answer"; else bad "the new sibling carries no answer" "$OUT"; fi
+
 echo "FR4 — reopen --resume is a forward move when it names a later stage"
 scaffold "$(gate develop)"; ticket 0001 develop waiting '' 'x_record:'; seal
 run reopen 0001 --resume verify
@@ -326,6 +337,19 @@ run next verify
 has "the row is offered, not skipped" "$OUT" 'TAKE      0001'
 run next --drive
 has "and dispatched" "$OUT" 'DISPATCH  verify 0001'
+
+echo "FR5 — a waiting row, and the takeable row under an untakeable first, are annotated too"
+scaffold "$(gate develop)"
+ticket 0001 verify waiting '' 'x_record: n/a'
+ticket 0002 develop waiting '' 'x_record:'
+ticket 0003 develop ready '' 'x_record:'
+printf '\n## Waiting on\n\nWho signs the record?\n' | tee -a "$FIX/$BL/items/0001-fixture.md" >> "$FIX/$BL/items/0002-fixture.md"
+seal
+run next --waiting
+has "next --waiting names the gate on the waiting row" "$OUT" '0002 | artifact gate x_gate'
+hasnt "and not on the one that answered it" "$OUT" '0001 | artifact gate'
+run next
+has "next names it on the TAKEABLE row" "$OUT" '0003 | artifact gate x_gate'
 
 echo "FR5 — an absent field is named as unanswered; an answered or later gate prints nothing"
 scaffold "$(gate verify)"; ticket 0001 verify ready '' ''; seal
