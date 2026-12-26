@@ -45,13 +45,18 @@
 # **`--slice S<n>` ends a leg of a sliced ticket (0231 FR4)** — one whose item carries a
 # `## Progress` section of ordered slice lines. The leg is every slice from the one after the last
 # ticked slice up to S<n>, and the slice lines and the `slice:` key are written in the same locked
-# commit as the hand-off. Three transitions take it, and nothing else does:
+# commit as the hand-off. Four transitions take it, and nothing else does:
 #
 #   develop -> develop  ticks the leg and sets `slice: S<n>`; refuses a leg that discharges an AC,
 #                       because an AC is never ticked past without an independent check (verify)
 #   develop -> verify   sets `slice: S<n>` and ticks nothing: the leg is not done until it passes
 #   verify  -> develop  the leg passed: ticks it. S<n> must be the slice verify was handed. Without
 #                       --slice this is the fail bounce, unchanged, and nothing is ticked
+#   verify  -> queue    the leg passed, and a LATER slice's criteria are wrong (0282): ticks it, on
+#                       the same terms, and `next: queue` sends the contract to be repaired before
+#                       the next leg. Refuses the closing leg, which has no later slice: ticking it
+#                       would leave every slice ticked and no close. Without --slice this is the
+#                       stale-contract hand-off, unchanged, and nothing is ticked
 #
 # It refuses an unknown slice, a slice already ticked, and a leg holding an `unspecified` slice,
 # which has no ACs to build or verify against and so is `design`'s. And with --slice it refuses
@@ -135,7 +140,9 @@ STATUS="${STATUS:-ready}"
   echo "usage: handoff <id> <token> <stage> [status] [--slice S<n>]" >&2
   echo "  stage   the stage being handed TO: queue | design | develop | verify" >&2
   echo "  status  ready (default) | waiting — a person is needed, named in '## Waiting on'" >&2
-  echo "  --slice S<n>  end a leg of a sliced ticket at slice S<n> (its '## Progress' section)" >&2
+  echo "  --slice S<n>  end a leg of a sliced ticket at slice S<n> (its '## Progress' section):" >&2
+  echo "                develop -> develop | develop -> verify | verify -> develop (the leg passed) |" >&2
+  echo "                verify -> queue (the leg passed, and a later slice's criteria are wrong)" >&2
   echo "the token is the item's claimed_by: — a hand-off is only yours if you hold the claim" >&2
   exit 2
 }
@@ -1026,10 +1033,11 @@ if [ -n "$SLICE_GIVEN" ]; then
     exit 1
   }
   case "$item_next->$STAGE" in
-    develop-\>develop|develop-\>verify|verify-\>develop) ;;
+    develop-\>develop|develop-\>verify|verify-\>develop|verify-\>queue) ;;
     *)
       echo "refusing --slice on a $item_next -> $STAGE hand-off: a leg ends develop -> develop," >&2
-      echo "develop -> verify, or verify -> develop (the leg passed); nothing was changed" >&2
+      echo "develop -> verify, verify -> develop (the leg passed), or verify -> queue (the leg passed," >&2
+      echo "and a later slice's criteria are wrong); nothing was changed" >&2
       exit 1 ;;
   esac
   slices="$(progress_slices "$item")"
@@ -1058,6 +1066,15 @@ if [ -n "$SLICE_GIVEN" ]; then
     [ "$handed" = "$SLICE" ] || {
       echo "refusing --slice $SLICE: verify was handed the leg ending at slice: ${handed:-<empty>}," >&2
       echo "and a pass ticks the leg it checked, never another — pass --slice ${handed:-<the slice: value>}" >&2
+      exit 1
+    }
+    final="$(printf '%s\n' "$slices" | awk 'END { print $1 }')"
+    [ "$STAGE" != queue ] || [ "$target" -lt "$final" ] || {
+      echo "refusing verify -> queue --slice $SLICE: $SLICE is the last slice, so no later slice is left whose" >&2
+      echo "criteria could be wrong, and ticking it would leave every slice ticked and no close" >&2
+      echo "if this leg's own criteria are wrong, hand the stale contract back, ticking nothing:" >&2
+      echo "  ./handoff $ID $TOKEN queue" >&2
+      echo "nothing was changed" >&2
       exit 1
     }
     TICK_LEG=1
