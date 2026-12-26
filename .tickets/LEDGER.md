@@ -1441,3 +1441,45 @@ RATIO verify_usd_per_ticket unbatched session aca2fda6 = 1.75
 DESIGN 0282 session 5cd88429 sequential: predicted USD 2.32 (MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-12-26T16:35:15Z) observed USD 1.47 (harvest-usage.sh over 1 session id(s) @ 2026-12-26T16:35:15Z)
 DESIGN 0276 session 291736f1 sequential: predicted USD 2.32 (MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-12-26T16:35:15Z) observed USD 1.51 (harvest-usage.sh over 1 session id(s) @ 2026-12-26T16:35:15Z)
 FINDINGS parked 5 (run-20261226T133920Z.jsonl outcome events @ 2026-12-26T16:35:15Z)
+
+## sprint run-20261226T230511Z -- ended 2026-12-26T23:57:04Z
+
+| Figure | Estimate | Actual | Estimate source |
+|---|---|---|---|
+| tickets | 3 | 3 | confirmed scope @ 2026-12-26T23:57:05Z |
+| active_min | 71 | 52 | LEDGER.md 27 recorded sprint(s) over 133 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T23:05:23Z, actual from run-20261226T230511Z.jsonl event timestamps |
+| elapsed_min | 370 | 52 | LEDGER.md 27 recorded sprint(s) over 133 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T23:05:23Z, actual from run-20261226T230511Z.jsonl event timestamps |
+| interruptions | 0 | 0 | LEDGER.md 27 recorded sprint(s) over 133 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T23:05:23Z, actual from run-20261226T230511Z.jsonl event timestamps |
+| tokens | 19811592 | 6974835 | LEDGER.md 27 recorded sprint(s) over 133 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T23:05:23Z |
+| usd | 12.28 | 8.68 | LEDGER.md 27 recorded sprint(s) over 133 ticket(s), 1 excluded (no ticket count), 6 predate the tail split @ 2026-12-26T23:05:23Z |
+| tail_tokens | no prior | 0 | harvest-usage.sh over 0 session id(s) @ 2026-12-26T23:57:05Z |
+| tail_usd | no prior | 0.00 | harvest-usage.sh over 0 session id(s) @ 2026-12-26T23:57:05Z |
+
+| Window | Stage | Elapsed min | Context tokens | USD | Effort |
+|---|---|---|---|---|---|
+| 38454ab6 | design | 2.0 | 784537 | 1.52 | medium |
+| 47da602e | develop | 8.7 | 1501224 | 1.50 | medium |
+| a2987859 | develop | 10.9 | 2144395 | 2.32 | medium |
+| 70fdeca1 | verify | 8.4 | 605981 | 1.10 | medium |
+| 3b9374d5 | develop | 7.2 | 1220804 | 1.26 | medium |
+| 70b4c504 | verify | 7.0 | 717894 | 0.98 | medium |
+| total | 6 window(s) | 44.2 | 6974835 | 8.68 | |
+| average | per window | 7.4 | 1162472 | 1.45 | |
+WINDOWS elapsed is first to last turn per transcript and excludes start-up (harvest-usage.sh --by-session over 6 session id(s) @ 2026-12-26T23:57:05Z)
+CLOSED 0281 0279 0250 (run-20261226T230511Z.jsonl outcome events @ 2026-12-26T23:57:05Z)
+TICKET 0281 verdict closed title Refuse a develop to verify hand-off that names no slice on a ticket with its own Progress (run-20261226T230511Z.jsonl outcome events, DONE.md @ 2026-12-26T23:57:05Z)
+TICKET 0279 verdict pass title Decide where ./park --repo commits when the tools checkout sits on a main only a release may push (run-20261226T230511Z.jsonl outcome events, DONE.md @ 2026-12-26T23:57:05Z)
+TICKET 0250 verdict pass title outside the ledger character set, read DONE.md (run-20261226T230511Z.jsonl outcome events, DONE.md @ 2026-12-26T23:57:05Z)
+PER_TICKET whole-run USD 2.89, develop-and-verify USD 2.39 over 3 closed ticket(s), beside MEASUREMENT.md whole-run USD 5.71, develop-and-verify USD 4.23 as at 2026-08-30 (harvest-usage.sh over 6 session id(s), run-20261226T230511Z.jsonl outcome events, MEASUREMENT.md read @ 2026-12-26T23:57:05Z)
+
+GATE develop 1 ticket(s) session 47da602e: predicted USD 3.59 (config.yml stage_budget_usd, as at 2026-12-26 @ 2026-12-26T23:57:05Z) observed USD 1.50 (harvest-usage.sh over 1 session id(s) @ 2026-12-26T23:57:05Z)
+GATE develop 1 ticket(s) session a2987859: predicted USD 3.59 (config.yml stage_budget_usd, as at 2026-12-26 @ 2026-12-26T23:57:05Z) observed USD 2.32 (harvest-usage.sh over 1 session id(s) @ 2026-12-26T23:57:05Z)
+GATE develop 1 ticket(s) session 3b9374d5: predicted USD 3.59 (config.yml stage_budget_usd, as at 2026-12-26 @ 2026-12-26T23:57:05Z) observed USD 1.26 (harvest-usage.sh over 1 session id(s) @ 2026-12-26T23:57:05Z)
+RATIO verify_usd_per_ticket unbatched session 70fdeca1 = 1.10
+  numerator USD 1.10 (harvest-usage.sh over 1 session id(s) @ 2026-12-26T23:57:05Z)
+  denominator 1 ticket(s) (run-20261226T230511Z.jsonl outcome events @ 2026-12-26T23:57:05Z)
+RATIO verify_usd_per_ticket unbatched session 70b4c504 = 0.98
+  numerator USD 0.98 (harvest-usage.sh over 1 session id(s) @ 2026-12-26T23:57:05Z)
+  denominator 1 ticket(s) (run-20261226T230511Z.jsonl outcome events @ 2026-12-26T23:57:05Z)
+DESIGN 0279 session 38454ab6 sequential: predicted USD 2.32 (MEASUREMENT.md per-skill table, recorded 2026-08-24 @ 2026-12-26T23:57:05Z) observed USD 1.52 (harvest-usage.sh over 1 session id(s) @ 2026-12-26T23:57:05Z)
+FINDINGS parked 1 (run-20261226T230511Z.jsonl outcome events @ 2026-12-26T23:57:05Z)
