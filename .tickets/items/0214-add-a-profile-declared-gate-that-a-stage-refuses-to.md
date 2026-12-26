@@ -27,16 +27,23 @@ expects:
 claimed_by: "27ae"
 claimed_at: 2026-12-26T14:06:16Z
 touches:
-  - references/ARTIFACT-GATES.md
+  - references/ARTIFACT-GATES.md  # new
   - skills/queue/SKILL.md
   - skills/queue/templates/close
   - skills/queue/templates/handoff
   - skills/queue/templates/capture
   - skills/queue/templates/next
+  - skills/queue/templates/reopen
+  - skills/queue/templates/config.yml
   - skills/develop/SKILL.md
   - skills/verify/SKILL.md
   - references/TRACKER.md
-  - tests/artifact-gate.test.sh
+  - tests/artifact-gate.test.sh  # new
+  - .tickets/close
+  - .tickets/handoff
+  - .tickets/capture
+  - .tickets/next
+  - .tickets/reopen
 ac_digest: AC1=e2ea7fad AC2=291e3dc1 AC3=16470853 AC4=1771099a AC5=6d77ca4a AC6=5b68e076 AC7=a9c8663c AC8=3d4b5a88
 ---
 
