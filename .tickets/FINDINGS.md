@@ -53,3 +53,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
+- 2026-12-26 — (retro, run-20261226T133920Z) — **a sprint ended `completed` with the findings buffer at its threshold and no retro.** The last entries were the supervisor's own parks, and nothing asked `./next --drive` again after them, which would have dispatched the tail (pointer: skills/sprint/SKILL.md, the end-of-run steps)
