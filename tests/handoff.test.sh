@@ -881,6 +881,56 @@ assert_rc_nonzero "--slice on an unsliced ticket exits non-zero" "$rc" "$out"
 assert_contains "names the missing section" "$out" '## Progress'
 assert_unchanged "and changes nothing" "$before"
 
+# --- 0281 — a sliced ticket cannot leave develop for verify without saying where the leg ended --
+# Without it `slice:` stays as it was, and `close` refuses the closing verify one stage too late.
+S_ONE='- [ ] S1 — the only slice — discharges AC1, AC2'
+
+echo "0281 AC1 — develop -> verify with no --slice on a sliced ticket refuses, naming the command"
+sliced 0914 develop tok0 '' "$S_ONE"
+before="$(fingerprint)"; before_head="$(git -C "$FIX" rev-parse HEAD)"
+# Not run_handoff, which folds the two streams together: this asserts stderr alone.
+out="$( (cd "$FIX" && .tickets/handoff 0914 tok0 verify) 2>&1 >/dev/null )" && rc=0 || rc=$?
+assert_rc_nonzero "exits non-zero" "$rc" "$out"
+assert_contains "stderr names --slice S1, in the exact command" "$out" './handoff 0914 tok0 verify --slice S1'
+assert_unchanged "the item and QUEUE.md are byte-identical" "$before"
+assert_eq "git log is unchanged" "$(git -C "$FIX" rev-parse HEAD)" "$before_head"
+assert_not_contains "the lock is released" "$(ls -a "$FIX/.tickets")" '.lock'
+out="$(run_handoff 0914 tok0 verify --slice S1)" && rc=0 || rc=$?
+assert_rc "the command it names is accepted" "$rc" 0 "$out"
+
+echo "0281 FR1 — the refusal lists every slice the leg could end at, and only those"
+sliced 0915 develop tok0 S1 '- [x] S1 — the scaffolding — discharges none' "$S_AC1" "$S_AC2"
+before="$(fingerprint)"
+out="$(run_handoff 0915 tok0 verify)" && rc=0 || rc=$?
+assert_rc_nonzero "a part-built ticket exits non-zero" "$rc" "$out"
+assert_contains "lists the unticked slices, not the ticked one" "$out" 'could end at: S2 S3'
+assert_contains "names the last unticked slice in the command" "$out" './handoff 0915 tok0 verify --slice S3'
+assert_unchanged "and changes nothing" "$before"
+# A leg cannot run through an unspecified slice, so naming one past it would name a refused command.
+sliced 0916 develop tok0 '' "$S_ONE" '- [ ] S2 — not yet sharp enough — unspecified' "$S_AC2"
+out="$(run_handoff 0916 tok0 verify)" && rc=0 || rc=$?
+assert_rc_nonzero "a ticket with an unspecified slice exits non-zero" "$rc" "$out"
+assert_contains "stops the command short of the unspecified slice" "$out" './handoff 0916 tok0 verify --slice S1'
+sliced 0917 develop tok0 '' '- [ ] S1 — not yet sharp enough — unspecified' "$S_AC1"
+before="$(fingerprint)"
+out="$(run_handoff 0917 tok0 verify)" && rc=0 || rc=$?
+assert_rc_nonzero "a ticket whose next slice is unspecified exits non-zero" "$rc" "$out"
+assert_contains "and names design instead" "$out" './handoff 0917 tok0 design'
+assert_unchanged "and changes nothing" "$before"
+
+echo "0281 AC2 — an unsliced ticket, and the fail bounce, hand off with no --slice as before"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0918 | Unsliced | develop | in-progress | 0000 |' 0918 develop in-progress tok0
+out="$(run_handoff 0918 tok0 verify)" && rc=0 || rc=$?
+assert_rc "develop -> verify without ## Progress exits 0" "$rc" 0 "$out"
+assert_item_line "the item is at verify" 'next: verify'
+sliced 0919 verify tok1 S1 "$S_ONE"
+out="$(run_handoff 0919 tok1 develop)" && rc=0 || rc=$?
+assert_rc "verify -> develop on the sliced ticket exits 0" "$rc" 0 "$out"
+assert_item_line "the item is at develop" 'next: develop'
+sliced 0920 develop tok0 S1 '- [x] S1 — the only slice — discharges AC1, AC2'
+out="$(run_handoff 0920 tok0 verify)" && rc=0 || rc=$?
+assert_rc "develop -> verify with every slice ticked exits 0" "$rc" 0 "$out"
+
 # --- 0282 — a passed leg whose later slice's criteria are wrong goes to queue ------------------
 # drive_after <stage> — what `--drive` dispatches once that stage finished the fixture's ticket.
 drive_after() { (cd "$FIX" && .tickets/next --drive --completed "$1:$ID_UNDER_TEST" --scope "$ID_UNDER_TEST" 2>&1) || true; }

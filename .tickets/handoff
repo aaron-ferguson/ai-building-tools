@@ -49,7 +49,9 @@
 #
 #   develop -> develop  ticks the leg and sets `slice: S<n>`; refuses a leg that discharges an AC,
 #                       because an AC is never ticked past without an independent check (verify)
-#   develop -> verify   sets `slice: S<n>` and ticks nothing: the leg is not done until it passes
+#   develop -> verify   sets `slice: S<n>` and ticks nothing: the leg is not done until it passes.
+#                       The one transition that REQUIRES --slice on a sliced ticket (0281): without
+#                       it `slice:` keeps its old value, which `close` refuses a whole stage later
 #   verify  -> develop  the leg passed: ticks it. S<n> must be the slice verify was handed. Without
 #                       --slice this is the fail bounce, unchanged, and nothing is ticked
 #   verify  -> queue    the leg passed, and a LATER slice's criteria are wrong (0282): ticks it, on
@@ -1105,6 +1107,29 @@ if [ -n "$SLICE_GIVEN" ]; then
     echo "commit this leg's work by pathspec first, so a killed next leg cannot lose it; nothing was changed" >&2
     exit 1
   }
+elif [ "$item_next" = develop ] && [ "$STAGE" = verify ] && [ -z "$EPIC" ]; then
+  # A sliced ticket going to verify has to say where the leg ended (0281). Refused rather than
+  # defaulted: only the session knows which slices it built. A slice of an epic is exempt, since
+  # --slice is refused for one above. The leg can end at any slice after the last ticked one and
+  # short of the first `unspecified` one, the same bounds --slice is held to.
+  slices="$(progress_slices "$item")"
+  last="$(last_ticked_position "$slices")"
+  ends="$(printf '%s\n' "$slices" | awk -v a="$last" '$1 > a { if ($4 == "unspecified") exit; printf "%s%s", sep, $2; sep = " " }')"
+  open_slices="$(printf '%s\n' "$slices" | awk -v a="$last" '$1 > a { printf "%s%s", sep, $2; sep = " " }')"
+  if [ -n "$ends" ]; then
+    echo "refusing develop -> verify without --slice: $ID has a '## Progress' section with open slices, and" >&2
+    echo "./close refuses the ticket later unless slice: says where this leg ended" >&2
+    echo "this leg could end at: $ends — name the last one you built, for example:" >&2
+    echo "  ./handoff $ID $TOKEN verify --slice ${ends##* }" >&2
+    echo "nothing was changed" >&2
+    exit 1
+  elif [ -n "$open_slices" ]; then
+    echo "refusing develop -> verify: $ID's next open slice, ${open_slices%% *}, is unspecified, so there is no leg" >&2
+    echo "to verify — it goes to design first:" >&2
+    echo "  ./handoff $ID $TOKEN design   then /ai-building-tools:design $ID gives it ACs and re-stamps ac_digest" >&2
+    echo "nothing was changed" >&2
+    exit 1
+  fi
 fi
 
 # --- build both files aside, and read them back before either is moved into place --------------
