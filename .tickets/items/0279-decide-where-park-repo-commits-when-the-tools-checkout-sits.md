@@ -3,7 +3,7 @@ id: "0279"
 title: Decide where ./park --repo commits when the tools checkout sits on a main only a release may push
 type: bug
 next: design
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -16,8 +16,8 @@ relates: []
 expects:
   - skills/queue/templates/park
   - references/CONVENTIONS.md
-claimed_by:
-claimed_at:
+claimed_by: "c876"
+claimed_at: 2026-12-26T23:10:37Z
 touches:
 slice:
 ac_digest: AC1=091eb93d
