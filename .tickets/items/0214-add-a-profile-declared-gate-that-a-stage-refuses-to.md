@@ -130,3 +130,40 @@ Settled by design 1727 on 2026-12-13 (*Notes & decisions*). Called an **artifact
   - `qa_level: verify` and `close_by: verify` are re-read and kept. AC8 is a reading, so the light tier is not open to this item.
   - `expects:` now lists the scripts FR4 and FR5 name and the new reference, and drops `references/CONVENTIONS.md` and `skills/queue/templates/item.md`, which no FR changes.
 - **2026-12-13 (queue) — `expects:` repaired, contract unchanged.** `./next --drift` reported a path that exists nowhere; FR1 names `references/ARTIFACT-GATES.md` as new and the QA plan names `tests/artifact-gate.test.sh` as new, so each entry is marked `# new` (block-list form, one entry per line, so the mark is per entry). ACs untouched, so the `ac_digest:` value is unchanged; the commit goes through `./capture --restamp`, the scripted commit for an unclaimed item's edit.
+- **2026-12-26 — built (develop `27ae`): 74523196, 8f4314c2, and the test commit after them.** One declared
+  copy of the parser and the pass rule (`artifact-gates`) sits in `close`, `handoff`, `capture`, `next` and
+  `reopen`; the refusal (`artifact-gate-refusal`) sits in the four that write. It runs before the lock.
+  - **`reopen` was added to FR4's list.** FR4 rules on "every backlog script that writes such a move" and
+    names three as today's; `./reopen <id> --resume <stage>` is a fourth, since it can resume a row waiting
+    at `develop` straight to `verify`. The rule was built, not the list. `expects:` did not name it.
+  - **A split slice is given its item's answers.** FR4 has `--split` refuse a child created past the stage.
+    Without carrying the field over, every child would read as never answered and no split could pass.
+  - **An outcome with slices is not checked** when its last slice closes it: it stands at no stage (its
+    `next:` is empty), and each slice answered the gate at its own close. Stated in the reference.
+  - **`next` refuses in the modes that print rows.** `--help`, `--findings`, `--findings-list` and
+    `--ac-digest` read no gate; `--ac-digest` has to stay readable because `close` and `capture` call it.
+    Under `--drive` the annotation is a `NOTE` line, the prefix a supervisor already expects there.
+  - **`artifact_gates:` with nothing under it, or `[]`, is malformed**, not zero gates: FR2 says a profile
+    with no gate leaves no block, so an empty one is an edit that went wrong.
+  - The rewrite of the cached block is a by-hand locked write, so `references/CONCURRENCY.md`'s closed list
+    of those now names it. `references/TRACKER.md` needed no change and is not touched.
+  - `skills/queue/SKILL.md` started 31 bytes under its size margin; its reason is re-argued at the new size.
+  - **Mutations, all run, each in a throwaway copy of the commit, control green (146):**
+
+    | Site or clause | Mutation | Result |
+    |---|---|---|
+    | AC1 `close` | check removed | red, 83 |
+    | AC2 filled and `n/a` pass | refuse whenever a gate is declared | red, 9 |
+    | AC3 absent key | absent read as answered | red, 7 |
+    | AC4 `handoff` / `capture` draft | each check removed | red, 12 / 7 |
+    | AC4 backward move not refused | direction test removed | red, 7 |
+    | FR4 `--split` / `reopen --resume` | each check removed | red, 3 / 5 |
+    | FR4 answers carried, item split / slice split | each removed | red, 1 / 1 |
+    | AC5 malformed block | parser defaults to no gate; `next` carries on | red, 89 / 10 |
+    | AC5 colliding `field` | reserved keys allowed | red, 37 |
+    | AC6 stage, bare, `--drive`, `--waiting`, `TAKEABLE` | each annotation removed | red, 2 / 1 / 1 / 1 / 1 |
+    | AC6 row still listed | row skipped when unmet | red, 4 |
+
+  - AC7: the whole suite at 8f4314c2, 53 files, 5404 passed, 0 failed; no existing expectation was edited
+    except the recorded size argument in `tests/skill-size.test.sh` and README's list of suites.
+  - AC8 is verify's reading. The gate names in the test are invented.
