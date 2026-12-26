@@ -1,0 +1,56 @@
+#!/bin/sh
+# superseded-scripts — write skills/queue/superseded-scripts.txt from git history (0276).
+#
+# Usage:  tools/superseded-scripts [--checkout <dir>]     default: the repo this tool sits in
+#
+# The list holds one `<name> <blob id>` line for every version HEAD's history has held of each
+# plugin-owned backlog template: every file in skills/queue/templates/ that was ever executable, and
+# item.md. skills/queue/sync-scripts reads it to tell a backlog script this install has replaced from
+# one it has never seen. `tools/release --bump` runs this, so a release's list covers its own history.
+#
+# --full-history with -m reads every merged side branch, so a version that lived only between two
+# releases, or only on a branch, is on the list too.
+#
+# Exit: 0 written; 1 the history cannot be read whole, with the list left as it was; 2 bad usage.
+
+set -eu
+
+die() { echo "superseded-scripts: $1" >&2; exit "${2:-1}"; }
+
+CHECKOUT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --checkout) [ $# -ge 2 ] || die "--checkout needs a directory" 2; CHECKOUT="$2"; shift 2 ;;
+    -h|--help) awk 'NR > 1 && /^set -eu/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "unknown argument: $1 (usage: superseded-scripts [--checkout <dir>])" 2 ;;
+  esac
+done
+
+TEMPLATES="skills/queue/templates"
+LIST="$CHECKOUT/skills/queue/superseded-scripts.txt"
+[ -d "$CHECKOUT/$TEMPLATES" ] || die "no $TEMPLATES in $CHECKOUT" 2
+SHALLOW="$(git -C "$CHECKOUT" rev-parse --is-shallow-repository)" || die "$CHECKOUT is not a git checkout" 2
+[ "$SHALLOW" != true ] || die "$CHECKOUT is a shallow clone, so its history is incomplete and the list would be too; run git fetch --unshallow, then re-run. The list is unchanged"
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+# Raw lines are `:<old mode> <new mode> <old id> <new id> <status>TAB<path>`. Renames are off so
+# each line carries one path, and log.showRoot is on so the first commit's versions are read.
+git -C "$CHECKOUT" -c log.showRoot=true log -m --full-history --raw --no-abbrev --no-renames \
+  --format= -- "$TEMPLATES" > "$TMP/raw"
+awk -v dir="$TEMPLATES/" '
+  /^:/ {
+    path = $0; sub(/^[^\t]*\t/, "", path)
+    name = substr(path, length(dir) + 1)
+    if (index(path, dir) != 1 || index(name, "/")) next
+    if ($1 == ":100755" || $2 == "100755" || name == "item.md") owned[name] = 1
+    if ($3 !~ /^0+$/) seen[name " " $3] = name
+    if ($4 !~ /^0+$/) seen[name " " $4] = name
+  }
+  END { for (version in seen) if (seen[version] in owned) print version }
+' "$TMP/raw" | LC_ALL=C sort > "$TMP/list"
+[ -s "$TMP/list" ] || die "no version of any template in $CHECKOUT's history; the list is unchanged"
+
+cat "$TMP/list" > "$LIST"
+echo "wrote $(wc -l < "$TMP/list" | tr -d ' ') versions to skills/queue/superseded-scripts.txt"

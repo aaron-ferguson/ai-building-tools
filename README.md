@@ -424,6 +424,7 @@ tests/shared-dirty-tree.test.sh         # a suite result over a shared dirty tre
 tests/sprint-ledger.test.sh              # the sprint estimate ledger
 tests/sprint-preflight.test.sh           # the sprint preflight: stale checkout and install
 tests/sprint.test.sh                     # the sprint skill and the stage outcome schema
+tests/sync-scripts.test.sh               # queue's script re-sync copies only what the install has superseded; the list behind it
 tests/transient-mutation.test.sh         # develop declares a file it breaks on purpose and restores
 ```
 

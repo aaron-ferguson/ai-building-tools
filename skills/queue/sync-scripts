@@ -1,0 +1,159 @@
+#!/bin/sh
+# sync-scripts — bring a project's backlog scripts up to this install's templates, or say why not (0276).
+#
+# Usage:  <plugin root>/skills/queue/sync-scripts [--apply] [--backlog <dir>]
+#   Run from the project root. --backlog defaults to .tickets.
+#
+# The one implementation of the re-sync, called by queue Step 0 and by skills/sprint/preflight. It
+# compares by BYTES, never by a version string, over the plugin-owned files only: every executable
+# in the templates/ beside it, plus item.md. The project-owned files (config.yml, QUEUE.md, DONE.md,
+# FINDINGS.md, RANKING.md) are not in that set, so nothing here can touch them.
+#
+# WHICH SIDE IS NEWER. superseded-scripts.txt, beside this file, lists every version of each template
+# this install has replaced. An install knows those and cannot know a later one, so:
+#   every differing script is listed under its own name -> the install is newer: REPAIR
+#   any is not, or there is no list                     -> the install is older, or the copy was
+#                                                          edited by hand: ASK, and copy nothing
+# The decision covers the whole set, so a backlog never holds scripts from two releases.
+#
+# Output, one block:
+#   FINDING scripts <observed state>
+#   OK | REPAIR <what --apply copies> | ASK <recommendation and command>
+#   APPLIED <what was copied>  or  FAILED <why>      with --apply, after a REPAIR
+#
+# Without --apply it changes nothing. With it, it commits exactly the copied paths.
+#
+# Exit: 0 whenever the state could be read, a FAILED copy included; 2 on bad usage, outside a git
+# checkout, or in an install with no templates.
+
+set -eu
+
+die() { echo "sync-scripts: $1" >&2; exit 2; }
+
+APPLY=0
+BACKLOG=".tickets"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --apply)   APPLY=1; shift ;;
+    --backlog) [ $# -ge 2 ] || die "--backlog needs a directory"; BACKLOG="${2%/}"; shift 2 ;;
+    -h|--help) awk 'NR > 1 && /^set -eu/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "unknown argument: $1 (usage: sync-scripts [--apply] [--backlog <dir>])" ;;
+  esac
+done
+
+git rev-parse --git-dir >/dev/null 2>&1 || die "$(pwd) is not a git checkout; run from the project root"
+SELF_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+TEMPLATES="$SELF_DIR/templates"
+SUPERSEDED="$SELF_DIR/superseded-scripts.txt"
+MANIFEST="$SELF_DIR/../../.claude-plugin/plugin.json"
+[ -d "$TEMPLATES" ] || die "no $TEMPLATES; this install is incomplete"
+
+if [ ! -d "$BACKLOG" ]; then
+  echo "FINDING scripts no $BACKLOG directory here, so there are no backlog scripts to compare"
+  echo "OK"
+  exit 0
+fi
+
+# The id git gives a file's bytes with CRs removed, so a CRLF checkout of a version is that version.
+blob_id() { LC_ALL=C tr -d '\r' < "$1" | git hash-object --stdin; }
+
+list_is_usable() { [ -f "$SUPERSEDED" ] && grep -q '[^[:space:]]' "$SUPERSEDED"; }
+
+is_superseded() { # <name> — the backlog's copy is an older version, or differs only in line endings
+  _id="$(blob_id "$BACKLOG/$1")"
+  [ "$_id" != "$(blob_id "$TEMPLATES/$1")" ] || return 0
+  LC_ALL=C tr -d '\r' < "$SUPERSEDED" | grep -qxF -- "$1 $_id"
+}
+
+# branch_objection — why the scripts, once copied, would refuse the next write here; empty if they
+# would not. The test is skills/queue/templates/claim's refuse_off_shared_branch (0257).
+branch_objection() {
+  _shared=""
+  [ ! -f "$BACKLOG/config.yml" ] || _shared="$(awk '/^shared_branch:/ {
+    v = $0; sub(/^shared_branch:/, "", v); sub(/#.*/, "", v); gsub(/[[:space:]]/, "", v); print v; exit
+  }' "$BACKLOG/config.yml")"
+  if [ -z "$_shared" ] && _shared="$(git symbolic-ref --short -q refs/remotes/origin/HEAD 2>/dev/null)"; then
+    _shared="${_shared#origin/}"
+  fi
+  [ -n "$_shared" ] || _shared="main"
+
+  # A shallow clone can lack the merge base, and then the missing-commit count below is wrong.
+  if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+    echo "this clone is shallow, so no count of missing backlog commits can be trusted; git fetch --unshallow, then re-run; nothing copied"
+    return 0
+  fi
+  _current="$(git symbolic-ref --short -q HEAD 2>/dev/null)" || _current=""
+  if [ -z "$_current" ]; then
+    echo "HEAD is detached and the shared branch is '$_shared'; check out a branch before re-copying the scripts; nothing copied"
+    return 0
+  fi
+  for _ref in "refs/heads/$_shared" "refs/remotes/origin/$_shared"; do
+    git rev-parse -q --verify "$_ref^{commit}" >/dev/null 2>&1 || continue
+    _lacks="$(git rev-list --count "HEAD..$_ref" -- "$BACKLOG")"
+    [ "$_lacks" -gt 0 ] || continue
+    _short="${_ref#refs/heads/}"; _short="${_short#refs/remotes/}"
+    echo "on '$_current', the shared branch is '$_shared': '$_short' has $_lacks backlog commit(s) HEAD lacks, so the copied scripts would refuse; git merge $_short, then re-run; nothing copied"
+    return 0
+  done
+}
+
+manifest_field() { # <field> — from plugin.json, empty when it cannot be read
+  [ ! -f "$MANIFEST" ] || sed -n 's/.*"'"$1"'": *"\([^"]*\)".*/\1/p' "$MANIFEST" | head -n 1
+}
+
+# copy_and_commit <name>... — copies each template over the backlog's file, in the template's mode,
+# and commits exactly those paths. Reads with cat: an unattended harness can refuse a cp whose
+# source is the plugin cache.
+copy_and_commit() {
+  for _name in "$@"; do
+    cat "$TEMPLATES/$_name" > "$BACKLOG/$_name" || return 1
+    if [ -x "$TEMPLATES/$_name" ]; then chmod +x "$BACKLOG/$_name"; else chmod -x "$BACKLOG/$_name"; fi || return 1
+    shift; set -- "$@" "$BACKLOG/$_name"
+  done
+  git add -- "$@" || return 1
+  # Where only the checkout's line endings differed, the committed bytes were already right.
+  if git diff --cached --quiet -- "$@"; then return 0; fi
+  _plugin="$(manifest_field name)"; _version="$(manifest_field version)"
+  git commit -q -m "Sync backlog scripts from ${_plugin:-the plugin} ${_version:-install} (sync-scripts)" -- "$@"
+}
+
+differs=""; missing=""; unrecognised=""
+for template in "$TEMPLATES"/*; do
+  name="$(basename "$template")"
+  [ -x "$template" ] || [ "$name" = item.md ] || continue
+  if [ ! -f "$BACKLOG/$name" ]; then missing="$missing $name"; continue; fi
+  ! cmp -s "$template" "$BACKLOG/$name" || continue
+  differs="$differs $name"
+  if ! list_is_usable || ! is_superseded "$name"; then unrecognised="$unrecognised $name"; fi
+done
+
+if [ -z "$differs$missing" ]; then
+  echo "FINDING scripts every backlog script and item.md in $BACKLOG matches the installed release's templates"
+  echo "OK"
+  exit 0
+fi
+echo "FINDING scripts $BACKLOG differs from the installed release's templates: differs:${differs:- none}; missing:${missing:- none}"
+
+if [ -n "$unrecognised" ]; then
+  why="not a version this install has replaced"
+  list_is_usable || why="this install ships no list of the versions it has replaced"
+  echo "ASK$unrecognised: $why, so the install is older than the backlog or the copy was edited by hand; nothing copied, and the backlog's own scripts stay in use. Either update the plugin and restart the session; or, for a hand edit, git rm that copy in $BACKLOG, commit, and re-run"
+  exit 0
+fi
+
+objection="$(branch_objection)"
+if [ -n "$objection" ]; then
+  echo "ASK $objection"
+  exit 0
+fi
+
+echo "REPAIR re-copy$differs$missing from $TEMPLATES into $BACKLOG and commit those paths"
+[ "$APPLY" -eq 1 ] || exit 0
+
+# shellcheck disable=SC2086 # template names, none with spaces
+if reason="$(copy_and_commit $differs $missing 2>&1)"; then
+  echo "APPLIED re-copy$differs$missing and commit"
+else
+  echo "FAILED re-copy$differs$missing: $(printf '%s' "$reason" | tr '\n' ' ')"
+fi
+exit 0
