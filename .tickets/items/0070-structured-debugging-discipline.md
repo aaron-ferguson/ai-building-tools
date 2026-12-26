@@ -162,3 +162,14 @@ anywhere, and `/develop`'s single line for bugs assumes the hard part is already
     criterion line re-read against the `- [ ] ACn — ` form by hand, since
     `tests/item-ac-form.test.sh` skips rows at `next: design`.
 - **2026-12-13 (queue) — `expects:` repaired, contract unchanged.** `./next --drift` reported a path that exists nowhere; FR1 names `references/DIAGNOSING.md` as a new reference file, so that entry is marked `# new`. ACs untouched, so the `ac_digest:` value is unchanged; the commit goes through `./capture --restamp`, the scripted commit for an unclaimed item's edit.
+- **2026-12-26 — built (develop `27ae`), 834fa5c0.** `references/DIAGNOSING.md` in six sections in FR order,
+  and one gated sentence beside Step 4's bug sentence.
+  - **An intermittent bug needed one rule the FRs imply but do not say:** "gone red" is a rate there, so
+    section 1 has the session state one ("3 in 40") and read a fix against the same number of runs. Without
+    it, one lucky red would satisfy FR1 and one lucky green would read as fixed.
+  - **For the driving session:** the null-result release (FR5) leaves a `develop` row at `develop`, which
+    `./next --drive --completed develop:<id>` escalates as "same ticket, same stage". That is correct, a
+    person should see it, and FR7 rules out changing the script here.
+  - AC7: no new `skills/*/` directory, script or schema in the diff. The whole suite was 5410 passed and
+    1 failed before the commit. The one was `citations` 0189 AC1, which compares a worktree of HEAD with
+    the checkout, so it reds on any uncommitted new citation; it is green at 834fa5c0 with nothing else changed.
