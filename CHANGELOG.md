@@ -22,6 +22,10 @@ the release session, because only a whole-release view can say it.
 - verify can pass a finished leg of a sliced ticket and send the ticket to queue in one step, when a later slice's criteria contradict what was built: `./handoff <id> <token> queue --slice S<n>`. A sprint then runs the queue repair before the next build, instead of building into the contradiction (0282).
 - An older install no longer downgrades a newer backlog's scripts, whether through queue or sprint's `preflight --repair`: both run one `sync-scripts`, which copies only when every differing script is a version the install has replaced. Otherwise it copies nothing and prints `ASK`, so a script edited by hand is now reported, not overwritten; to take the template instead, `git rm` that copy, commit, and re-run (0276).
 
+### Did not change
+
+- Which stage runs next, who confirms a sprint's scope, a gated push or a release, and one build at a time per outcome are as they were. A project whose `config.yml` has no `artifact_gates:` block sees no change from the gates, and no existing backlog needs migrating: its scripts are re-copied when queue or sprint's preflight says they differ.
+
 ## 0.9.66 — 2026-12-25
 
 - The backlog scripts and `preflight` refuse to count missing backlog commits in a shallow clone, and name `git fetch --unshallow` as the fix; before, they could report thousands missing where none was (retro 2026-12-25).
