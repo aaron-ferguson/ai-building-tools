@@ -219,8 +219,12 @@ stale divergence in the direction that looks safe.
 — a `sprint`-dispatched pass, where the stale repo is never pulled because the call is nobody's to make.
 **A finding destined for an unavailable repo stays in the buffer**, undispositioned in `FINDINGS.md`,
 and is never re-routed down the ladder to a repo that merely happens to be current: that re-route
-breaks the generalising test below. The report names each repo skipped with its divergence and
-every finding left in the buffer because of it, and the pull is outstanding on that run's checklist,
+breaks the generalising test below. Where that buffer is this project's own, it is
+written as `- <date> — [for <repo>] …` with its worked-out edit after `**Exact change`, all on one
+line, so the pass that can reach the repo applies it without re-deriving it: `./park "[for <repo>] …"`
+the new line, then `./drain` the old one. `./next --findings` counts an entry of that shape apart from
+the gate, since no retro here can clear it. The report names each repo skipped with
+its divergence and every finding left in the buffer because of it, and the pull is outstanding on that run's checklist,
 the one Step 5's *Nobody to ask* clause puts the release chain on. An attended pass still stops.
 
 **Grep the destination before writing anything.** One command, and the difference between sharpening a
@@ -395,7 +399,9 @@ sessions it was written for.
   every remaining step of it **outstanding on that run's checklist**; `sprint` Step 8 forbids
   the push outright, and the two must not contradict. Invoking it with nobody to answer is the one
   outcome to avoid: the run stops before writing anything, so nothing is released and nothing is
-  half-released either.
+  half-released either. **The report also names every repo this pass left ahead of its upstream, with
+  the count** (`git rev-list --count @{u}..HEAD`, per repo it committed in, `./drain`'s commits
+  included), as an outstanding push on that checklist: nobody else learns those commits are waiting.
 - **A previous run may have left a bump committed and unpushed** — the signal is a `Bump the
   plugin version` commit in `git log origin/<branch>..HEAD`. Re-run the same invocation: the local
   version is already ahead of the installed one, so it **re-bumps nothing**, finds nothing to

@@ -111,7 +111,9 @@ parked there (measured 2026-09-09).
 
 **A destination that does not resolve, or is not a writable checkout, falls back to a marked local park:**
 write the entry locally prefixed `[for <repo>]` so a later `retro` forwards it rather than
-re-deriving where it belonged.
+re-deriving where it belonged. **A tools checkout whose branch is behind its upstream is one of these
+cases**: `./park --repo` refuses it and prints the prefix to use, because a commit there would diverge
+a checkout that may still fast-forward (0279).
 
 **One commit per repo, by pathspec, in the same turn as the write** — never one spanning two repos
 (`git-conventions.md`) — and a park into another backlog takes that backlog's lock

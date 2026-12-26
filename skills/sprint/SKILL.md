@@ -1191,7 +1191,10 @@ a finding about the supervisor, its scripts or this skill is about the tools rep
 the `FINDINGS.md` of the checkout `tools.path` resolves to, never this project's buffer unless the
 two are the same repo: `./park "<entry>" --repo <that checkout>`, which takes its lock and commits
 the append in one call (`CONCURRENCY.md`, *Lock every write to the backlog directory*), so the next
-stage dispatched onto the tree never inherits a dirty buffer it did not write. Then run that
+stage dispatched onto the tree never inherits a dirty buffer it did not write. **The one exception is
+that section's fallback**: where that checkout does not resolve, is not writable, or is behind its
+upstream so that `./park --repo` refuses, park in this project's buffer with the entry prefixed
+`[for <repo>]`, and a later retro forwards it. After a park in that checkout, run that
 checkout's privacy guard where it ships one, as `queue` Step 7 says. Do not park findings discovered and already recorded by a stage session
 this run dispatched: those belong to the stage, and duplicating them inflates the next gate.
 
