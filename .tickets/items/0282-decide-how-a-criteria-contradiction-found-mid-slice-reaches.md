@@ -151,3 +151,34 @@ leg it passed and send the contract to `queue` cannot do both in one hand-off. T
   - **Suite (run at `2018d460`, clean tree):** `files 53, red 0, cases passed 5579`. The diff to
     `tests/` is additions only, in `tests/handoff.test.sh`; `tests/next.test.sh` is untouched.
   - **Release note:** none written here; it is verify's, through `./close --note`.
+
+## QA evidence
+
+**PASS** — 2026-12-26, verify (3479), at `8ceaba79` (code `eb606548`, prose `2018d460`).
+
+Conventions: ../ai-building-conventions
+
+- Commands run: `.tickets/runs/suite.sh . .tickets/runs/v0282/suite 2` (every `tests/*.test.sh`, one
+  log per file, the `commands.unit` set without its fail-fast): `files 53, red 0, cases passed 5579`.
+- `./next --ac-digest 0282 --check`: `0282: ac_digest matches`.
+- Tree clean before the suite and after the last check, so not advisory.
+- The repo copy is what was verified. The installed 0.9.66 `handoff` and `verify` predate this change.
+- Mutations ran in separate copies of `HEAD`, each on `skills/queue/templates/{handoff,next}`, the copy
+  `tests/handoff.test.sh` runs. Control: `346 passed, 0 failed`.
+
+| Row | How checked | Result |
+|---|---|---|
+| AC1 | `tests/handoff.test.sh` 0282 AC1. Reds: script before the change 10 in this case; ticking slices past the leg (S3); ticking only S2 (S1); wrong `slice:`; `next` printing develop for the queue dispatch (both `--drive` assertions) | pass |
+| AC2 | 0282 AC2. Reds: closing-leg check off 5; `-lt` to `-le` 5; message naming `--slice` 1. Refusing the slice before the last too reds AC1, so the check stops only the last | pass |
+| AC3 | 0282 AC3, S1 and S3 over `slice: S2`, and a dirty `src/one.ts`. Reds: handed-slice check off for queue 7; dirty check off for queue 3 | pass |
+| AC4 | 0282 AC4. Reds: a plain hand-off that unticks slices (S1, S2); `next` not dispatching develop | pass |
+| AC5 | Read against FR4: `skills/verify/SKILL.md` (sliced paragraph, command block, stale-contract branch), `skills/develop/SKILL.md` *Only the author changes a criterion*, `skills/sprint/SKILL.md` sliced paragraph, `skills/queue/templates/item.md` `## Progress`. Each states what FR4 gives it | pass |
+| AC6 | Suite above; `git diff --numstat bee9d3b4 HEAD -- tests` is `76 0 tests/handoff.test.sh`, so no existing case was edited and `tests/next.test.sh` is untouched | pass |
+| FR1 | An `unspecified` slice in the leg refuses (check off for queue: 3 red); header, usage and wrong-transition refusal read and name the route | pass |
+| FR3 | `skills/queue/templates/next` has no diff. Probe on the AC1 result: `--drive --completed verify:0909` with another scope, and with none, printed `ESCALATE` at exit 4 and no develop dispatch. No 0282 case guards this | pass, unguarded here |
+| NFRs | The ticket declares none. The diff adds no log field, egress, auth or UI, so none is missing. Always-on rules: refusals are loud and precede any write; installed copies are byte-identical to the templates | pass |
+
+Clause table: AC1 Given (S1–S3 unticked, `slice: S2`), exit 0, S1 and S2 ticked, S3 not, `slice:`, claim,
+item, row, queue dispatched, develop not; AC2 Given (last slice), exit, message, item and row unchanged;
+AC3 other slice (two values), dirty path, each exit, name and unchanged; AC4 Given (claimed by queue),
+S1 and S2 kept, develop dispatched. Every clause has an assertion; none stayed green under its mutation.
