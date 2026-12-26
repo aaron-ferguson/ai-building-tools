@@ -78,3 +78,14 @@ dispatched — reads as finished scope, so a crossed gate fires instead of defer
   queue`, and the supervisor routed the repair by hand. Same cause as this row's Problem. The same
   entry's second half (a contradiction escalation leaving the row at `next: develop`) is not this
   row's; it went to the routing-gap design ticket filed the same day.
+- 2026-12-26 — **built (develop `27ae`), 1df48d12.** `findings_gate` gains a third site, `reentry`,
+  which the queue re-entry arm passes and which always defers; `scope_live` is unchanged, as *Out of
+  scope* asks. The arm has already established what `scope_live` would ask (in scope, `ready`, about
+  to be dispatched), so no second predicate was written. `.tickets/next` was re-copied from the template.
+  - AC1 red, run: the new case against the unfixed template failed 12 of 12 (exit 5 for each of a
+    develop, verify and design hand-off), green after. It covers all three completed stages, not only
+    `develop:A`, because FR1 names all three.
+  - AC2 red, run: with the deferral made unconditional (`if true`), the AC2 case and 25 other gate
+    assertions fail; restored, green. The mutation ran in a throwaway copy, never in this tree.
+  - AC3: all 52 suite files exit 0 at 1df48d12, 5256 passed, 0 failed.
+  - An out-of-scope row at `next: queue` still escalates (0234 AC9, unchanged).
