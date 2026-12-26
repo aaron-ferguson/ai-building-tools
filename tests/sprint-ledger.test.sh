@@ -1485,7 +1485,7 @@ echo "0186 AC3 — an all-priced harvest is byte-for-byte what it was before 018
 cat > "$FIX/golden-0186.txt" <<'GOLDEN'
 HARVEST of 3 sessions
 RANGE 2026-09-06 to 2026-09-06
-RATES per million: claude-opus-5-5 in 4.00 out 20.00 cache read 0.20, claude-opus-5 in 5.00 out 25.00 cache read 0.50, claude-opus-4-8 in 5.00 out 25.00 cache read 0.50, claude-opus-4-7 in 5.00 out 25.00 cache read 0.50, claude-opus-4-6 in 5.00 out 25.00 cache read 0.50, claude-sonnet-5-5 in 2.00 out 10.00 cache read 0.10, claude-sonnet-5 in 2.00 out 10.00 cache read 0.20, claude-sonnet-4-6 in 3.00 out 15.00 cache read 0.30, claude-haiku-5-5 in 0.10 out 0.50 cache read 0.01 up to 100000 prompt tokens, claude-haiku-5-5 in 0.50 out 2.50 cache read 0.05 above 100000 prompt tokens, claude-haiku-4-5 in 1.00 out 5.00 cache read 0.10, cache write 1.25x in at 5m and 2.0x at 1h
+RATES per million: claude-opus-5-6 in 4.00 out 20.00 cache read 0.20, claude-opus-5-5 in 4.00 out 20.00 cache read 0.20, claude-opus-5 in 5.00 out 25.00 cache read 0.50, claude-opus-4-8 in 5.00 out 25.00 cache read 0.50, claude-opus-4-7 in 5.00 out 25.00 cache read 0.50, claude-opus-4-6 in 5.00 out 25.00 cache read 0.50, claude-sonnet-5-5 in 2.00 out 10.00 cache read 0.10, claude-sonnet-5 in 2.00 out 10.00 cache read 0.20, claude-sonnet-4-6 in 3.00 out 15.00 cache read 0.30, claude-haiku-5-5 in 0.10 out 0.50 cache read 0.01 up to 100000 prompt tokens, claude-haiku-5-5 in 0.50 out 2.50 cache read 0.05 above 100000 prompt tokens, claude-haiku-4-5 in 1.00 out 5.00 cache read 0.10, cache write 1.25x in at 5m and 2.0x at 1h
 
 SKILL     | SESSNS |   TURNS |   COST USD | USD/TURN |  CONTEXT TOK |   CTX/TURN
 queue     |      1 |       1 |      20.00 |  20.0000 |            0 |          0
@@ -1729,6 +1729,22 @@ for store in store-0192 store-0192-dated; do
     *) ok "$store: and no UNPRICED line prints" ;;
   esac
 done
+
+# claude-opus-5-6 became the default model with no RATES entry in its turn, so run-20261226T133920Z
+# (156 turns) recorded its actuals as unpriced. Its rates equal claude-opus-5-5's, so the same total
+# is right, and 29.40 and 36.75 are the same two wrong answers.
+echo "a claude-opus-5-6 turn prices at 4.00 in, 20.00 out, 0.05x cache read"
+mkdir -p "$FIX/store-opus56"
+mk_model_turn claude-opus-5-6 > "$FIX/store-opus56/$SID_DEV.jsonl"
+H56="$("$HARVEST" "$FIX/store-opus56" 2>&1 || true)"
+case "$(printf '%s\n' "$H56" | grep '^TOTAL' || true)" in
+  *" 29.20 |"*) ok "claude-opus-5-6 totals USD 29.20 (4.00 + 20.00 + 0.20 + 5.00)" ;;
+  *) bad "claude-opus-5-6: expected TOTAL USD 29.20, got: $(printf '%s\n' "$H56" | grep -E '^TOTAL|UNPRICED' | tr '\n' ' ')" ;;
+esac
+case "$H56" in
+  *UNPRICED*) bad "claude-opus-5-6: the turn was counted unpriced" ;;
+  *) ok "and no UNPRICED line prints" ;;
+esac
 
 # AC9 — moving the cache read into RATES leaves every other model where it was. 0186 AC3's golden
 # cannot show this: its turns carry no cache-read tokens, so any cache-read rate passes it.

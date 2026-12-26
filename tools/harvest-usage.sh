@@ -76,8 +76,11 @@ sys.stdout.reconfigure(newline="\n")
 # apply to the input rate. Source: the claude-api skill's model table (cached 2026-06-24) and
 # shared/prompt-caching.md, read 2026-09-13, for every model but claude-opus-5-5; claude-opus-5-5 from
 # the same table (cached 2026-10-06) and prompt-caching.md's "Economics", read 2026-10-08 (0192).
+# claude-opus-5-6 from the same two places (table cached 2026-12-10), read 2026-12-26: the same rates
+# as claude-opus-5-5, and checked against the CLI's own per-session cost (MEASUREMENT.md).
 # Cache read is a per-model RATE, not a global multiplier: 0.1x input for most models, but 0.05x on
-# claude-opus-5-5 (USD 0.20 against 4.00), so a shared multiplier would overprice every read on it.
+# claude-opus-5-5 and claude-opus-5-6 (USD 0.20 against 4.00), so a shared multiplier would overprice
+# every read on them.
 # A 5-minute cache write is 1.25x input and a 1-hour write 2x, on every model listed. Every model a
 # stage session has actually run on belongs here: an unlisted one is an UNPRICED turn, and
 # run-20260913T034946Z recorded USD 0.00 for two real sessions on sonnet-4-6.
@@ -91,6 +94,7 @@ sys.stdout.reconfigure(newline="\n")
 # A TIERED entry is a tuple of (prompt ceiling, input, output, cache read) tiers, ceiling inclusive
 # and None on the last; a flat entry is the bare (input, output, cache read).
 RATES = {
+    "claude-opus-5-6":   (4.00, 20.00, 0.20),
     "claude-opus-5-5":   (4.00, 20.00, 0.20),
     "claude-opus-5":     (5.00, 25.00, 0.50),
     "claude-opus-4-8":   (5.00, 25.00, 0.50),
