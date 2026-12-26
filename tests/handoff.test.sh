@@ -1344,6 +1344,15 @@ sl_is "the first open slice hands off" "$sl_rc" "0"
 sl_is "and the epic's row shows it at its new stage" "$(sl_cell 0010 4)|$(sl_cell 0010 5)" "verify|ready"
 sl_is "the hand-off commit carries the row and the slice" "$(git -C "$FIX" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" ".tickets/QUEUE.md .tickets/items/0011-slice.md "
 
+echo "0281 FR2 — an epic's slice hands to verify with no --slice, even holding slice lines of its own"
+# --slice is refused on an epic's slice, so requiring it there would leave no hand-off to verify.
+sl_fixture develop design
+printf '\n## Progress\n\n- [ ] S1 — a part — discharges AC1\n' >> "$FIX/.tickets/items/0011-slice.md"
+git -C "$FIX" commit -q -am "0011 lists slices of its own"
+sl_run claim 0011; sl_a="$(sl_tok 0011)"
+sl_run handoff 0011 "$sl_a" verify && sl_rc=0 || sl_rc=$?
+sl_is "it hands off" "$sl_rc|$(sl_fm 0011 next)" "0|verify"
+
 echo "0243 FR19 — an epic's hand-off releases queue's claim, restoring active"
 sl_fixture develop design
 sl_run claim 0010; sl_e="$(sl_tok 0010)"
