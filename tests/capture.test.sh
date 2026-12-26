@@ -684,6 +684,162 @@ assert_eq "its Progress lists the closed child ticked, then the new slice" \
   "- [x] S1 — 0031 — Closed under it
 - [ ] S2 — 0032 — New slice"
 
+# --- 0138: --park and --promote -------------------------------------------------------------------
+# idea [<sed expression>]: a parkable draft at $FIX/idea.md, as copied from the item template with its
+# unwritten fields blanked, comments and all, then altered by the expression.
+idea() {
+  printf -- '---\nid: "NNNN"\ntitle: Sort the list by colour\ntype:\nnext: queue  # unspecified\nstatus: ready\nqa_level:\nclose_by:\nqa_manual:\nsize:\ncreated: 2026-12-01\nsource: user\nparent:\nblocked_by: []\nrelates: []\n# the files it is predicted to reach\nexpects:\nclaimed_by:\nclaimed_at:\ntouches:\nac_digest:\n---\n\n## Problem\n\nThe list is hard to scan.\n\n## Notes & decisions\n' |
+    sed "${1:-}" > "$FIX/idea.md"
+}
+# fm_of <file> <key>: the raw text after the key, comment stripped.
+fm_of() { awk -v k="$2" 'NR > 1 && /^---$/ { exit } index($0, k ":") == 1 { v = substr($0, length(k) + 2); sub(/[ \t]+#.*$/, "", v); sub(/^[ \t]+/, "", v); print v; exit }' "$1"; }
+
+echo
+echo "0138 AC1 — --park writes a rowless item and nothing else"
+fresh
+idea
+q_before="$(cksum < "$(BL)/QUEUE.md")"; r_before="$(cksum < "$(BL)/RANKING.md")"; before="$(commits)"
+run --park "$FIX/idea.md"
+assert_eq "exits 0" "$RC" 0
+assert_eq "writes items/0008-<slug>.md" "$(ls "$(BL)/items" | grep '^0008-' || true)" "0008-sort-the-list-by-colour.md"
+parked="$(BL)/items/0008-sort-the-list-by-colour.md"
+[ -f "$parked" ] || parked=/dev/null
+for want in 'id="0008"' 'title=Sort the list by colour' 'next=queue' 'status=ready' 'created=2026-12-01' 'source=user'; do
+  assert_eq "sets ${want%%=*}:" "$(fm_of "$parked" "${want%%=*}")" "${want#*=}"
+done
+for key in type qa_level close_by qa_manual size parent blocked_by relates expects claimed_by claimed_at touches; do
+  assert_eq "leaves $key: blank, and present for the stages that fill it" \
+    "$(grep -c "^$key:" "$parked")$(fm_of "$parked" "$key" | tr -d '[] ')" "1"
+done
+assert_not_contains "writes no ac_digest:" "$(cat "$parked")" "ac_digest:"
+assert_contains "keeps the Problem as written" "$(cat "$parked")" "The list is hard to scan."
+assert_eq "corrects next_id" "$(grep '^next_id:' "$(BL)/config.yml")" "next_id: 9"
+assert_eq "QUEUE.md is byte-identical" "$(cksum < "$(BL)/QUEUE.md")" "$q_before"
+assert_eq "RANKING.md is byte-identical" "$(cksum < "$(BL)/RANKING.md")" "$r_before"
+assert_eq "one commit" "$(commits)" "$((before + 1))"
+assert_eq "naming only config.yml and the item" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" \
+  ".tickets/config.yml .tickets/items/0008-sort-the-list-by-colour.md "
+assert_eq "the tree is clean and no lock is left" "$(git -C "$FIX/repo" status --porcelain)$(ls -d "$(BL)/.lock" 2>/dev/null || true)" ""
+assert_eq "prints the id last" "$(printf '%s\n' "$OUT" | tail -1)" "0008"
+assert_eq "and --drift finds nothing wrong with it" "$("$(BL)/next" --drift 2>&1 | grep -c 0008 || true)" 0
+
+echo "0138 FR6 — a draft holding only the subset parks too, its date and source supplied"
+fresh
+printf -- '---\ntitle: A thought\nnext: queue\nstatus: ready\n---\n\n## Problem\n\nSomething is off.\n' > "$FIX/idea.md"
+run --park "$FIX/idea.md"
+assert_eq "exits 0" "$RC" 0
+parked="$(ls "$(BL)"/items/0008-*.md 2>/dev/null || echo /dev/null)"
+assert_eq "created: is today" "$(fm_of "$parked" created)" "$(date -u +%Y-%m-%d)"
+assert_eq "source: is the reporter" "$(fm_of "$parked" source)" "user"
+assert_eq "and the claim fields a later stage needs are there" "$(grep -c '^claimed_by:$\|^claimed_at:$\|^touches:$' "$parked")" 3
+
+echo "0138 AC2 — --park refuses, by cause, and changes nothing"
+fresh
+fp="$(fingerprint)"; before="$(commits)"
+# park_refused <label> <what stderr names> <sed expression>
+park_refused() {
+  idea "$3"
+  run --park "$FIX/idea.md"
+  assert_nonzero "$1: exits non-zero" "$RC" "$OUT"
+  assert_contains "$1: names the cause" "$ERR" "$2"
+  assert_eq "$1: the backlog is byte-identical and unlocked" "$(fingerprint)|$(commits)" "$fp|$before"
+}
+park_refused "an AC line" "an acceptance criterion" 's/^## Notes.*/## Acceptance criteria\
+\
+- [ ] AC1 — it sorts/'
+park_refused "a ticked AC line" "an acceptance criterion" 's/^## Notes.*/- [x] AC1 — it sorts/'
+park_refused "a parent" "parent:" 's/^parent:/parent: "0001"/'
+park_refused "next: develop" "next: is 'develop'" 's/^next: .*/next: develop/'
+park_refused "no next:" "next: is ''" 's/^next: .*/next:/'
+park_refused "status: waiting" "status: is 'waiting'" 's/^status: .*/status: waiting/'
+park_refused "a size" "size:" 's/^size:/size: m/'
+park_refused "a key the template lacks" "x_record:" 's/^size:/x_record: n\/a/'
+park_refused "an inline list" "relates:" 's/^relates: .*/relates: ["0001"]/'
+park_refused "a block list" "expects:" 's/^expects:/expects:\
+  - a\/file.md/'
+park_refused "an empty Problem" "## Problem" 's/^The list is hard.*//'
+park_refused "no Problem section" "## Problem" 's/^## Problem/## Background/'
+park_refused "no title" "title:" 's/^title: .*/title:/'
+run --park
+assert_eq "--park with no draft is a usage error" "$RC" 2
+idea; run --park "$FIX/idea.md" top
+assert_eq "and so is a position: a parked idea has no rank" "$RC" 2
+assert_eq "neither changes anything" "$(fingerprint)|$(commits)" "$fp|$before"
+
+echo "0138 FR6 — --park carries nobody else's uncommitted next_id, and waits for no other file"
+fresh; idea
+printf 'theirs\n' >> "$(BL)/config.yml"
+fp="$(fingerprint)"
+run --park "$FIX/idea.md"
+assert_nonzero "config.yml uncommitted: refused" "$RC" "$OUT"
+assert_contains "by name" "$ERR" "config.yml"
+assert_eq "and changes nothing" "$(fingerprint)" "$fp"
+
+# specified: 0008 parked, then given criteria and a stage's fields by a queue session, uncommitted.
+specified() {
+  fresh; idea
+  run --park "$FIX/idea.md"
+  parked="$(ls "$(BL)"/items/0008-*.md 2>/dev/null || echo "$FIX/none")"
+  [ -f "$parked" ] || idea
+  sed 's/^size:.*/size: s/; s/^## Notes.*/## Acceptance criteria\
+\
+- [ ] AC1 — it sorts\
+- [ ] AC2 — it stays sorted\
+\
+&/' "$parked" > "$FIX/t" 2>/dev/null && cat "$FIX/t" > "$parked"
+  printf 'above 0001 because it is quick\n' > "$FIX/rank.txt"
+}
+
+echo
+echo "0138 AC3 — --promote gives a specified parked item its row, stamp and reasoning in one commit"
+specified
+before="$(commits)"
+run --promote 0008 top --ranking "$FIX/rank.txt"
+assert_eq "exits 0" "$RC" 0
+assert_eq "its row is first" "$(data_ids)" "0008 0001 0003 "
+assert_eq "showing the item's own stage and status" "$(grep '^| 0008 ' "$(BL)/QUEUE.md" || true)" "| 0008 | Sort the list by colour | queue | ready |  |"
+assert_eq "ac_digest: is ./next --ac-digest's" "$(grep '^ac_digest:' "$parked" || true)" "$("$(BL)/next" --ac-digest 0008)"
+assert_contains "over both criteria" "$(grep '^ac_digest:' "$parked" || true)" "AC2="
+assert_eq "RANKING.md ends with the reasoning" "$(tail -1 "$(BL)/RANKING.md")" "above 0001 because it is quick"
+assert_eq "one commit" "$(commits)" "$((before + 1))"
+assert_eq "holding the item, the queue and the ranking" \
+  "$(git -C "$FIX/repo" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' ')" \
+  ".tickets/QUEUE.md .tickets/RANKING.md .tickets/items/0008-sort-the-list-by-colour.md "
+assert_eq "the session's edits to the item went with it" "$(git -C "$FIX/repo" status --porcelain)" ""
+assert_eq "next_id is untouched" "$(grep '^next_id:' "$(BL)/config.yml")" "next_id: 9"
+assert_eq "and --drift is clean" "$("$(BL)/next" --drift 2>&1)" "no drift: every row agrees with its blocked_by and with its item"
+specified
+run --promote 0008 below:0001
+assert_eq "below:0001, without --ranking, lands under 0001" "$RC $(data_ids)" "0 0001 0008 0003 "
+
+echo "0138 AC4 — --promote refuses, by cause, and changes nothing"
+# promote_refused <label> <what stderr names> <id> <position>, over the fixture as it stands
+promote_refused() {
+  fp="$(fingerprint)"; before="$(commits)"
+  run --promote "$3" "$4"
+  assert_nonzero "$1: exits non-zero" "$RC" "$OUT"
+  assert_contains "$1: names the cause" "$ERR" "$2"
+  assert_eq "$1: the backlog is byte-identical and unlocked" "$(fingerprint)|$(commits)" "$fp|$before"
+}
+# alter <sed expression>: over the parked item
+alter() { sed "$1" "$parked" > "$FIX/t" && cat "$FIX/t" > "$parked"; }
+specified; promote_refused "an id with a row" "already has a row" 0001 top
+specified; alter 's/^parent:.*/parent: "0001"/'; promote_refused "a parent" "parent:" 0008 top
+specified; alter '/^- \[ \] AC/d'; promote_refused "no AC1" "no '- [ ] AC1 —' line" 0008 top
+specified; alter 's/^claimed_by:.*/claimed_by: ab12/'; promote_refused "a claimed item" "claimed by [ab12]" 0008 top
+specified; alter 's/^next:.*/next: develop/'; promote_refused "next: develop" "next: is 'develop'" 0008 top
+specified; promote_refused "an id with no item" "no item file" 0099 top
+specified; promote_refused "an anchor that is no row" "names no row" 0008 above:0099
+specified; promote_refused "a position it cannot parse" "is not a position" 0008 middle
+specified; printf '| 0099 | theirs | develop | ready |  |\n' >> "$(BL)/QUEUE.md"
+promote_refused "QUEUE.md uncommitted" "QUEUE.md" 0008 top
+run --promote 0008
+assert_eq "no position is a usage error, never a default" "$RC" 2
+run --help
+assert_contains "--help documents --park" "$OUT" "capture --park <draft>"
+assert_contains "and --promote" "$OUT" "capture --promote <id> <top|above:<row-id>|below:<row-id>> [--ranking <file>]"
+
 echo
 echo "capture: $PASS passed, $FAIL failed"
 TALLIED=1

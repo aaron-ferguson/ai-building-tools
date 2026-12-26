@@ -8,6 +8,8 @@
 #         .tickets/capture <draft-with-parent> [--ranking <file>]
 #         .tickets/capture --restamp <id>
 #         .tickets/capture --split <id>
+#         .tickets/capture --park <draft>
+#         .tickets/capture --promote <id> <top|above:<row-id>|below:<row-id>> [--ranking <file>]
 #         .tickets/capture --help
 #
 # **What this replaces** is queue Step 2's Add, made by hand: mint the id, bump `next_id`, write the
@@ -61,6 +63,16 @@
 # child loses its `## Progress`. It refuses, besides the above, a held or closed parent, a parent
 # with no QUEUE.md row, and a child with fewer than two unticked slice lines.
 #
+# **`--park <draft>` writes an idea down without specifying it** (0138): an item at `next: queue` with a
+# `## Problem` and no criteria, no row, no rank and no stamp. Its frontmatter holds `id`, `title`,
+# `next`, `status`, `created` and `source`, and every other field blank for the queue pass that specifies
+# it. A draft carrying more than that is refused rather than trimmed: a size or a criterion written this
+# early is a decision nobody has made. `./next --parked` lists what is parked.
+#
+# **`--promote <id> <position>` gives a parked item its row**, once a queue pass has written its criteria
+# into the item: the stamp, the row, the ranking reasoning and the item's edits, in one commit. The item
+# is unclaimed throughout, as under `--restamp`, because `./claim` needs a row to claim.
+#
 # See references/CONCURRENCY.md — 'Lock every write to the backlog directory'.
 
 set -eu
@@ -109,6 +121,8 @@ capture_usage() {
   echo "       capture <draft-with-parent> [--ranking <file>]"
   echo "       capture --restamp <id>"
   echo "       capture --split <id>"
+  echo "       capture --park <draft>"
+  echo "       capture --promote <id> <top|above:<row-id>|below:<row-id>> [--ranking <file>]"
   echo "  draft     a whole item file; its id: is replaced by the minted one, and it needs title:,"
   echo "             next:, status: and a '- [ ] AC1 —' line"
   echo "  position   where the row goes in QUEUE.md — a queue judgement, so never defaulted;"
@@ -117,6 +131,9 @@ capture_usage() {
   echo "  --restamp  re-stamp ac_digest: on an unclaimed item from its criteria now, and commit it"
   echo "  --split    turn an open single-file sliced item into an outcome and one child per slice;"
   echo "             on a child, its later slices become siblings under the same parent"
+  echo "  --park     write an idea down unspecified: a ## Problem and no criteria, at next: queue, with no"
+  echo "             row. created: defaults to today and source: to user; ./next --parked lists these"
+  echo "  --promote  give a parked item, now specified, its stamp and its row"
   echo "prints the new id as its last line"
 }
 
@@ -133,6 +150,21 @@ case "${1:-}" in
     case "$ID" in
       [0-9][0-9][0-9][0-9]) : ;;
       *) echo "refusing to $MODE: '$ID' is not a four-digit id" >&2; exit 2 ;;
+    esac
+    ;;
+  --park)
+    MODE=park
+    [ $# -eq 2 ] && [ -n "$2" ] || { capture_usage >&2; exit 2; }
+    DRAFT="$2"; ID="$(basename "$DRAFT")"
+    ;;
+  --promote)
+    MODE=promote
+    { [ $# -eq 3 ] || { [ $# -eq 5 ] && [ "$4" = --ranking ] && [ -n "$5" ]; }; } && [ -n "$2" ] && [ -n "$3" ] ||
+      { capture_usage >&2; exit 2; }
+    ID="$2"; POSITION="$3"; RANKFILE="${5:-}"
+    case "$ID" in
+      [0-9][0-9][0-9][0-9]) : ;;
+      *) echo "refusing to promote: '$ID' is not a four-digit id" >&2; exit 2 ;;
     esac
     ;;
   ""|-*) capture_usage >&2; exit 2 ;;
@@ -201,8 +233,53 @@ fm_value() {
 
 # --- refuse malformed input before the lock (FR3) ------------------------------------------------
 # Every check here reads only what the caller handed over, so a refusal has nothing to undo.
-capture_refuse() { echo "refusing to $VERB $ID: $1" >&2; echo "nothing was changed and no lock was taken" >&2; exit 1; }
+LOCKED=""   # set once the lock is this script's, so a refusal says truly whether one was taken
+capture_refuse() {
+  echo "refusing to $VERB $ID: $1" >&2
+  echo "nothing was changed and $([ -n "$LOCKED" ] && echo "the lock is released" || echo "no lock was taken")" >&2
+  exit 1
+}
 has_ac1() { grep -q '^- \[ \] AC1 —' "$1"; }
+# title_check <title> and position_check <position>: one owner each for the rules a ranked row's title
+# and place must meet, whichever mode writes the row. position_check sets ANCHOR and SIDE.
+title_check() {
+  [ -n "$1" ] || capture_refuse "it has no title:"
+  case "$1" in *"|"*) capture_refuse "the title holds '|', which would split its QUEUE.md row" ;; "<"*">") capture_refuse "the title is still the template's placeholder: $1" ;; esac
+}
+position_check() {
+  case "$1" in
+    "") capture_refuse "no position — expected 'top', 'above:<row-id>' or 'below:<row-id>', or a parent: in the draft" ;;
+    top) ANCHOR=""; SIDE="" ;;
+    above:[0-9][0-9][0-9][0-9]) ANCHOR="${1#above:}"; SIDE=above ;;
+    below:[0-9][0-9][0-9][0-9]) ANCHOR="${1#below:}"; SIDE=below ;;
+    *) capture_refuse "'$1' is not a position — expected 'top', 'above:<row-id>' or 'below:<row-id>'" ;;
+  esac
+}
+rankfile_check() {
+  [ -n "$RANKFILE" ] || return 0
+  [ -f "$RANKFILE" ] && [ -n "$(tr -d ' \t\n' < "$RANKFILE")" ] || capture_refuse "--ranking names no file with text in it: $RANKFILE"
+  [ -f "$RANKING" ] || capture_refuse "--ranking was given and there is no RANKING.md at $RANKING"
+}
+
+# parked_extra <draft>: the first frontmatter field with a value that a parked item may not have, or
+# nothing. A list is a value when it has an entry, inline or in a block; `[]` is blank.
+parked_extra() {
+  awk "$DECOMMENT"'
+    NR == 1 { next }
+    /^---$/ { exit }
+    /^[A-Za-z_][A-Za-z0-9_-]*:/ {
+      key = $0; sub(/:.*/, "", key)
+      v = decomment(substr($0, length(key) + 2)); gsub(/[][ \t]/, "", v)
+      allowed = (key ~ /^(id|title|next|status|created|source)$/)
+      if (v != "" && !allowed) { print key; exit }
+      next
+    }
+    /^[ \t]*(#.*)?$/ { next }
+    !allowed { print key; exit }
+  ' "$1"
+}
+has_problem() { awk '/^## / { inside = ($0 ~ /^## Problem[ \t]*$/); next } inside && !/^[ \t]*$/ { f = 1; exit } END { exit !f }' "$1"; }
+
 fm_closed() { awk 'NR == 1 { if ($0 != "---") exit 1; next } /^---$/ { found = 1; exit } END { exit !found }' "$1"; }
 
 # --- --split: the plan and its refusals (0243 FR26) ----------------------------------------------
@@ -404,8 +481,7 @@ if [ "$MODE" = capture ]; then
   fm_closed "$DRAFT" || capture_refuse "the draft has no frontmatter: line 1 must be '---' and a second '---' must close it"
   has_ac1 "$DRAFT" || capture_refuse "the draft has no '- [ ] AC1 —' line; a ticket with no criteria cannot be verified"
   TITLE="$(fm_value "$DRAFT" title)"
-  [ -n "$TITLE" ] || capture_refuse "the draft has no title:"
-  case "$TITLE" in *"|"*) capture_refuse "the title holds '|', which would split its QUEUE.md row" ;; "<"*">") capture_refuse "the title is still the template's placeholder: $TITLE" ;; esac
+  title_check "$TITLE"
   D_NEXT="$(fm_value "$DRAFT" next)"
   case "$D_NEXT" in queue|design|develop|verify) : ;; *) capture_refuse "the draft's next: is '$D_NEXT' — expected queue, design, develop or verify" ;; esac
   D_STATUS="$(fm_value "$DRAFT" status)"
@@ -426,19 +502,48 @@ if [ "$MODE" = capture ]; then
     # A rowless legacy parent is converted in the minting commit (0256 FR6, FR7).
     if ! has_row "$D_PARENT"; then legacy_plan "$D_PARENT" "" || capture_refuse "$LEG_WHY"; LEGACY=1; fi
   fi
-  case "$POSITION" in
-    parent:*) : ;;
-    "") capture_refuse "no position — expected 'top', 'above:<row-id>' or 'below:<row-id>', or a parent: in the draft" ;;
-    top) ANCHOR=""; SIDE="" ;;
-    above:[0-9][0-9][0-9][0-9]) ANCHOR="${POSITION#above:}"; SIDE=above ;;
-    below:[0-9][0-9][0-9][0-9]) ANCHOR="${POSITION#below:}"; SIDE=below ;;
-    *) capture_refuse "'$POSITION' is not a position — expected 'top', 'above:<row-id>' or 'below:<row-id>'" ;;
-  esac
-  if [ -n "$RANKFILE" ]; then
-    [ -f "$RANKFILE" ] && [ -n "$(tr -d ' \t\n' < "$RANKFILE")" ] || capture_refuse "--ranking names no file with text in it: $RANKFILE"
-    [ -f "$RANKING" ] || capture_refuse "--ranking was given and there is no RANKING.md at $RANKING"
-  fi
+  case "$POSITION" in parent:*) : ;; *) position_check "$POSITION" ;; esac
+  rankfile_check
   grep -q '^next_id:' "$CONFIG" || capture_refuse "config.yml has no next_id: line to correct"
+elif [ "$MODE" = park ]; then
+  VERB=park
+  [ -f "$DRAFT" ] && [ -r "$DRAFT" ] || capture_refuse "no readable draft at $DRAFT"
+  fm_closed "$DRAFT" || capture_refuse "the draft has no frontmatter: line 1 must be '---' and a second '---' must close it"
+  ! grep -Eq '^[[:blank:]]*- \[[ xX]\][[:blank:]]+AC' "$DRAFT" ||
+    capture_refuse "it carries an acceptance criterion, so somebody has begun specifying it — capture it with a position, or drop the criteria"
+  [ -z "$(fm_value "$DRAFT" parent)" ] || capture_refuse "it names parent: $(fm_value "$DRAFT" parent); a slice of an outcome is captured, not parked"
+  D_NEXT="$(fm_value "$DRAFT" next)"
+  [ "$D_NEXT" = queue ] || capture_refuse "the draft's next: is '$D_NEXT' — a parked idea is at queue, the stage that specifies it"
+  D_STATUS="$(fm_value "$DRAFT" status)"
+  [ "$D_STATUS" = ready ] || capture_refuse "the draft's status: is '$D_STATUS' — a parked idea is ready"
+  extra="$(parked_extra "$DRAFT")"
+  [ -z "$extra" ] || capture_refuse "its $extra: has a value, which is decided when the idea is specified — blank it"
+  has_problem "$DRAFT" || capture_refuse "it has no text under '## Problem', the one thing a parked idea holds"
+  TITLE="$(fm_value "$DRAFT" title)"
+  title_check "$TITLE"
+  grep -q '^next_id:' "$CONFIG" || capture_refuse "config.yml has no next_id: line to correct"
+elif [ "$MODE" = promote ]; then
+  VERB=promote
+  item="$(ls "$DIR/items/$ID-"*.md 2>/dev/null | head -1 || true)"
+  # Asked again under the lock, where another session may since have claimed or ranked the item.
+  promote_check() {
+    [ -n "$item" ] && [ -f "$item" ] || capture_refuse "no item file for $ID"
+    fm_closed "$item" || capture_refuse "items/$(basename "$item") has no frontmatter to stamp"
+    ! has_row "$ID" || capture_refuse "it already has a row in QUEUE.md, so it has a rank — re-specify it there, or move it with ./rank"
+    [ -z "$(fm_value "$item" parent)" ] || capture_refuse "it names parent: $(fm_value "$item" parent); a slice takes no row of its own"
+    holder="$(fm_value "$item" claimed_by)"
+    [ -z "$holder" ] || capture_refuse "it is claimed by [$holder]; a held ticket is its holder's"
+    D_NEXT="$(fm_value "$item" next)"
+    [ "$D_NEXT" = queue ] || capture_refuse "its next: is '$D_NEXT' — only an item parked at queue is promoted"
+    D_STATUS="$(fm_value "$item" status)"
+    case "$D_STATUS" in ready|waiting|blocked) : ;; *) capture_refuse "its status: is '$D_STATUS' — expected ready, waiting or blocked" ;; esac
+    has_ac1 "$item" || capture_refuse "it has no '- [ ] AC1 —' line; specify it first (queue Step 2)"
+    TITLE="$(fm_value "$item" title)"
+    title_check "$TITLE"
+  }
+  promote_check
+  position_check "$POSITION"
+  rankfile_check
 elif [ "$MODE" = split ]; then
   VERB=split
   item="$(ls "$DIR/items/$ID-"*.md 2>/dev/null | head -1 || true)"
@@ -706,7 +811,7 @@ git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
   exit 1
 }
 if [ "$MODE" != restamp ]; then
-  owned="QUEUE.md config.yml"
+  case "$MODE" in park) owned=config.yml ;; promote) owned=QUEUE.md ;; *) owned="QUEUE.md config.yml" ;; esac
   [ -z "$RANKFILE" ] || owned="$owned RANKING.md"
   [ -z "${EPIC:-}" ] || owned="$owned items/$(basename "$EPIC")"
   [ "$MODE" != split ] || owned="$owned DONE.md items/$(basename "$item")"
@@ -733,6 +838,7 @@ until mkdir "$LOCK" 2>/dev/null; do
 done
 printf '%s %s\n%s\n' "$VERB" "$ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$LOCK/held-by"
 # Set only AFTER the mkdir succeeded: a lock this script did not create is another session's.
+LOCKED=1
 CREATED=""
 STAGED=""
 TMPD=""
@@ -1197,33 +1303,146 @@ if [ "$MODE" = split ]; then
   exit 0
 fi
 
-# --- capture: re-read the table under the lock ------------------------------------------------
-QHEAD="$(header_of "$QUEUE")"
-[ -n "$QHEAD" ] || { echo "no table header in $QUEUE — expected a row with an 'ID' cell" >&2; exit 1; }
-missing=""
-for want in ID Title Next Status; do
-  [ -n "$(column_in "$QHEAD" "$want")" ] || missing="$missing $want"
-done
-[ -z "$missing" ] || { echo "QUEUE.md's table is missing the column(s):$missing — a shape this script cannot read is an error" >&2; exit 1; }
-Q_ID="$(column_in "$QHEAD" ID)"
-if [ -n "$ANCHOR" ] && [ -z "$(awk -F'|' -v id="$ANCHOR" -v c="$Q_ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } }' "$QUEUE")" ]; then
-  echo "refusing to capture $ID: $SIDE:$ANCHOR names no row in QUEUE.md" >&2
-  echo "nothing was changed and the lock is released" >&2
-  exit 1
+# --- the table, the mint and the row: one owner each, for capture, --park and --promote -------------
+# read_table: QUEUE.md's header and columns, re-read under the lock, and the anchor checked against it.
+read_table() {
+  QHEAD="$(header_of "$QUEUE")"
+  [ -n "$QHEAD" ] || { echo "no table header in $QUEUE — expected a row with an 'ID' cell" >&2; exit 1; }
+  missing=""
+  for want in ID Title Next Status; do
+    [ -n "$(column_in "$QHEAD" "$want")" ] || missing="$missing $want"
+  done
+  [ -z "$missing" ] || { echo "QUEUE.md's table is missing the column(s):$missing — a shape this script cannot read is an error" >&2; exit 1; }
+  Q_ID="$(column_in "$QHEAD" ID)"
+  if [ -n "$ANCHOR" ] && [ -z "$(awk -F'|' -v id="$ANCHOR" -v c="$Q_ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) { print; exit } }' "$QUEUE")" ]; then
+    echo "refusing to $VERB $ID: $SIDE:$ANCHOR names no row in QUEUE.md" >&2
+    echo "nothing was changed and the lock is released" >&2
+    exit 1
+  fi
+}
+
+# mint_item: sets NEW, NEXT_ID, item and item_rel from the disk, for TITLE.
+mint_item() {
+  mkdir -p "$DIR/items"
+  NEW="$(ls "$DIR/items" | sed -n 's/^\([0-9][0-9][0-9][0-9]\)-.*\.md$/\1/p' | sort -n | tail -1)"
+  NEW="$(printf '%s' "${NEW:-0}" | awk '{ printf "%04d", ($1 + 0) + 1 }')"
+  NEXT_ID="$(printf '%s' "$NEW" | awk '{ print ($1 + 0) + 1 }')"
+  # The slug is the title, lowercased and hyphenated, cut at a word boundary past 60 characters.
+  SLUG="$(printf '%s' "$TITLE" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9][^a-z0-9]*/-/g; s/^-//; s/-$//')"
+  [ "${#SLUG}" -le 60 ] || SLUG="$(printf '%s' "$SLUG" | cut -c1-61 | sed 's/-[^-]*$//')"
+  [ -n "$SLUG" ] || SLUG=ticket
+  item="$DIR/items/$NEW-$SLUG.md"
+  item_rel="items/$NEW-$SLUG.md"
+  [ -z "$(ls "$DIR/items/$NEW-"*.md 2>/dev/null || true)" ] || { echo "$NEW is already on disk — refusing to write a second item under it" >&2; exit 1; }
+}
+
+# config_with_next_id <out>: config.yml with next_id corrected to match the disk, every other line kept.
+config_with_next_id() {
+  awk -v n="$NEXT_ID" '/^next_id:/ && !done { print "next_id: " n; done = 1; next } { print }' "$CONFIG" > "$1"
+}
+
+# build_row <id> <parent>: sets new_row, built by that table's own column names from TITLE, D_NEXT and
+# D_STATUS. insert_row <out>: QUEUE.md with new_row at the position given.
+build_row() {
+  new_row="$(printf '%s' "$QHEAD" | awk -F'|' -v id="$1" -v title="$TITLE" -v nx="$D_NEXT" -v st="$D_STATUS" -v parent="$2" -v q="$QUEUE" '
+    {
+      out = "|"
+      for (i = 2; i < NF; i++) {
+        v = $i; gsub(/^ +| +$/, "", v)
+        if      (v == "ID")     val = id
+        else if (v == "Title")  val = title
+        else if (v == "Next")   val = nx
+        else if (v == "Status") val = st
+        else if (v == "Parent") val = parent
+        else                  { val = ""; blank = blank (blank ? ", " : "") v }
+        out = out " " val " |"
+      }
+      if (blank != "") printf "note: %s: left blank (no value this script can author): %s\n", q, blank > "/dev/stderr"
+      print out
+    }')"
+}
+insert_row() {
+  awk -F'|' -v hdr="$QHEAD" -v side="$SIDE" -v anchor="$ANCHOR" -v idc="$Q_ID" -v row="$new_row" '
+    $0 == hdr && !seen { seen = 1; print; hdr_at = NR; next }
+    side == "" && hdr_at && NR == hdr_at + 1 { print; print row; next }
+    side != "" && /^\|/ { v = $idc; gsub(/^ +| +$/, "", v)
+      if (v == anchor && side == "above") { print row; print; next }
+      if (v == anchor && side == "below") { print; print row; next } }
+    { print }
+  ' "$QUEUE" > "$1"
+}
+
+# --- park (0138 FR6) -------------------------------------------------------------------------------
+if [ "$MODE" = park ]; then
+  mint_item
+  CREATED="$item"
+  # The draft's own lines, less any stamp, then each field a later stage expects to find and fill.
+  awk -v id="$NEW" -v today="$(date -u +%Y-%m-%d)" "$DECOMMENT"'
+    BEGIN { n = split("created source type qa_level close_by qa_manual size parent blocked_by relates expects claimed_by claimed_at touches", want, " ") }
+    NR == 1 { fm = 1; print; print "id: \"" id "\""; next }
+    fm && /^(id|ac_digest):/ { next }
+    fm && /^(created|source):/ && decomment(substr($0, index($0, ":") + 1)) == "" { next }
+    fm && /^---$/ {
+      for (i = 1; i <= n; i++) if (!(want[i] in seen))
+        print want[i] ":" (want[i] == "created" ? " " today : want[i] == "source" ? " user" : want[i] ~ /^(blocked_by|relates)$/ ? " []" : "")
+      fm = 0
+    }
+    fm && /^[a-z_]+:/ { key = $0; sub(/:.*/, "", key); seen[key] = 1 }
+    { print }
+  ' "$DRAFT" > "$item"
+  config_tmp="$TMPD/config.yml"
+  config_with_next_id "$config_tmp"
+  { [ "$(fm_value "$item" id)" = "$NEW" ] && [ "$(fm_value "$item" next)" = queue ] && grep -qx "next_id: $NEXT_ID" "$config_tmp"; } || {
+    echo "the park did not apply — nothing has been written" >&2; exit 1; }
+  backup_c="$TMPD/config.bak"; cp "$CONFIG" "$backup_c"
+  cat "$config_tmp" > "$CONFIG"
+  git -C "$DIR" add -- "$item_rel"
+  STAGED="$item_rel"
+  commit_paths "Capture $NEW, parked: $TITLE" config.yml "$item_rel" || { cat "$backup_c" > "$CONFIG"; exit 1; }
+  CREATED=""; STAGED=""
+  echo "parked $NEW — $TITLE: next queue, no row and no rank; specify it, then ./capture --promote $NEW; next_id: $NEXT_ID"
+  echo "$NEW"
+  exit 0
 fi
 
-# --- mint from the disk ------------------------------------------------------------------------
-mkdir -p "$DIR/items"
-NEW="$(ls "$DIR/items" | sed -n 's/^\([0-9][0-9][0-9][0-9]\)-.*\.md$/\1/p' | sort -n | tail -1)"
-NEW="$(printf '%s' "${NEW:-0}" | awk '{ printf "%04d", ($1 + 0) + 1 }')"
-NEXT_ID="$(printf '%s' "$NEW" | awk '{ print ($1 + 0) + 1 }')"
-# The slug is the title, lowercased and hyphenated, cut at a word boundary past 60 characters.
-SLUG="$(printf '%s' "$TITLE" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9][^a-z0-9]*/-/g; s/^-//; s/-$//')"
-[ "${#SLUG}" -le 60 ] || SLUG="$(printf '%s' "$SLUG" | cut -c1-61 | sed 's/-[^-]*$//')"
-[ -n "$SLUG" ] || SLUG=ticket
-item="$DIR/items/$NEW-$SLUG.md"
-item_rel="items/$NEW-$SLUG.md"
-[ -z "$(ls "$DIR/items/$NEW-"*.md 2>/dev/null || true)" ] || { echo "$NEW is already on disk — refusing to write a second item under it" >&2; exit 1; }
+# --- promote (0138 FR7) ----------------------------------------------------------------------------
+if [ "$MODE" = promote ]; then
+  promote_check
+  read_table
+  item_rel="items/$(basename "$item")"
+  line="$(digest_line "$ID")" || { echo "refusing to promote $ID: ./next --ac-digest $ID printed no digest" >&2; exit 1; }
+  build_row "$ID" ""
+  queue_tmp="$TMPD/QUEUE.md"
+  insert_row "$queue_tmp"
+  [ "$(awk -F'|' -v c="$Q_ID" -v id="$ID" '/^\|/ { v = $c; gsub(/^ +| +$/, "", v); if (v == id) n++ } END { print n + 0 }' "$queue_tmp")" = 1 ] || {
+    echo "the promotion did not put one row for $ID in QUEUE.md — nothing has been written" >&2; exit 1; }
+  backup_i="$TMPD/item.bak"; cp "$item" "$backup_i"
+  backup_q="$TMPD/QUEUE.bak"; cp "$QUEUE" "$backup_q"
+  paths="QUEUE.md $item_rel"
+  if [ -n "$RANKFILE" ]; then
+    backup_r="$TMPD/RANKING.bak"; cp "$RANKING" "$backup_r"
+    paths="$paths RANKING.md"
+  fi
+  promote_undo() {
+    cat "$backup_i" > "$item"; cat "$backup_q" > "$QUEUE"
+    [ -z "$RANKFILE" ] || cat "$backup_r" > "$RANKING"
+    echo "refusing to promote $ID: $1 — every file is as it was" >&2
+    exit 1
+  }
+  stamp_into "$item" "$line"
+  "$DIR/next" --ac-digest "$ID" --check >/dev/null 2>&1 || promote_undo "the stamp written did not read back as matching"
+  cat "$queue_tmp" > "$QUEUE"
+  [ -z "$RANKFILE" ] || { echo; cat "$RANKFILE"; } >> "$RANKING"
+  # shellcheck disable=SC2086
+  commit_paths "Capture $ID, promoted: $TITLE" $paths || promote_undo "the commit did not land"
+  echo "promoted $ID — $TITLE: next $D_NEXT, status $D_STATUS, at $POSITION"
+  echo "$ID"
+  exit 0
+fi
+
+# --- capture ---------------------------------------------------------------------------------------
+read_table
+mint_item
 
 # The item under its id FIRST, then the digest computed over that file: never a stamp from the draft.
 CREATED="$item"
@@ -1237,38 +1456,13 @@ awk -v id="$NEW" '
 line="$(digest_line "$NEW")" || { echo "refusing to capture: ./next --ac-digest $NEW printed no digest" >&2; exit 1; }
 stamp_into "$item" "$line"
 
-# config.yml: next_id corrected to match the disk, every other line kept.
 config_tmp="$TMPD/config.yml"
-awk -v n="$NEXT_ID" '/^next_id:/ && !done { print "next_id: " n; done = 1; next } { print }' "$CONFIG" > "$config_tmp"
+config_with_next_id "$config_tmp"
 
-# QUEUE.md: a row built by that table's own column names, inserted at the given position.
-parent="$(fm_value "$item" parent)"
-new_row="$(printf '%s' "$QHEAD" | awk -F'|' -v id="$NEW" -v title="$TITLE" -v nx="$D_NEXT" -v st="$D_STATUS" -v parent="$parent" -v q="$QUEUE" '
-  {
-    out = "|"
-    for (i = 2; i < NF; i++) {
-      v = $i; gsub(/^ +| +$/, "", v)
-      if      (v == "ID")     val = id
-      else if (v == "Title")  val = title
-      else if (v == "Next")   val = nx
-      else if (v == "Status") val = st
-      else if (v == "Parent") val = parent
-      else                  { val = ""; blank = blank (blank ? ", " : "") v }
-      out = out " " val " |"
-    }
-    if (blank != "") printf "note: %s: left blank (no value this script can author): %s\n", q, blank > "/dev/stderr"
-    print out
-  }')"
+build_row "$NEW" "$(fm_value "$item" parent)"
 queue_tmp="$TMPD/QUEUE.md"
 if [ -z "$EPIC" ]; then
-awk -F'|' -v hdr="$QHEAD" -v side="$SIDE" -v anchor="$ANCHOR" -v idc="$Q_ID" -v row="$new_row" '
-  $0 == hdr && !seen { seen = 1; print; hdr_at = NR; next }
-  side == "" && hdr_at && NR == hdr_at + 1 { print; print row; next }
-  side != "" && /^\|/ { v = $idc; gsub(/^ +| +$/, "", v)
-    if (v == anchor && side == "above") { print row; print; next }
-    if (v == anchor && side == "below") { print; print row; next } }
-  { print }
-' "$QUEUE" > "$queue_tmp"
+  insert_row "$queue_tmp"
 else
   # A slice (0243 FR29): no row of its own. Its line goes after the parent's last slice line, or
   # closes the `## Progress` section, or opens one at the end of the file when there is none.

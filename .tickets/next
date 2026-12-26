@@ -369,13 +369,15 @@ findings_sources() {
 
 usage() {
   cat <<'USAGE'
-usage: ./next [<stage> | --waiting | --drift | --ac-digest <id> [--check] | --findings | --findings-list | --drive [--propose] [--completed <stage>[:<id>]] [--started <id>]… [--scope <id>]… [--bounces <id>=<n>]… | --help]
+usage: ./next [<stage> | --waiting | --parked | --drift | --ac-digest <id> [--check] | --findings | --findings-list | --drive [--propose] [--completed <stage>[:<id>]] [--started <id>]… [--scope <id>]… [--bounces <id>=<n>]… | --help]
 
   ./next             counts by stage and by status, row 1 and why nothing can take it if so, the
                      topmost takeable row when that is not row 1, plus anything another session holds
   ./next <stage>     the first takeable row for that stage, and its size
                      stages: queue | design | develop | verify
   ./next --waiting   every waiting row with the question it is waiting on
+  ./next --parked    every idea ./capture --park wrote down that has no row yet, as id and title;
+                     nothing at all when there is none
   ./next --drift     every row that disagrees with its blocked_by or with its own item —
                      stage, status, a claim the row does not match either way, a missing item file,
                      a stamped ac_digest the criteria no longer match, and
@@ -1538,6 +1540,31 @@ if [ "${1:-}" = "--waiting" ]; then
   done
   [ "$any" -eq 1 ] || printf 'nothing is waiting on a person\n'
   exit "$bad"
+fi
+
+# --- --parked (0138 FR8) -------------------------------------------------------------------------
+# An idea parked by `./capture --park` holds no row, so no other mode here can show it: at `next: queue`,
+# with no `parent:` (a slice is reached through its outcome) and not closed. One pass over the items
+# rather than one per field, since this is the mode that reads all of them.
+if [ "${1:-}" = "--parked" ]; then
+  set -- "$DIR"/items/*.md
+  [ -f "$1" ] || exit 0
+  awk -v ranked=" $(all_ids | tr '\n' ' ')" "$DECOMMENT"'
+    function value() { return decomment(substr($0, index($0, ":") + 1)) }
+    FNR == 1 { fm = ($0 == "---"); id = title = stage = status = parent = ""; next }
+    fm && /^---$/ {
+      fm = 0
+      if (stage == "queue" && parent == "" && status != "done" && status != "withdrawn" && !index(ranked, " " id " "))
+        print id " | " title
+      next
+    }
+    fm && /^id:/     { id = value() }
+    fm && /^title:/  { title = value() }
+    fm && /^next:/   { stage = value() }
+    fm && /^status:/ { status = value() }
+    fm && /^parent:/ { parent = value() }
+  ' "$@"
+  exit 0
 fi
 
 # --- --drift ----------------------------------------------------------------------------------

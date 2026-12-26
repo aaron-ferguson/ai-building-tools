@@ -159,12 +159,14 @@ there with `config.yml` as it was.
 | User says | Do |
 |---|---|
 | describes a bug / feature / annoyance | **Add** (Step 2) |
+| says outright that an idea is to be written down but not yet specified, sized or ranked ("just note it", "don't spec it yet") | **Park** it: a draft holding a `## Problem` and no criteria, then `./capture --park <draft>`. It takes an id and no row, and nothing about its size is decided here |
+| wants a parked idea built: a rowless ticket at `next: queue` (`./next --parked` lists them) | **Promote** it: specify it in place (Step 2), walk it through Step 3 for the first time, then `./capture --promote <id> <position> --ranking <file>`. It then has a row like any other: `./claim <id>` and `./handoff <id> <token> <stage>` send it where Step 2 routed it. The scripts hold the lock (`CONCURRENCY.md`, *Lock every write to the backlog directory*) |
 | "what's next", "show the queue" | `./next <stage>`, print it, stop |
 | "move X up", "do Y first", "reprioritise" | **Rerank** (Step 4) |
 | "X is blocked on Y" | Record `blocked_by:` in the item file; set the column to `blocked` **because** that derives it, never as a judgement of your own. Blocked on Y **and** a person: the double gate (0271) — `blocked` as above, plus the person's `## Waiting on` brief written now |
 | "X needs an answer from someone" | Set `status: waiting` **and write the `## Waiting on` section** — the decision brief `templates/item.md` lays out, which `./handoff … waiting` refuses incomplete. A `waiting` row with no such section is a defect `./next --waiting` reports, being indistinguishable from a forgotten one |
 | "sweep the findings", "import the reported feedback" | **Surface parked work** (Step 5) |
-| a ticket sits at `next: queue` — bare `/queue`, or an ID | **Re-specify** it (Step 2), then **skip Step 3**: it already has a rank and keeps it |
+| a ticket with a `QUEUE.md` row sits at `next: queue` — bare `/queue`, or an ID | **Re-specify** it (Step 2), then **skip Step 3**: it already has a rank and keeps it |
 | a ticket at `next: queue` whose Notes carry an unresolved `### Sibling consequences` (`design` Step 4) | Per entry: re-read the sibling against the source, since the entry is a cached claim; check the proposal against the other open tickets and their ACs, not only that sibling; then one of — **(a)** `./claim <id>`, amend, write `ac_digest:` from `./next --ac-digest <id>`, `./handoff <id> <token> <stage>` (a held sibling: wait for its release first); **(b)** a `done` sibling: `./reopen <id> <rank> "<reason>"`, `./claim <id>`, amend, write the stamp as in (a), `./handoff <id> <token> develop`, naming the reopen as intentional rework in both items' Notes; **(c)** it does not serve the outcome or conflicts with another ticket: restore an `## Open design question` naming the conflict in the held item. Mark each entry `resolved <date> queue <token>: <a\|b\|c and the commit>`, or "still needs" where unreached; then `./handoff <id> <token> develop`, or `design` if any entry took (c). The rule is `CONCURRENCY.md`, *A stage writes only the ticket it holds* |
 | "add an FR to X", "this ticket also needs Y" | **Amend** an already-specified ticket (Step 2) |
 | a new slice of an outcome (0243) | `./capture` a draft with `parent: "<epic>"` and no position: it gets a `## Progress` line, no row. Edit the epic itself under `./claim <epic>`; fold a sibling consequence into the child by id |
@@ -640,9 +642,8 @@ For each entry that is a unit of work:
 
 1. **Do the Step 2 work properly.** A parked line is one sentence and a pointer: no FRs, no NFR
    citations, no ACs, no QA level. Write them.
-2. **If you cannot specify it, do not rank it.** Write the item file with a *Problem* section and
-   `next: queue`, and **leave it out of `QUEUE.md`**. The queue is what every session reads to find its
-   next row, so it holds only specified, ranked tickets — an unspecified row costs every reader a look
+2. **If you cannot specify it, do not rank it.** Park it with `./capture --park <draft>` (Step 1):
+   `QUEUE.md` holds only specified, ranked tickets, since an unspecified row costs every reader a look
    and gives `develop` something it must refuse.
 3. **Rank per Step 3** once specified. A parked finding gets no rank bonus for having been noticed
    recently; that is the recency trap.

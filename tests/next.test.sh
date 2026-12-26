@@ -4797,6 +4797,41 @@ seal
 out="$(run_next --drift)" && rc=0 || rc=$?
 assert_contains     "0271 FR4 written waiting, derived blocked" "$out" 'DRIFT     0001 | written waiting, derived blocked'
 
+# --- 0138 AC5 — --parked lists the ideas that hold no row -------------------------------------------
+# parked_item <id> <title> <next> <status> <parent-value>
+parked_item() {
+  printf -- '---\nid: "%s"\ntitle: %s\nnext: %s\nstatus: %s\nparent: %s\nblocked_by: []\nexpects:\nclaimed_by:\ntouches:\n---\n\n## Problem\n\nnext: develop\n' \
+    "$1" "$2" "$3" "$4" "$5" > "$FIX/.tickets/items/$1-fixture.md"
+}
+echo "0138 AC5 — --parked prints exactly the parked item"
+scaffold
+add_row 0001 'Ranked, unspecified' queue ready ''
+parked_item 0001 'Ranked, unspecified' queue ready ''
+parked_item 0002 'A parked idea: with a colon' 'queue  # not specified' ready ''
+parked_item 0003 'A slice' queue ready '"0001"'
+parked_item 0004 'Closed' queue done ''
+parked_item 0005 'Withdrawn' queue withdrawn ''
+parked_item 0006 'Rowless at another stage' develop ready ''
+seal
+out="$(run_next --parked)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_eq "one line, its id and title" "$out" '0002 | A parked idea: with a colon'
+
+echo "0138 AC5 — with nothing parked it prints nothing and exits 0"
+scaffold
+add_row 0001 'Ranked, unspecified' queue ready ''
+parked_item 0001 'Ranked, unspecified' queue ready ''
+seal
+out="$(run_next --parked)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_eq "and prints nothing" "$out" ''
+scaffold; seal
+out="$(run_next --parked)" && rc=0 || rc=$?
+assert_rc "an empty items directory exits 0" "$rc" 0 "$out"
+assert_eq "and prints nothing either" "$out" ''
+out="$(run_next --help)" && rc=0 || rc=$?
+assert_contains "--help documents it" "$out" './next --parked'
+
 echo
 echo "$PASS passed, $FAIL failed"
 TALLIED=1

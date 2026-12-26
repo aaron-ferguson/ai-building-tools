@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- queue can park an idea without specifying it: say "just note it" and `./capture --park` writes a problem statement with an id and no row; `./next --parked` lists parked ideas, and `./capture --promote` gives one its place in the queue once it is specified (0138).
+
 ## 0.9.66 — 2026-12-25
 
 - The backlog scripts and `preflight` refuse to count missing backlog commits in a shallow clone, and name `git fetch --unshallow` as the fix; before, they could report thousands missing where none was (retro 2026-12-25).
