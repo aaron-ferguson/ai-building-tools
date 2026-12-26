@@ -2,8 +2,8 @@
 id: "0279"
 title: Decide where ./park --repo commits when the tools checkout sits on a main only a release may push
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -23,11 +23,12 @@ expects:
   - references/CONVENTIONS.md
   - skills/retro/SKILL.md
   - skills/sprint/SKILL.md
-claimed_by: "356f"
-claimed_at: 2026-12-26T23:33:23Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=fe098742 AC2=1e4614ec AC3=3f6b6808 AC4=2df92e7d AC5=70596cb3 AC6=defdb568 AC7=c7929462 AC8=29006fdd AC9=3b679855
+closed: 2026-12-26
 ---
 
 ## Problem
@@ -94,15 +95,15 @@ creates or switches a branch (`CONCURRENCY.md`, *The backlog is written on one b
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a `--repo` destination on `main` that is one code-only commit behind `origin/main` and ahead of nothing, when `./park "x" --repo <it>` runs, then it exits non-zero; stderr names `main`, `origin/main`, both counts, the last fetch and `[for <repo>]` with that directory's name; and both repos' backlogs, commit counts and lack of a `.lock` are unchanged. The same holds when the destination is also ahead by one.
-- [ ] AC2 — Given a destination level with its upstream, when two parks land there in turn, then each exits 0, the first output says 1 commit is unpushed and the second says 2, each naming the branch and upstream, and the last line of each is the entry written.
-- [ ] AC3 — Given a destination whose branch has no upstream, when a park lands there, then it exits 0, the output says there is no upstream, and the entry is committed.
-- [ ] AC4 — Given this project's own checkout is one code-only commit behind its upstream, when `./park "x"` runs, and again with `--repo` naming that same checkout, then both land and neither prints FR1's or FR2's line.
-- [ ] AC5 — Given a threshold of 4, two local entries and two in a `tools.path` checkout that is behind its upstream, when that checkout is also ahead, or has an uncommitted change, or an incoming commit touches a path outside its backlog directory (one case each), then `--findings` counts 2 and names the 2 left out, the checkout and both counts; `--findings-list` lists only the local two; `--drive` with its scope spent does not dispatch `retro` and prints the omission as a `NOTE`; and the checkout's files, index, refs and commits are unchanged.
-- [ ] AC6 — Given the same buffers, when the tools checkout is level with its upstream, or is behind by backlog-only commits with a clean tree and nothing ahead, or has no upstream, or is not in git (one case each), then `--findings` counts 4 and `--drive` with its scope spent exits 5.
-- [ ] AC7 — Given an unreachable tools checkout holding an entry older than `findings_max_sprints` allows and a newer local entry, when `--findings` runs, then the oldest entry it dates is the local one. Given no local `FINDINGS.md` at all, then it still prints the omission.
-- [ ] AC8 — Given a tools checkout three commits ahead of its upstream and behind by none, when `--findings` runs, then it says 3 commits are unpushed and names the branch, and the entries there are still counted. Level with its upstream, it prints no such line.
-- [ ] AC9 — Each of FR7's four edits is present where FR7 names it and agrees with what the scripts do, checked by reading. No test greps for them (project `CLAUDE.md`, *Tests*).
+- [x] AC1 — Given a `--repo` destination on `main` that is one code-only commit behind `origin/main` and ahead of nothing, when `./park "x" --repo <it>` runs, then it exits non-zero; stderr names `main`, `origin/main`, both counts, the last fetch and `[for <repo>]` with that directory's name; and both repos' backlogs, commit counts and lack of a `.lock` are unchanged. The same holds when the destination is also ahead by one.
+- [x] AC2 — Given a destination level with its upstream, when two parks land there in turn, then each exits 0, the first output says 1 commit is unpushed and the second says 2, each naming the branch and upstream, and the last line of each is the entry written.
+- [x] AC3 — Given a destination whose branch has no upstream, when a park lands there, then it exits 0, the output says there is no upstream, and the entry is committed.
+- [x] AC4 — Given this project's own checkout is one code-only commit behind its upstream, when `./park "x"` runs, and again with `--repo` naming that same checkout, then both land and neither prints FR1's or FR2's line.
+- [x] AC5 — Given a threshold of 4, two local entries and two in a `tools.path` checkout that is behind its upstream, when that checkout is also ahead, or has an uncommitted change, or an incoming commit touches a path outside its backlog directory (one case each), then `--findings` counts 2 and names the 2 left out, the checkout and both counts; `--findings-list` lists only the local two; `--drive` with its scope spent does not dispatch `retro` and prints the omission as a `NOTE`; and the checkout's files, index, refs and commits are unchanged.
+- [x] AC6 — Given the same buffers, when the tools checkout is level with its upstream, or is behind by backlog-only commits with a clean tree and nothing ahead, or has no upstream, or is not in git (one case each), then `--findings` counts 4 and `--drive` with its scope spent exits 5.
+- [x] AC7 — Given an unreachable tools checkout holding an entry older than `findings_max_sprints` allows and a newer local entry, when `--findings` runs, then the oldest entry it dates is the local one. Given no local `FINDINGS.md` at all, then it still prints the omission.
+- [x] AC8 — Given a tools checkout three commits ahead of its upstream and behind by none, when `--findings` runs, then it says 3 commits are unpushed and names the branch, and the entries there are still counted. Level with its upstream, it prints no such line.
+- [x] AC9 — Each of FR7's four edits is present where FR7 names it and agrees with what the scripts do, checked by reading. No test greps for them (project `CLAUDE.md`, *Tests*).
 
 ## Notes & decisions
 
@@ -190,3 +191,37 @@ AC9 is a reading: `references/CONVENTIONS.md` *Routing a finding to the repo it 
 *Nobody to ask*.
 
 Nothing surprising to park.
+
+## QA evidence
+
+Verify 356f, 2026-12-26, at `dc02ac2b` (scripts and prose as of `be6c3416`). Tree clean before and after.
+
+Conventions: ../ai-building-conventions
+
+Command: `tools/run-suite` (`commands.unit_by_file`): `58 files, 0 red, 5872 cases passed`.
+No lint or typecheck is configured. `./next --ac-digest 0279 --check`: matches.
+`.tickets/park` and `.tickets/next` are byte-identical to `skills/queue/templates/`.
+
+Mutations are this pass's own, not the build table: 41, one per scratch copy, applied to
+`skills/queue/templates/{park,next}` and run against the 0279 sections of `tests/park.test.sh` and
+`tests/next-outcomes.test.sh`. Every one was confirmed applied. Controls: `park: 38 passed, 0 failed` and
+`66 passed, 0 failed`. All 41 red.
+
+| Row | Clauses broken, each red | Result |
+|---|---|---|
+| AC1 | refusal removed; refused only when ahead is 0; `main`, `origin/main`, the counts, the last fetch and the directory name each removed or wrong; exits 0; leaves a `.lock`; writes before refusing; shared-branch message no longer first (FR1) | pass |
+| AC2 | count stuck at 1 (the two-park fixture tells it from 2); branch, upstream and the whole line each removed; line printed after the entry | pass |
+| AC3 | no-upstream line silenced; no upstream refuses | pass |
+| AC4 | every destination treated as another repo; any `--repo` treated as another repo | pass |
+| AC5 | ahead, dirty and outside-path tests each removed; index refreshed; `NOTE` removed; `--findings` line removed; buffer still counted; checkout, counts, number left out and "a person has to" each removed or wrong; rename read by name only (FR4) | pass |
+| AC6 | a level checkout blocks; backlog-only commits block; no upstream or no git blocks | pass |
+| AC7 | omission removed where there is no local buffer; the older tools entry is dated again when the buffer is still counted | pass |
+| AC8 | line removed; count wrong; branch removed; ahead alone uncounted; printed when level | pass |
+| AC9 | read: `references/CONVENTIONS.md` *Routing a finding to the repo it is about*, `skills/sprint/SKILL.md` parking paragraph, `skills/retro/SKILL.md` Step 3 and Step 5 *Nobody to ask*. All four present and agree with the scripts. | pass |
+| NFR Fail loudly | AC1's lock and write mutations red. Probe: with the destination's lock already held, the refusal returned in 0.03s, so it runs before the lock | pass |
+| NFR Read-only `./next` | removing `--no-optional-locks` reds AC5's before-and-after comparison | pass |
+| NFR Portability | read only: no `<rev>:<path>` argument. Linux ran here. **macOS and Git Bash not observed**: the check the row names is the CI run on `main`, which follows the push | pending CI |
+
+AC9 against behaviour, in a scratch pair of repos: the refusal's printed way out was followed as written
+(`./park "[for other] …"` without `--repo`) and landed; an entry in the retro shape, with `**Exact change`,
+was reported as `1 carried, not counted`, as the retro text says.
