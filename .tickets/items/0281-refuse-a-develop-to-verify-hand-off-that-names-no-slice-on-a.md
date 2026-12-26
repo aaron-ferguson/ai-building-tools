@@ -55,14 +55,16 @@ costs a develop session and a second verify.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture backlog in `tests/handoff.test.sh` whose item has `## Progress` with one
+- [x] AC1 — Given a fixture backlog in `tests/handoff.test.sh` whose item has `## Progress` with one
   unticked slice S1 at `next: develop`, claimed, when `./handoff <id> <token> verify` runs without
   `--slice`, then it exits non-zero, its stderr contains `--slice S1`, and the item and `QUEUE.md`
   are byte-identical to before. Red under the mutation deleting the refusal.
-- [ ] AC2 — Given the same fixture without `## Progress`, when the same command runs, then it exits 0
+Guard: `tests/handoff.test.sh`
+- [x] AC2 — Given the same fixture without `## Progress`, when the same command runs, then it exits 0
   and the item is at `next: verify`; and given the sliced fixture at `next: verify`, a `./handoff
   <id> <token> develop` without `--slice` still exits 0. Asserted in `tests/handoff.test.sh`; red
   under a mutation that applies the refusal to every develop -> verify hand-off.
+Guard: `tests/handoff.test.sh`
 
 ## QA plan
 
@@ -84,3 +86,22 @@ costs a develop session and a second verify.
   a default would make a multi-slice leg's end a guess. Routed `develop`: a script change, no
   decision left. Ranked below 0274: both are defects in every using project, and 0274 recurred three
   times.
+- 2026-12-26 — develop [b2b5]: built in caf582ff (refusal, `.tickets/handoff` re-copied, cases) and
+  9c79119f (the epic-slice guard). Conventions: `../ai-building-conventions`. Cases sit under
+  `0281 AC1`, `0281 FR1`, `0281 AC2` and `0281 FR2` in `tests/handoff.test.sh`; 14 were red before
+  the script changed. Full suite, `tools/run-suite` at 9c79119f: 58 files, 0 red, 5768 cases.
+  Mutations, all **run** in scratch copies of the commit:
+  - AC1, refusal deleted: 14 red, every AC1 assertion but the lock's among them.
+  - AC2, refusal applied to every develop -> verify hand-off: the unsliced hand-offs go red.
+  - FR2, refusal applied from any stage to any stage: the fail bounce goes red.
+  - FR2, epic-slice exemption removed: green at caf582ff, a gap; one red at 9c79119f.
+- 2026-12-26 — develop: two edges FR1 leaves open, both settled by the bounds `--slice` already has.
+  A leg cannot run through an `unspecified` slice, so the command names the last unticked slice
+  before the first such one, and the design hand-off when the next slice is itself unspecified:
+  naming a later one would name a command the script refuses. An unticked slice sitting before a
+  ticked one is no valid leg end either, so on its own it does not trigger the refusal.
+- 2026-12-26 — develop: a slice of an epic is exempt even when it holds `## Progress` lines of its
+  own (0256's split request), because `--slice` is refused there and requiring it would leave no
+  hand-off to verify.
+- 2026-12-26 — develop: review checklist run on the diff; no failures. The bounds are computed with
+  the shared `progress_slices` helpers rather than a second parser. Nothing to park.
