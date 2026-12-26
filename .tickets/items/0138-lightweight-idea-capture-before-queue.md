@@ -226,3 +226,31 @@ capture.
 
 **Checked:** no external fact is involved. There is no sibling consequence: `0057` is withdrawn,
 `0059` and `0128` are done, and this pass wrote nothing outside this item.
+- **2026-12-26 — built (develop `27ae`), ca3a99ef and a test pin after it.** `./capture --park`, `./capture
+  --promote`, `./next --parked`, and the Park, Promote and Re-specify rows in `queue` Step 1.
+  - **A promoted row stands at `next: queue`, because FR7 stamps and ranks and moves no stage.** So the
+    Promote row ends with `./claim` and `./handoff <id> <token> <stage>`, the ordinary way off `queue`.
+    Without that sentence a promoted ticket is ranked and nothing ever takes it. Walked through once in a
+    throwaway repo, park to `./next develop` offering the row, `--drift` clean at both ends.
+  - **A parked item carries every blank field a later stage needs**, whether or not the draft had them:
+    `./handoff` refuses an item with no `claimed_by:`, `claimed_at:` or `touches:` key. `created:` defaults
+    to today and `source:` to `user`; `[]` counts as blank.
+  - **An artifact gate's field (0214) with a value is refused by `--park` too**, being outside FR2's subset.
+    Its question is asked at promotion, in Step 2, and an item at `queue` has left no stage.
+  - The two commit subjects open with `Capture`, a prefix `close` and `handoff` already read as scripted.
+  - Minting, the row and the position check were moved into functions that all three modes call; every
+    earlier `capture` case passes with its expectation unchanged.
+  - **Mutations, all run, each in a throwaway copy of the commit, controls green (357 and 7):**
+
+    | Clause | Mutation | Result |
+    |---|---|---|
+    | AC1 | blank keys not written / `next_id` left / stamp left in / dirty `config.yml` carried | red, 3 / 3 / 1 / 3 |
+    | AC2 | AC line, parent, `next:`, `status:`, extra field, block list, empty Problem each let through | red, 18 / 1 / 2 / 11 / 16 / 7 / 8 |
+    | AC3 | not stamped / reasoning not appended / position ignored | red, 2 / 2 / 1 |
+    | AC4 | row, parent, no AC1, claim, `next:`, dirty `QUEUE.md` each let through | red, 1 / 3 / 1 / 3 / 3 / 3 |
+    | AC5 | ranked, slice, done, withdrawn, other-stage item listed; empty `items/` | red, 2 / 1 / 1 / 1 / 1 / 2 |
+
+    AC2's parent row was green at first: a second check also catches a `parent:`, so the case now pins the
+    message that says to capture a slice rather than park it.
+  - AC6 and AC7 are verify's reading; `ls skills` is unchanged. AC8: the note is already under
+    `## Unreleased`, so the close takes no `--note`.
