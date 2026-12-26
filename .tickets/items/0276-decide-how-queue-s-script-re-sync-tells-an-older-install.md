@@ -2,8 +2,8 @@
 id: "0276"
 title: Decide how queue's script re-sync tells an older install from a newer backlog
 type: bug
-next: design
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -26,8 +26,8 @@ expects:
   - tests/release.test.sh
   - README.md
   - CHANGELOG.md
-claimed_by: "c00a"
-claimed_at: 2026-12-26T13:52:43Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=5aa18f69 AC2=c7a35a84 AC3=80f35bf7 AC4=9e0085cc AC5=0127af95 AC6=9949c40d AC7=9fca09e7 AC8=253cb2fb AC9=88db9e7a AC10=a9d88202 AC11=dae88106
