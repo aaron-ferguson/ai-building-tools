@@ -3,7 +3,7 @@ id: "0276"
 title: Decide how queue's script re-sync tells an older install from a newer backlog
 type: bug
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -26,9 +26,22 @@ expects:
   - tests/release.test.sh
   - README.md
   - CHANGELOG.md
-claimed_by:
-claimed_at:
+claimed_by: "2789"
+claimed_at: 2026-12-26T14:57:20Z
 touches:
+  - skills/queue/sync-scripts  # new
+  - skills/queue/superseded-scripts.txt  # new
+  - tools/superseded-scripts  # new
+  - tests/sync-scripts.test.sh  # new
+  - skills/queue/SKILL.md
+  - skills/sprint/preflight
+  - tools/release
+  - tests/sprint-preflight.test.sh
+  - tests/backlog-scripts-installed.test.sh
+  - tests/release.test.sh
+  - README.md
+  - CHANGELOG.md
+  - skills/sprint/SKILL.md
 slice:
 ac_digest: AC1=5aa18f69 AC2=c7a35a84 AC3=80f35bf7 AC4=9e0085cc AC5=0127af95 AC6=9949c40d AC7=9fca09e7 AC8=253cb2fb AC9=88db9e7a AC10=a9d88202 AC11=dae88106
 ---
