@@ -28,6 +28,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0278 | Release the backlog lock when a backlog script dies writing to a closed pipe | queue | ready |  |
 | 0279 | Decide where ./park --repo commits when the tools checkout sits on a main only a release may push | design | ready |  |
 | 0280 | Have the sprint supervisor read a deployment's state before relaying its preview URL | queue | ready |  |
+| 0283 | Make room in queue, prototype and design, then land eight lessons a using project confirmed | queue | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | develop | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
 
