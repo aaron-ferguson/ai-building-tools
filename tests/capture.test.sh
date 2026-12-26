@@ -749,7 +749,7 @@ park_refused "an AC line" "an acceptance criterion" 's/^## Notes.*/## Acceptance
 \
 - [ ] AC1 — it sorts/'
 park_refused "a ticked AC line" "an acceptance criterion" 's/^## Notes.*/- [x] AC1 — it sorts/'
-park_refused "a parent" "parent:" 's/^parent:/parent: "0001"/'
+park_refused "a parent" "a slice of an outcome is captured, not parked" 's/^parent:/parent: "0001"/'
 park_refused "next: develop" "next: is 'develop'" 's/^next: .*/next: develop/'
 park_refused "no next:" "next: is ''" 's/^next: .*/next:/'
 park_refused "status: waiting" "status: is 'waiting'" 's/^status: .*/status: waiting/'
