@@ -54,3 +54,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 ---
 
 - 2026-12-26 — (retro, run-20261226T133920Z) — **a sprint ended `completed` with the findings buffer at its threshold and no retro.** The last entries were the supervisor's own parks, and nothing asked `./next --drive` again after them, which would have dispatched the tail (pointer: skills/sprint/SKILL.md, the end-of-run steps)
+- 2026-12-26 — **`tests/citations.test.sh` reads any italic after the word `rule:` as a `CONCURRENCY.md` citation.** A skill sentence pointing at its own section ("has its own rule: *Level 3 on a pinned file*") went red as a stale citation, and the cheapest fix was to reword correct prose (pointer: `rule_citations` in tests/citations.test.sh; develop 0250)
