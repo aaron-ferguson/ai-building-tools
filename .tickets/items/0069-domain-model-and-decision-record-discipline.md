@@ -2,8 +2,8 @@
 id: "0069"
 title: Add a live domain-model and decision-record discipline to design and develop
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 size: m
 created: 2026-08-26
@@ -15,9 +15,10 @@ ac_digest: AC1=0cb68499 AC2=5fe903b5 AC3=e4dcf79d AC4=a6aa671d AC5=b5c8fbe0
 expects:
   - skills/design/SKILL.md
   - skills/develop/SKILL.md
-claimed_by: "91c3"
-claimed_at: 2026-12-26T14:36:43Z
+claimed_by:
+claimed_at:
 touches:
+closed: 2026-12-26
 ---
 
 ## Problem
@@ -73,18 +74,18 @@ change, and the decision-record rules stay in the conventions they already live 
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a project with no `docs/glossary.md`, when a design pass resolves a domain term,
+- [x] AC1 — Given a project with no `docs/glossary.md`, when a design pass resolves a domain term,
   then `skills/design/SKILL.md` Step 4 directs it to create the file at that point with that one
   entry, and no step in either skill creates it otherwise (FR1, FR4).
-- [ ] AC2 — Given `skills/design/SKILL.md`, when read, then the glossary rule and its entry format
+- [x] AC2 — Given `skills/design/SKILL.md`, when read, then the glossary rule and its entry format
   appear once, in Step 4 beside *Standing*, and the sibling-consequence paragraph is unchanged (FR1).
-- [ ] AC3 — Given `skills/design/SKILL.md` and `skills/develop/SKILL.md`, when read, then neither
+- [x] AC3 — Given `skills/design/SKILL.md` and `skills/develop/SKILL.md`, when read, then neither
   states an ADR threshold of its own, and design's *Standing* paragraph cites
   `documentation-conventions.md`'s *Decision Records* and *Business Decision Records* by name (FR2).
-- [ ] AC4 — Given `skills/develop/SKILL.md` Step 2, when read, then it directs reading
+- [x] AC4 — Given `skills/develop/SKILL.md` Step 2, when read, then it directs reading
   `docs/glossary.md` when present, treats a ticket term contradicting it as a stale contract, and
   never directs writing the glossary (FR3).
-- [ ] AC5 — Given the suite, when run after the change, then every `tests/*.test.sh` is green and no
+- [x] AC5 — Given the suite, when run after the change, then every `tests/*.test.sh` is green and no
   new test greps the added prose (`CLAUDE.md`, *Tests*).
 
 ## QA plan
@@ -166,3 +167,28 @@ change, and the decision-record rules stay in the conventions they already live 
     the rule lives, so a reason is recorded in `tests/skill-size.test.sh` rather than the rule moved. That
     is a third file, not in `expects:`. It is an entry in an existing guard and greps none of the new prose.
   - AC5: the whole suite, 53 files, 5411 passed, 0 failed. AC1 to AC4 are verify's reading.
+
+## QA evidence
+
+**PASS**, 2026-12-26, verify `91c3`. Checked the committed tree at 8f2f7c22, in a detached worktree.
+
+Conventions: ../ai-building-conventions
+Command: `.tickets/runs/suite.sh .tickets/runs/ver2/base .tickets/runs/ver2/suite-out 3`, which runs every `tests/*.test.sh` three at a time: `files 53, red 0, cases passed 5539`. No lint or typecheck is configured.
+`./next --ac-digest 0069 --check`: `ac_digest matches`.
+
+AC1 to AC4 are readings of prose, as the QA plan sets; no guard greps it, so there is no mutation to run.
+
+| AC / clause | How it was checked | Result |
+|---|---|---|
+| AC1 a resolved term creates the file, at that point, with that entry | design Step 4: "add or correct that term's entry in `docs/glossary.md` in the same pass"; "The first resolved term creates the file; never scaffold it empty" | pass |
+| AC1 no step in either skill creates it otherwise | `git grep glossary -- skills references`: three lines, one in design Step 4 and two in develop Step 2, which reads and never writes | pass |
+| AC2 the rule and entry format appear once, in Step 4 beside *Standing* | same grep; the paragraph sits directly above *Standing* | pass |
+| AC2 the sibling-consequence paragraph is unchanged | sha1 of the paragraph before and after 6c2a99c4: identical | pass |
+| AC3 neither skill states an ADR threshold | read, and searched for the three-part test and the convention's own wording: no match. *Standing* says the cited sections "say what earns a record" | pass |
+| AC3 *Standing* cites both sections by name | *Decision Records* and *Business Decision Records*; both headings exist in `documentation-conventions.md` | pass |
+| AC4 develop Step 2 reads the glossary when present, treats a contradicting term as a stale contract, never writes it | "Where `docs/glossary.md` exists, read its entries"; "is a stale contract: say so and ask, or escalate unattended"; "This stage never writes the glossary" | pass |
+| AC5 suite green, no new test greps the prose | the command above; the only test file changed is `tests/skill-size.test.sh`, a recorded size argument | pass |
+| NFR Documentation | the format and location are stated in design Step 4 only | holds; a reading, unguarded: the row names no check |
+
+- The diff of both skill files touches design Step 4 and develop Step 2 and nothing else.
+- Evidence set: `skills/design/SKILL.md`, `skills/develop/SKILL.md`, `tests/skill-size.test.sh`. The tree was clean at both captures, so the verdict is not advisory.

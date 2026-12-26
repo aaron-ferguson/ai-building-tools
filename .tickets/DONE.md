@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0069 | Add a live domain-model and decision-record discipline to design and develop | feature | verify | 2026-12-26 | [items/0069-domain-model-and-decision-record-discipline.md](items/0069-domain-model-and-decision-record-discipline.md) |
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | feature | verify | 2026-12-26 | [items/0214-add-a-profile-declared-gate-that-a-stage-refuses-to.md](items/0214-add-a-profile-declared-gate-that-a-stage-refuses-to.md) |
 | 0274 | Hold the findings gate off while an in-scope row is re-entering queue | bug | unit | 2026-12-26 | [items/0274-hold-the-findings-gate-off-while-an-in-scope-row-is-re.md](items/0274-hold-the-findings-gate-off-while-an-in-scope-row-is-re.md) |
 | 0275 | Decide how verify and sprint choose which test levels to run, and when | feature | verify | 2026-12-13 | [items/0275-decide-how-verify-and-sprint-choose-which-test-levels-to-run.md](items/0275-decide-how-verify-and-sprint-choose-which-test-levels-to-run.md) |
