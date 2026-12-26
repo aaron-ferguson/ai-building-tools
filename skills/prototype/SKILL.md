@@ -30,7 +30,8 @@ fallback to generic. Keys used: `ticket_source`, `design_system`, `prototype`, `
 | Level 2 (clickable HTML) | nothing | works, on the template's placeholder palette — say so |
 | Design-system fidelity | `design_system` | keep the placeholder tokens and say they are placeholders |
 | Fetch / post to a ticket | `ticket_source` | work from the inline description; never invent a key |
-| Level 3 (real component) | `prototype` | **stop** and name the missing block |
+| Level 3 on a pinned file: no `prototype` block, the base product is the current repo, and the ticket pins an existing file | `commands.typecheck` or `commands.unit` | works, **in place on that file** (Step 5, *Level 3 on a pinned file*); with neither command, **stop** and name `prototype.build_command` |
+| Level 3 (real component), every other case | `prototype` | **stop** and name the missing block |
 | Figma export | `prototype.figma` | **stop** and name the missing block |
 
 **Never substitute a guess for a missing key.** A prototype built against invented paths or invented brand
@@ -56,7 +57,8 @@ The levels trade speed for realism, and picking wrong wastes their time in both 
    that a flow *feels* right before committing engineering time.
 3. **Mocked-out real solution** — an actual component in the base product's own stack, in the workspace
    its config names (`products.<name>.prototype_root`, else `prototype.root`), built from its real
-   components and run with its serve command. Right for
+   components and run with its serve command. With no `prototype` block it can still be built in place on a
+   file the ticket pins in the current repo (Step 5, *Level 3 on a pinned file*). Right for
    engineering handoff, or when it must look and behave byte-for-byte like what will ship.
 
 ## Design system
@@ -181,7 +183,8 @@ Re-generate only what's called out, re-display, repeat until approved.
 **A path the ticket pins wins over this default.** Where an AC or `expects` names the file — quantum-catan
 0014 required `prototypes/turn-loop/index.html` because it is served to phones — build there, and say
 so in the report. Only level 3 builds inside `prototype.root`; for levels 1 and 2 with no `prototype:`
-block configured, resolve the path from the repo root rather than stopping.
+block configured, resolve the path from the repo root rather than stopping. Level 3 with no block has its
+own rule: *Level 3 on a pinned file*, below.
 
 ### Level 1 — Diagram
 
@@ -253,7 +256,8 @@ Tell the user: "Open `prototypes/[slug]/prototype.html` in your browser — it's
 ### Level 3 — Mocked-out real solution
 
 Built in the base product's stack, in the workspace its config names; **no workspace configured for that
-product is a stop** that names the missing block. The steps below are the shape; the files, route and
+product is a stop** that names the missing block, except in the one case *Level 3 on a pinned file* covers,
+which replaces steps a–e. The steps below are the shape for a configured workspace; the files, route and
 build follow the stack (the Angular paths shown are one product's).
 
 **a. Read the catalog and query the design system** — `<prototype.root>/<prototype.component_catalog>` for
@@ -279,6 +283,28 @@ prototype as ready if it doesn't compile.**
 
 Tell the user: "Prototype ready. Run the serve command and open `<prototype.serve_url>/prototypes/[slug]`
 to demo it." Then generate the field reference doc below.
+
+#### Level 3 on a pinned file
+
+**Applies only when all three hold:** no `prototype:` block is configured, the base product is the repo this
+session runs in, and an AC or `expects` of the ticket pins an existing file. Edit that file where it is, in
+the stack it already uses. Nothing is guessed: the ticket names the file and the repo supplies the rest.
+
+**A pinned path that does not exist yet is a stop** naming `prototype.root` and `prototype.routes_file`:
+nothing reaches a new screen, so its route would be invented.
+
+| Key | On a pinned file |
+|---|---|
+| `prototype.root` | the repo root; no copy of the component goes in `prototypes/[slug]/` |
+| `prototype.routes_file`, `prototype.launcher_file` | not read: the product's own navigation already reaches the file, so register nothing |
+| `prototype.component_catalog`, `prototype.mock_data_import` | not read: use the components and data source the file and its repo already use, and read the design system as *Design system* says |
+| `prototype.build_command` | `commands.typecheck` from `.tickets/config.yml`, else `commands.unit`, run as configured; **both empty is a stop** naming `prototype.build_command` |
+| `prototype.serve_url` | never invented: quote the serve command the project's `CLAUDE.md` or README declares, and name the file it was read from; none declared is not a stop — say so, and name `prototype.serve_url` as the key that would supply it |
+
+Settle the build command before editing, and never report the build as ready while it fails. **Tell the
+user the real file changed**: the pinned path and the branch it was changed on, since this is product code
+rather than a prototype directory. Then generate the field reference doc below, from the repo root, naming
+the pinned path as its source.
 
 ### Developer documentation (levels 2 and 3 only)
 
@@ -394,7 +420,8 @@ belongs on disk is `references/REPORTING.md` at the plugin root.
 The instance that bites this stage: **the artifact is the deliverable and the path to it is the
 report** — a prototype narrated in prose is a prototype nobody opened. Name the level built, the base
 product (or "none") and phase it started from, the file, and the question the user is being asked to look
-at and answer.
+at and answer. For level 3 on a pinned file, the file is the pinned path: give its branch too, and the serve
+command only with the file it was read from.
 
 **End on the hand-off line, the very last thing printed:**
 
@@ -427,5 +454,5 @@ After Step 5 (and Step 6 if applicable), if a `/capture` skill is available, han
 - **What Mattered**: ticket key/title or feature name, the level built, key decisions in the flow and wireframe
 - **Action Items**: designer follow-ups or review requests the user noted
 - **Strategic Signals**: UX patterns or design-system gaps surfaced during the session
-- **Changes Made**: "Level [N] prototype built at prototypes/[slug]" (plus "field-reference.md written/updated" for levels 2–3) and/or "Design First Pass posted to [KEY]", or "skipped"
+- **Changes Made**: "Level [N] prototype built at prototypes/[slug]", or at the pinned path and branch (plus "field-reference.md written/updated" for levels 2–3) and/or "Design First Pass posted to [KEY]", or "skipped"
 - **Tactical already written**: false
