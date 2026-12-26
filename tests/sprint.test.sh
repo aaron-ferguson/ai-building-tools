@@ -3027,7 +3027,7 @@ guard_says "$DEVELOP_SKILL" "Step 5" "the outcome's \`escalation\`" \
   "0180 AC6 — escalation is named but not as the outcome's field"
 
 echo "0180 AC7 — config.yml carries the per-file form beside the unchanged fail-fast one"
-if grep -qF 'unit_by_file: for t in tests/*.test.sh; do "$t" || true; done' "$CONFIG"; then
+if grep -qxF '  unit_by_file: tools/run-suite' "$CONFIG" && [ -x "$ROOT/tools/run-suite" ]; then
   ok "0180 AC7 — commands.unit_by_file holds the per-file form"
 else
   bad "0180 AC7 — commands.unit_by_file is missing or not the per-file form"

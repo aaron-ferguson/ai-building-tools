@@ -171,7 +171,8 @@ routing:
 # green. A verify session trusting the first failure reports BLOCKED or FAIL on someone else's
 # red, and the masking is an alphabetical accident that will not repeat reliably. To attribute a
 # red, run the files individually instead — that form is `unit_by_file` below, read by verify's
-# attribution and sprint's baseline check (0180).
+# attribution and sprint's baseline check (0180). It runs every file whatever the others do, several
+# at once and the timed ones alone, and names each red (tests/run-suite.test.sh).
 #
 # A MUTATION RERUN OF tests/next*.test.sh REDIRECTS, IT DOES NOT PIPE. Those are 919 cases in four
 # files, each scaffolding a git repo, and on a loaded host one can run past a 600s tool timeout. The
@@ -185,7 +186,7 @@ routing:
 # 0158/0159).
 commands:
   unit: for t in tests/*.test.sh; do "$t" || exit 1; done
-  unit_by_file: for t in tests/*.test.sh; do "$t" || true; done
+  unit_by_file: tools/run-suite
   integration:
   e2e:
   lint:
