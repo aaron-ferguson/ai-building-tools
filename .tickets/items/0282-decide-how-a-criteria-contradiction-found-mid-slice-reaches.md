@@ -2,8 +2,8 @@
 id: "0282"
 title: Decide how a criteria contradiction found mid-slice reaches queue without re-dispatching develop
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -22,17 +22,9 @@ expects:
   - skills/develop/SKILL.md
   - skills/sprint/SKILL.md
   - tests/handoff.test.sh
-claimed_by: "d49f"
-claimed_at: 2026-12-26T14:40:25Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/templates/handoff
-  - .tickets/handoff
-  - skills/queue/templates/item.md
-  - .tickets/item.md
-  - skills/verify/SKILL.md
-  - skills/develop/SKILL.md
-  - skills/sprint/SKILL.md
-  - tests/handoff.test.sh
 ac_digest: AC1=dbb99ddc AC2=a363d479 AC3=ae790e4f AC4=49679298 AC5=e7e3cf17 AC6=8a668160
 ---
 
