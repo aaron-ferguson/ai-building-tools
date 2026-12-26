@@ -3,7 +3,7 @@ id: "0069"
 title: Add a live domain-model and decision-record discipline to design and develop
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: verify
 size: m
 created: 2026-08-26
@@ -15,9 +15,11 @@ ac_digest: AC1=0cb68499 AC2=5fe903b5 AC3=e4dcf79d AC4=a6aa671d AC5=b5c8fbe0
 expects:
   - skills/design/SKILL.md
   - skills/develop/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "27ae"
+claimed_at: 2026-12-26T14:15:29Z
 touches:
+  - skills/design/SKILL.md
+  - skills/develop/SKILL.md
 ---
 
 ## Problem
