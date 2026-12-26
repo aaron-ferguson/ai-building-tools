@@ -159,3 +159,13 @@ change, and the decision-record rules stay in the conventions they already live 
 - **Sibling state observed 2026-12-13:** 0070 `next: design`, unheld (no criterion here changes it);
   0071 withdrawn; 0214 holds `skills/develop/SKILL.md` in `expects` under claim `1727`, so `develop`
   on this row waits for or coordinates with that hold. No sibling consequence.
+- **2026-12-26 — built (develop `27ae`), 6c2a99c4.** The glossary rule sits in design Step 4 directly above
+  *Standing*, so *Neither* still reads as the alternative to the cases before it; the sibling-consequence
+  paragraph is byte-identical. The vocabulary check sits in develop Step 2 directly after the
+  sibling-staleness paragraph.
+  - *Standing* used to list what a record holds ("the question, the answer, what was rejected and why, and
+    the date"). FR2 says the format is cited, so that list is gone and the two sections are named instead.
+  - `skills/design/SKILL.md` was 22 bytes under the size goal, so the rule took it over. FR1 fixes where
+    the rule lives, so a reason is recorded in `tests/skill-size.test.sh` rather than the rule moved. That
+    is a third file, not in `expects:`. It is an entry in an existing guard and greps none of the new prose.
+  - AC5: the whole suite, 53 files, 5411 passed, 0 failed. AC1 to AC4 are verify's reading.
