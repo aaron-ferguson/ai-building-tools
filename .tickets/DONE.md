@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0274 | Hold the findings gate off while an in-scope row is re-entering queue | bug | unit | 2026-12-26 | [items/0274-hold-the-findings-gate-off-while-an-in-scope-row-is-re.md](items/0274-hold-the-findings-gate-off-while-an-in-scope-row-is-re.md) |
 | 0275 | Decide how verify and sprint choose which test levels to run, and when | feature | verify | 2026-12-13 | [items/0275-decide-how-verify-and-sprint-choose-which-test-levels-to-run.md](items/0275-decide-how-verify-and-sprint-choose-which-test-levels-to-run.md) |
 | 0260 | Let sprint-ledger record actuals when the run logged no estimate | bug | unit | 2026-12-13 | [items/0260-let-sprint-ledger-record-actuals-when-the-run-logged-no.md](items/0260-let-sprint-ledger-record-actuals-when-the-run-logged-no.md) |
 | 0273 | Decide how an unattended design session treats an external fact it cannot check | feature | verify | 2026-12-11 | [items/0273-decide-how-an-unattended-design-session-treats-an-external.md](items/0273-decide-how-an-unattended-design-session-treats-an-external.md) |

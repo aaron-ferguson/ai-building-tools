@@ -15,6 +15,7 @@ the release session, because only a whole-release view can say it.
 ## Unreleased
 
 - queue can park an idea without specifying it: say "just note it" and `./capture --park` writes a problem statement with an id and no row; `./next --parked` lists parked ideas, and `./capture --promote` gives one its place in the queue once it is specified (0138).
+- sprint no longer runs the closing retro in the middle of a run when a ticket in the confirmed scope goes back to queue: `./next --drive` dispatches that repair first and holds the findings gate until the scope is finished (0274).
 
 ## 0.9.66 — 2026-12-25
 
