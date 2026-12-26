@@ -2,8 +2,8 @@
 id: "0138"
 title: Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it
 type: chore
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 size: m
@@ -20,9 +20,10 @@ expects:
   - tests/next.test.sh
   - CHANGELOG.md
 ac_digest: AC1=aec276f1 AC2=23fbf736 AC3=6237742a AC4=889cc26f AC5=9ef57bc4 AC6=206a8305 AC7=842e75d7 AC8=43c70b83
-claimed_by: "1579"
-claimed_at: 2026-12-26T14:37:17Z
+claimed_by:
+claimed_at:
 touches:
+closed: 2026-12-26
 ---
 
 ## Problem
@@ -113,14 +114,14 @@ Nothing today distinguishes those at the point of capture.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture backlog and a draft with a non-empty `## Problem` and no AC line, when `./capture --park <draft>` runs, then `items/<max+1>-*.md` exists with `next: queue`, `status: ready` and FR2's fields set and every other frontmatter field blank, `next_id` is corrected, `QUEUE.md` and `RANKING.md` are byte-identical to before, exactly one commit was added, and the minted id is the last line printed (guard: `tests/capture.test.sh`).
-- [ ] AC2 — Given each of a draft with an AC line, with a non-empty `parent:`, with `next:` other than `queue`, with `status:` other than `ready`, with a non-empty field outside FR2's subset, and with an empty `## Problem`, when `./capture --park` runs on it, then it exits non-zero with a message naming that cause, the fixture is byte-identical and no lock remains (guard: `tests/capture.test.sh`).
-- [ ] AC3 — Given a parked item to which criteria have since been added, when `./capture --promote <id> top --ranking <file>` runs, then the item's row is the first row of `QUEUE.md`, its `ac_digest:` equals `./next --ac-digest <id>`, `RANKING.md` ends with the file's text, and item, queue and ranking changed in one commit (guard: `tests/capture.test.sh`).
-- [ ] AC4 — Given each of an id that already has a row, an item with a non-empty `parent:`, an item with no AC1, a claimed item, and an item whose `next:` is not `queue`, when `./capture --promote` runs on it, then it exits non-zero naming the cause and the fixture is byte-identical (guard: `tests/capture.test.sh`).
-- [ ] AC5 — Given a fixture holding one parked item, one ranked `next: queue` row, one child with a `parent:`, and one rowless `done` item, when `./next --parked` runs, then it prints exactly the parked item's id and title; and given a fixture with no parked item, it prints nothing and exits 0 (guard: `tests/next.test.sh`).
-- [ ] AC6 — Given `skills/queue/SKILL.md` Step 1, when a reader reads its table, then a Park row triggers on the reporter stating the idea is not yet to be specified, sized or ranked and names `./capture --park`, a Promote row for a rowless `next: queue` item names Step 2, then Step 3, then `./capture --promote`, and the Re-specify row's "already has a rank" applies only to a ticket with a `QUEUE.md` row.
-- [ ] AC7 — Given the change, when `skills/` and `skills/queue/SKILL.md` Step 5 are read, then no new `skills/*/SKILL.md` exists, Step 5's Problem-only item names `./capture --park`, and the park and promote paths cite `references/CONCURRENCY.md` for locking rather than restating it.
-- [ ] AC8 — Given the change, when `CHANGELOG.md` is read, then `## Unreleased` carries one note for the Park/Promote behaviour; and when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, it exits 0.
+- [x] AC1 — Given a fixture backlog and a draft with a non-empty `## Problem` and no AC line, when `./capture --park <draft>` runs, then `items/<max+1>-*.md` exists with `next: queue`, `status: ready` and FR2's fields set and every other frontmatter field blank, `next_id` is corrected, `QUEUE.md` and `RANKING.md` are byte-identical to before, exactly one commit was added, and the minted id is the last line printed (guard: `tests/capture.test.sh`).
+- [x] AC2 — Given each of a draft with an AC line, with a non-empty `parent:`, with `next:` other than `queue`, with `status:` other than `ready`, with a non-empty field outside FR2's subset, and with an empty `## Problem`, when `./capture --park` runs on it, then it exits non-zero with a message naming that cause, the fixture is byte-identical and no lock remains (guard: `tests/capture.test.sh`).
+- [x] AC3 — Given a parked item to which criteria have since been added, when `./capture --promote <id> top --ranking <file>` runs, then the item's row is the first row of `QUEUE.md`, its `ac_digest:` equals `./next --ac-digest <id>`, `RANKING.md` ends with the file's text, and item, queue and ranking changed in one commit (guard: `tests/capture.test.sh`).
+- [x] AC4 — Given each of an id that already has a row, an item with a non-empty `parent:`, an item with no AC1, a claimed item, and an item whose `next:` is not `queue`, when `./capture --promote` runs on it, then it exits non-zero naming the cause and the fixture is byte-identical (guard: `tests/capture.test.sh`).
+- [x] AC5 — Given a fixture holding one parked item, one ranked `next: queue` row, one child with a `parent:`, and one rowless `done` item, when `./next --parked` runs, then it prints exactly the parked item's id and title; and given a fixture with no parked item, it prints nothing and exits 0 (guard: `tests/next.test.sh`).
+- [x] AC6 — Given `skills/queue/SKILL.md` Step 1, when a reader reads its table, then a Park row triggers on the reporter stating the idea is not yet to be specified, sized or ranked and names `./capture --park`, a Promote row for a rowless `next: queue` item names Step 2, then Step 3, then `./capture --promote`, and the Re-specify row's "already has a rank" applies only to a ticket with a `QUEUE.md` row.
+- [x] AC7 — Given the change, when `skills/` and `skills/queue/SKILL.md` Step 5 are read, then no new `skills/*/SKILL.md` exists, Step 5's Problem-only item names `./capture --park`, and the park and promote paths cite `references/CONCURRENCY.md` for locking rather than restating it.
+- [x] AC8 — Given the change, when `CHANGELOG.md` is read, then `## Unreleased` carries one note for the Park/Promote behaviour; and when `for t in tests/*.test.sh; do "$t" || exit 1; done` runs, it exits 0.
 
 ## QA plan
 
@@ -246,3 +247,45 @@ capture.
     message that says to capture a slice rather than park it.
   - AC6 and AC7 are verify's reading; `ls skills` is unchanged. AC8: the note is already under
     `## Unreleased`, so the close takes no `--note`.
+
+## QA evidence
+
+**PASS**, 2026-12-26, verify `1579`. Checked the committed tree at 8f2f7c22, in a detached worktree.
+
+Conventions: ../ai-building-conventions
+Command: `.tickets/runs/suite.sh .tickets/runs/ver2/base .tickets/runs/ver2/suite-out 3`, which runs every `tests/*.test.sh` three at a time: `files 53, red 0, cases passed 5539`. No lint or typecheck is configured.
+`./next --ac-digest 0138 --check`: `ac_digest matches`.
+
+Clause table and mutations. Each mutant ran in its own scratch copy, over the 0138 sections of `tests/capture.test.sh` (control 121 passed, 0 failed) or `tests/next.test.sh` (control 7 passed, 0 failed); both whole files are green in the suite run.
+
+| AC / clause | Mutation | Result |
+|---|---|---|
+| AC1 item at max+1 | minted one higher | red, 35 and an abort |
+| AC1 every other field blank | blank keys not written / stamp left in | red, 3 / 1 |
+| AC1 `next_id` corrected | left as it was | red, 3 |
+| AC1 `QUEUE.md` / `RANKING.md` byte-identical | park writes to each | red, 18 / 2 |
+| AC1 id printed last | a line after it | red, 1 |
+| AC2 AC line / non-subset field / `status:` / empty Problem | each let through | red, 18 / 16 / 11 / 8 |
+| AC2 `parent:` / `next:` | each let through | red, 1 / 2, on the named cause; a later check still refuses |
+| AC3 first row | row put second / position ignored | red, 1 / 7 |
+| AC3 `ac_digest:` equals `--ac-digest` | not stamped | red, 2 |
+| AC3 `RANKING.md` ends with the text; one commit | not appended / left out of the commit | red, 2 / 2 |
+| AC4 parent / claimed / `next:` | each let through | red, 3 / 3 / 3 |
+| AC4 an id with a row / no AC1 | each let through | red, 1 / 1, on the named cause; a later check still refuses |
+| AC5 exactly the parked item's id and title | ranked, slice, done item listed; title dropped | red, 2 / 1 / 1 / 1 |
+| AC5 nothing printed when none is parked | a line printed | red, 2 |
+
+- **AC6, a reading:** `queue` Step 1 has the Park row, triggered by the reporter saying so outright and naming `./capture --park`; the Promote row naming Step 2, Step 3, then `./capture --promote`; and the Re-specify row now opens "a ticket with a `QUEUE.md` row".
+- **AC7, a reading:** the skill directories are unchanged; Step 5 names `./capture --park`; the Promote row cites `CONCURRENCY.md` for the lock, and Step 5 and the Park row restate none of it.
+- **AC8:** `## Unreleased` carries one note for the behaviour, written by `develop`; the suite is green.
+- **Walk-through in a throwaway repo:** park, `--parked`, criteria added, `--promote`, claim, hand off to develop. `./next develop` then offered the row, and `--drift` was clean after the park and at the end.
+
+| NFR | How it was checked | Result |
+|---|---|---|
+| Documentation | the two rows read: generic, naming no project | holds; a reading, unguarded |
+| Progressive delivery | the `## Unreleased` note | holds; a reading, unguarded |
+| Maintainability | `tests/skill-size.test.sh` green; Step 5's text shortened to the script citation | holds, guarded |
+| Testing | every refusal and write in FR6 to FR8 has a case asserting the state; no new guard greps prose | holds |
+
+- **Observed, not a gap:** a `## Problem` holding only an HTML comment counts as text and parks. AC2 asks for an empty section, and that is refused.
+- Evidence set: `skills/queue/templates/capture`, `skills/queue/templates/next`, `skills/queue/SKILL.md`, `tests/capture.test.sh`, `tests/next.test.sh`, `CHANGELOG.md`. The tree was clean at both captures, so the verdict is not advisory.
