@@ -35,7 +35,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | verify | ready |  |
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | verify | ready |  |
 | 0070 | Add a structured, feedback-loop-first debugging discipline | verify | ready |  |
-| 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | develop | ready |  |
+| 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | develop | in-progress |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
