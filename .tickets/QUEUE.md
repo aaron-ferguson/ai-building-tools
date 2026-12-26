@@ -24,7 +24,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
 | 0281 | Refuse a develop to verify hand-off that names no slice on a ticket with its own Progress | develop | ready |  |
-| 0282 | Decide how a criteria contradiction found mid-slice reaches queue without re-dispatching develop | develop | ready |  |
+| 0282 | Decide how a criteria contradiction found mid-slice reaches queue without re-dispatching develop | develop | in-progress |  |
 | 0277 | Resume a waiting row through a script once its person has answered | queue | ready |  |
 | 0278 | Release the backlog lock when a backlog script dies writing to a closed pipe | queue | ready |  |
 | 0279 | Decide where ./park --repo commits when the tools checkout sits on a main only a release may push | design | ready |  |
