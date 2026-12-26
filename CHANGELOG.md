@@ -14,8 +14,6 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
-- On a Mac, sprint's `preflight --repair` now prints the `FAILED` line and git's reason when git refuses the commit that re-copies a project's scripts; before, nothing was printed.
-
 ## 0.9.67 — 2026-12-26
 
 - queue can park an idea without specifying it: say "just note it" and `./capture --park` writes a problem statement with an id and no row; `./next --parked` lists parked ideas, and `./capture --promote` gives one its place in the queue once it is specified (0138).
