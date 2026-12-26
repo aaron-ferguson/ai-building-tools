@@ -2,8 +2,8 @@
 id: "0276"
 title: Decide how queue's script re-sync tells an older install from a newer backlog
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -26,11 +26,12 @@ expects:
   - tests/release.test.sh
   - README.md
   - CHANGELOG.md
-claimed_by: "dceb"
-claimed_at: 2026-12-26T15:04:54Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=5aa18f69 AC2=c7a35a84 AC3=80f35bf7 AC4=9e0085cc AC5=0127af95 AC6=9949c40d AC7=9fca09e7 AC8=253cb2fb AC9=88db9e7a AC10=a9d88202 AC11=dae88106
+closed: 2026-12-26
 ---
 
 ## Problem
@@ -101,17 +102,17 @@ Seen twice:
 Fixtures copy `sync-scripts`, a `templates/` and a list into a scratch install, so no case depends on
 this repo's current template bytes.
 
-- [ ] AC1 — Given a backlog whose `claim` and `next` hold bytes that are not on the install's list, when `sync-scripts --apply` runs, then it prints `ASK` naming both files, exits 0, and HEAD and every backlog file are unchanged. Red if any difference is copied, which is today's rule.
-- [ ] AC2 — Given a backlog whose `claim` holds a version on the list and which lacks `rank`, when `sync-scripts` runs, then it prints `REPAIR` and changes nothing; when it runs with `--apply`, then both files equal the templates and are executable, and one new commit touches exactly those two paths. Red if the list is not read or the commit is wider.
-- [ ] AC3 — Given one superseded script, one unrecognised script and one missing script, when `--apply` runs, then nothing is copied. Red if the decision is taken per file.
-- [ ] AC4 — Given a differing script and a list that is absent, then empty, when `--apply` runs, then it prints `ASK` and copies nothing; and given a script whose bytes are listed only under another script's name, then the same. Red if a missing list reads as "all superseded" or the name is ignored.
-- [ ] AC5 — Given a backlog `claim` equal to a listed version, or to the current template, except for CRLF line endings, when `--apply` runs, then it is replaced by the template. Red if the hash is taken over the raw bytes.
-- [ ] AC6 — Given a backlog whose scripts match the install and which also holds an executable the install lacks, when `--apply` runs, then it prints `OK` and that file is untouched. Red if the old lacks-a-script rule is kept.
-- [ ] AC7 — Given superseded scripts and, in turn, a detached HEAD, a shared branch with a backlog commit HEAD lacks, and a shallow clone, when `--apply` runs, then each prints `ASK` and copies nothing; and `config.yml`, `QUEUE.md`, `DONE.md`, `FINDINGS.md` and `RANKING.md` are byte-identical after every case in this file. Red if any one check is removed.
-- [ ] AC8 — Given a consuming project, when `preflight --repair` runs over an unrecognised script, then it relays the `ASK` and commits nothing; over superseded scripts it prints `APPLIED` and a `RECHECK` that matches; and with `sync-scripts` replaced by a stub that prints a marker line, the marker appears in its output. Red against today's `preflight`, which copies in the first case and ignores the stub in the third.
-- [ ] AC9 — Given a fixture repo where a template had versions A, B and C, B only on a merged branch, when `tools/superseded-scripts` runs, then all three are listed once each; and in a shallow clone of it the tool exits non-zero naming `git fetch --unshallow`, with the list unchanged. Red if only first-parent or tagged versions are read.
-- [ ] AC10 — Given a release fixture with `skills/queue/templates/`, when `tools/release --bump --yes` runs, then the bump commit carries the regenerated list; in a shallow checkout it exits 3 with HEAD and `plugin.json` unchanged; and the existing fixtures without that directory still pass. Red if the step 7 call or the step 4 refusal is removed.
-- [ ] AC11 — Given a full clone of this repo, when `tests/sync-scripts.test.sh` reads the newest commit that changed `skills/queue/superseded-scripts.txt`, then every plugin-owned template version in that commit's history is on the list. Red if a line is deleted. Versions committed since are not required, so an unreleased template edit does not red it.
+- [x] AC1 — Given a backlog whose `claim` and `next` hold bytes that are not on the install's list, when `sync-scripts --apply` runs, then it prints `ASK` naming both files, exits 0, and HEAD and every backlog file are unchanged. Red if any difference is copied, which is today's rule.
+- [x] AC2 — Given a backlog whose `claim` holds a version on the list and which lacks `rank`, when `sync-scripts` runs, then it prints `REPAIR` and changes nothing; when it runs with `--apply`, then both files equal the templates and are executable, and one new commit touches exactly those two paths. Red if the list is not read or the commit is wider.
+- [x] AC3 — Given one superseded script, one unrecognised script and one missing script, when `--apply` runs, then nothing is copied. Red if the decision is taken per file.
+- [x] AC4 — Given a differing script and a list that is absent, then empty, when `--apply` runs, then it prints `ASK` and copies nothing; and given a script whose bytes are listed only under another script's name, then the same. Red if a missing list reads as "all superseded" or the name is ignored.
+- [x] AC5 — Given a backlog `claim` equal to a listed version, or to the current template, except for CRLF line endings, when `--apply` runs, then it is replaced by the template. Red if the hash is taken over the raw bytes.
+- [x] AC6 — Given a backlog whose scripts match the install and which also holds an executable the install lacks, when `--apply` runs, then it prints `OK` and that file is untouched. Red if the old lacks-a-script rule is kept.
+- [x] AC7 — Given superseded scripts and, in turn, a detached HEAD, a shared branch with a backlog commit HEAD lacks, and a shallow clone, when `--apply` runs, then each prints `ASK` and copies nothing; and `config.yml`, `QUEUE.md`, `DONE.md`, `FINDINGS.md` and `RANKING.md` are byte-identical after every case in this file. Red if any one check is removed.
+- [x] AC8 — Given a consuming project, when `preflight --repair` runs over an unrecognised script, then it relays the `ASK` and commits nothing; over superseded scripts it prints `APPLIED` and a `RECHECK` that matches; and with `sync-scripts` replaced by a stub that prints a marker line, the marker appears in its output. Red against today's `preflight`, which copies in the first case and ignores the stub in the third.
+- [x] AC9 — Given a fixture repo where a template had versions A, B and C, B only on a merged branch, when `tools/superseded-scripts` runs, then all three are listed once each; and in a shallow clone of it the tool exits non-zero naming `git fetch --unshallow`, with the list unchanged. Red if only first-parent or tagged versions are read.
+- [x] AC10 — Given a release fixture with `skills/queue/templates/`, when `tools/release --bump --yes` runs, then the bump commit carries the regenerated list; in a shallow checkout it exits 3 with HEAD and `plugin.json` unchanged; and the existing fixtures without that directory still pass. Red if the step 7 call or the step 4 refusal is removed.
+- [x] AC11 — Given a full clone of this repo, when `tests/sync-scripts.test.sh` reads the newest commit that changed `skills/queue/superseded-scripts.txt`, then every plugin-owned template version in that commit's history is on the list. Red if a line is deleted. Versions committed since are not required, so an unreleased template edit does not red it.
 
 ## QA plan
 
