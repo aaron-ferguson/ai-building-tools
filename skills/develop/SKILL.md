@@ -283,6 +283,11 @@ only in `DONE.md` requires already knowing to look. Four FRs across two tickets 
 each naming files that still existed, with prose that stayed internally consistent while becoming
 false — one would have deleted a sibling's acceptance criterion outright.
 
+**Where `docs/glossary.md` exists, read its entries for the terms the item names before building**, and
+use each term as defined there in code and prose. A ticket using a term against its entry is a stale
+contract: say so and ask, or escalate unattended, and never build it literally. This stage never writes
+the glossary; a term you have to coin goes in *Notes & decisions* for the next design pass.
+
 **The same grep runs in the other direction, and only that direction catches a sibling you staled
 yourself.** Everything above asks whether someone else's change staled *your* FR. A ticket that
 *widens* a mechanism — a new dispatchable stage, a new arm, a new permitted value — makes stale every

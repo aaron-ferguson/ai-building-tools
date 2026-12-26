@@ -230,9 +230,17 @@ as the decision brief `templates/item.md` lays out (what must be looked at goes 
 **Stopped without deciding** — the answer rests on a fact nobody has, or the pass ends early — release
 with `./handoff <id> <token> design ready` rather than walking away with the claim held.
 
-**Standing** — a pattern beyond this ticket: write a decision record where the project's
-`documentation-conventions.md` says they live, with the question, the answer, what was rejected and why,
-and the date. What was rejected is what stops the debate reopening.
+**A domain term settled on the way** — in any case here, when the pass resolves what one of the project's
+own domain terms means, or rejects a meaning for it, add or correct that term's entry in
+`docs/glossary.md` in the same pass, before the release. One entry per term: the term, its meaning in
+one or two sentences, any rejected meaning or synonym, the date, and the item id that resolved it. The
+first resolved term creates the file; never scaffold it empty. Commit it by pathspec on its own, since
+several sessions may write it (`references/CONCURRENCY.md`, *The working tree is shared too*).
+
+**Standing** — a pattern beyond this ticket: write the record `documentation-conventions.md` describes,
+under *Decision Records* for a technical choice (`docs/decisions/`) or *Business Decision Records* for a
+product one (`bdr/`). Those sections say what earns a record and what it holds. What was rejected is what
+stops the debate reopening.
 
 **Neither** — a one-off: skip the recording rather than manufacturing a document nobody will read.
 

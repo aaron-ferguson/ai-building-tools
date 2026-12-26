@@ -131,6 +131,7 @@ RELOCATE='relocate detail only some runs need to a pointer file, or record a jus
 justification() {
   case "$1" in
     skills/prototype/SKILL.md) echo "0035 — considered relocating Step 5's level-2, level-3 and field-reference branches, over half the file; rejected on both conditions: the level split is unmeasured so nothing shows it clears p, and every byte is mandatory once its level is picked" ;;
+    skills/design/SKILL.md)    echo "0069 — considered relocating Step 4's glossary rule, and its sibling-consequence paragraph, to a pointer; rejected on (a) for both: a block of a few hundred bytes needs nearly every run to skip it, and the sibling paragraph guards a write no pass may make, so a pass that does not know it applies would never follow the pointer" ;;
     skills/queue/SKILL.md)     echo "0035 — considered relocating the specification rules; rejected on (a), because every other stage reads them and p is zero — there is no branch here that any run skips; re-argued for Step 0's branch check before a re-sync, considered relocating it; rejected on (a), because every session opening a backlog runs Step 0, so p is zero; re-argued for artifact gates, whose rules are already behind references/ARTIFACT-GATES.md with one pointer in Step 0 and one in Step 2; considered relocating Step 1's sibling-consequence and split-request rows, the largest a plain Add skips; rejected on (a): a block that small needs about nine runs in ten to skip it, and a sprint dispatches this skill for exactly those hand-backs" ;;
     skills/develop/SKILL.md)   echo "0035 — considered relocating its worked anecdotes; rejected on both: they are already the one-clause statement of the failure each rule prevents, so moving them leaves a rule with no failure named, and they are read on every run; re-argued for the split request on a child, considered relocating it to a pointer; rejected on (b): a leg is usually a child now that slices are child tickets, and every leg asks whether its child is one leg, so it is on the main path and p is zero" ;;
     skills/retro/SKILL.md)     echo "b9a5ee0 — considered relocating Step 4's four dispositions and Step 1's two modes; rejected on both: a run reaches them before it can triage a single entry, so p is zero, and each is mandatory the moment the buffer is non-empty" ;;
@@ -146,6 +147,7 @@ justification() {
 argued_at() {
   case "$1" in
     skills/prototype/SKILL.md) echo 25361 ;;   # grandfathered by 0190
+    skills/design/SKILL.md)    echo 20850 ;;   # argued by 0069
     skills/queue/SKILL.md)     echo 59657 ;;   # grandfathered by 0190, re-argued by 0257 and 0214
     skills/develop/SKILL.md)   echo 56655 ;;   # grandfathered by 0190, re-argued by 0256
     skills/retro/SKILL.md)     echo 30034 ;;   # grandfathered by 0190
