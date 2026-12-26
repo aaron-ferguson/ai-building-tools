@@ -29,7 +29,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0279 | Decide where ./park --repo commits when the tools checkout sits on a main only a release may push | design | ready |  |
 | 0280 | Have the sprint supervisor read a deployment's state before relaying its preview URL | queue | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | develop | ready |  |
-| 0276 | Decide how queue's script re-sync tells an older install from a newer backlog | develop | in-progress |  |
+| 0276 | Decide how queue's script re-sync tells an older install from a newer backlog | verify | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | design | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
