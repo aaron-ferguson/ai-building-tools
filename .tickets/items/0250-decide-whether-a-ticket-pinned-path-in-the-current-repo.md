@@ -2,8 +2,8 @@
 id: "0250"
 title: decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3
 type: chore
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: verify
 close_by: verify
 size: s
@@ -15,12 +15,9 @@ relates: []
 expects:
   - skills/prototype/SKILL.md
   - CHANGELOG.md
-claimed_by: "bf8e"
-claimed_at: 2026-12-26T23:42:01Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/prototype/SKILL.md
-  - CHANGELOG.md
-  - tests/skill-size.test.sh  # re-argued size reason
 ac_digest: AC1=7e6d5f24 AC2=cb8c7548 AC3=20e5bd2f AC4=4187e15c AC5=e53c2814 AC6=9af008aa AC7=484d4d17
 ---
 
@@ -112,5 +109,21 @@ The slice builds the outcome's FR1 (0238) in `skills/prototype/SKILL.md`, as the
   - **resolved 2026-12-13 queue ac8a: (a), `130cc974`** — re-read 0238 against the source: its `## Open design question` asked exactly the question decided above, and no other open ticket's FRs or ACs read it. Deleted under `./claim 0238` (`5b1add27`), with a dated line in 0238's *Notes & decisions*.
 
 - **2026-12-13 (queue ac8a) — re-specified, routed `next: develop`.** The one sibling consequence is resolved (above); no decision is left open and no person needs to see a surface, so it goes to develop. ACs unchanged, so the `ac_digest:` stamp stands. Filled `size: s` (one prose edit to one skill file plus a CHANGELOG line) and `expects:` (`skills/prototype/SKILL.md`, `CHANGELOG.md`), both left empty by the split.
+
+### Build notes — 2026-12-26, develop bf8e
+
+- Built in `48fcc87a` and `a3cd0087`. The new section is `skills/prototype/SKILL.md`, *Level 3 on a pinned
+  file*; the configuration table, the three-levels list, Step 5's opening, Step 9 and *Handoff* point at it or
+  agree with it. Steps a–e are untouched: only the paragraph above them is scoped (AC5).
+- The table row also names the build-command stop, so it cannot promise "works" where the section stops (AC6).
+- **Not in FR2, follows from it:** the field reference doc goes to `prototypes/[slug]/field-reference.md` from
+  the repo root, because `prototype.root` stands for the repo root. Only the component is never copied there.
+- **A third file changed:** `skills/prototype/SKILL.md` was 5 bytes under its size bound before this ticket, so
+  `tests/skill-size.test.sh` carries a re-argued reason and argued-at size (32951). It went red on the edit and
+  green after (run).
+- `tests/citations.test.sh` went red once on the words "own rule: *Level 3 on a pinned file*": `rule:` before an
+  italic is its anchor for a `references/CONCURRENCY.md` citation. The sentence was reworded, not the guard.
+- No guard was added for the prose, per this repo's `CLAUDE.md`. AC1–AC7 are left for verify to read.
+- Whole suite at `a3cd0087`, clean tree, `tools/run-suite`: 58 files, 0 red, 5872 cases passed (run).
 
 ## QA evidence
