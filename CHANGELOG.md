@@ -19,6 +19,7 @@ the release session, because only a whole-release view can say it.
 - A company profile can declare an artifact gate, a stage that a ticket may not leave until a named artifact exists: queue copies it into `config.yml` and asks its question on every new ticket, and `./handoff`, `./close`, `./capture` and `./reopen` refuse the move while it is unanswered. A project with no declared gate sees no change (0214).
 - design keeps a glossary of a project's own terms in `docs/glossary.md`, starting it when the first term is settled, and develop reads it before building and stops on a ticket that uses a term against its entry (0069).
 - develop has a written method for a bug that will not reproduce at first: get one command that fails on the reported symptom before testing any theory, then rank three to five causes, and record a null result rather than guess. It loads only on those bugs (0070).
+- verify can pass a finished leg of a sliced ticket and send the ticket to queue in one step, when a later slice's criteria contradict what was built: `./handoff <id> <token> queue --slice S<n>`. A sprint then runs the queue repair before the next build, instead of building into the contradiction (0282).
 
 ## 0.9.66 — 2026-12-25
 

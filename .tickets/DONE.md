@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0282 | Decide how a criteria contradiction found mid-slice reaches queue without re-dispatching develop | bug | unit | 2026-12-26 | [items/0282-decide-how-a-criteria-contradiction-found-mid-slice-reaches.md](items/0282-decide-how-a-criteria-contradiction-found-mid-slice-reaches.md) |
 | 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | chore | unit | 2026-12-26 | [items/0138-lightweight-idea-capture-before-queue.md](items/0138-lightweight-idea-capture-before-queue.md) |
 | 0070 | Add a structured, feedback-loop-first debugging discipline | feature | verify | 2026-12-26 | [items/0070-structured-debugging-discipline.md](items/0070-structured-debugging-discipline.md) |
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | feature | verify | 2026-12-26 | [items/0069-domain-model-and-decision-record-discipline.md](items/0069-domain-model-and-decision-record-discipline.md) |

@@ -2,8 +2,8 @@
 id: "0282"
 title: Decide how a criteria contradiction found mid-slice reaches queue without re-dispatching develop
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -22,10 +22,11 @@ expects:
   - skills/develop/SKILL.md
   - skills/sprint/SKILL.md
   - tests/handoff.test.sh
-claimed_by: "3479"
-claimed_at: 2026-12-26T14:47:56Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=dbb99ddc AC2=a363d479 AC3=ae790e4f AC4=49679298 AC5=e7e3cf17 AC6=8a668160
+closed: 2026-12-26
 ---
 
 ## Problem
@@ -77,12 +78,12 @@ leg it passed and send the contract to `queue` cannot do both in one hand-off. T
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture sliced ticket claimed at `next: verify`, `slice: S2`, with S1–S3 unticked, when `handoff <id> <token> queue --slice S2` runs, then it exits 0, S1 and S2 are ticked and S3 is not, `slice:` reads S2, the claim is empty, the item and the row read `queue` / `ready`, and `./next --drive --completed verify:<id> --scope <id>` prints `DISPATCH  queue <id>` and no `DISPATCH  develop` (`tests/handoff.test.sh`).
-- [ ] AC2 — Given the same fixture with `slice: S3`, its last slice, when `handoff <id> <token> queue --slice S3` runs, then it exits non-zero, its message names `./handoff <id> <token> queue` without `--slice`, and the item and the row are byte-identical (`tests/handoff.test.sh`).
-- [ ] AC3 — Given the AC1 fixture, when `handoff … queue --slice` names a slice other than `slice:`, or a path in `touches:` is dirty, then each exits non-zero naming the handed slice or the dirty path, and the item and the row are byte-identical (`tests/handoff.test.sh`).
-- [ ] AC4 — Given the AC1 result claimed by a queue session, when `handoff <id> <token> develop` runs and then `./next --drive --completed queue:<id> --scope <id>`, then S1 and S2 are still ticked and it prints `DISPATCH  develop <id>` (`tests/handoff.test.sh`).
-- [ ] AC5 — Given the four prose files FR4 names, when `verify` reads them, then each states what FR4 gives it. Read, not grepped (`CLAUDE.md`, *Tests*).
-- [ ] AC6 — Given the full `tests/*.test.sh` suite, then every file exits 0, and no existing case in `tests/handoff.test.sh` or `tests/next.test.sh` was edited to pass.
+- [x] AC1 — Given a fixture sliced ticket claimed at `next: verify`, `slice: S2`, with S1–S3 unticked, when `handoff <id> <token> queue --slice S2` runs, then it exits 0, S1 and S2 are ticked and S3 is not, `slice:` reads S2, the claim is empty, the item and the row read `queue` / `ready`, and `./next --drive --completed verify:<id> --scope <id>` prints `DISPATCH  queue <id>` and no `DISPATCH  develop` (`tests/handoff.test.sh`).
+- [x] AC2 — Given the same fixture with `slice: S3`, its last slice, when `handoff <id> <token> queue --slice S3` runs, then it exits non-zero, its message names `./handoff <id> <token> queue` without `--slice`, and the item and the row are byte-identical (`tests/handoff.test.sh`).
+- [x] AC3 — Given the AC1 fixture, when `handoff … queue --slice` names a slice other than `slice:`, or a path in `touches:` is dirty, then each exits non-zero naming the handed slice or the dirty path, and the item and the row are byte-identical (`tests/handoff.test.sh`).
+- [x] AC4 — Given the AC1 result claimed by a queue session, when `handoff <id> <token> develop` runs and then `./next --drive --completed queue:<id> --scope <id>`, then S1 and S2 are still ticked and it prints `DISPATCH  develop <id>` (`tests/handoff.test.sh`).
+- [x] AC5 — Given the four prose files FR4 names, when `verify` reads them, then each states what FR4 gives it. Read, not grepped (`CLAUDE.md`, *Tests*).
+- [x] AC6 — Given the full `tests/*.test.sh` suite, then every file exits 0, and no existing case in `tests/handoff.test.sh` or `tests/next.test.sh` was edited to pass.
 
 ## QA plan
 
