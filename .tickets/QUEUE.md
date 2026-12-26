@@ -32,7 +32,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | 0280 | Have the sprint supervisor read a deployment's state before relaying its preview URL | queue | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | develop | ready |  |
 | 0276 | Decide how queue's script re-sync tells an older install from a newer backlog | develop | ready |  |
-| 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | develop | in-progress |  |
+| 0214 | Add a profile-declared gate that a stage refuses to pass without its artifact | verify | ready |  |
 | 0069 | Add a live domain-model and decision-record discipline to design and develop | develop | ready |  |
 | 0070 | Add a structured, feedback-loop-first debugging discipline | develop | ready |  |
 | 0138 | Decide whether idea capture is a lighter-weight skill than queue's Add, and what triggers it | develop | ready |  |
