@@ -175,3 +175,39 @@ this repo's current template bytes.
   the two cases, and that was measured. AC1 as filed was a placeholder and is replaced; AC1–AC11 are
   all new. The first list is generated and committed by the build, after any template edit it makes.
   No sibling consequence: 0138, 0214, 0277 and 0279 may edit templates, and the next bump lists those.
+- 2026-12-26 — develop 2789: **built** in e134b1c6 (`sync-scripts`, the list, `tools/superseded-scripts`),
+  a57a5167 (`preflight` relays it), 088e2d25 (the bump regenerates the list) and bda43e97 (Step 0, changelog).
+  Whole suite green: 54 files, 0 red, 5,701 cases. The list holds 240 versions.
+- 2026-12-26 — develop 2789: **mutations, all run, none reasoned**, each in its own clone at bda43e97, with a
+  green control for each of the three suites. Every one below is red.
+
+  | AC | Mutations that red it |
+  |---|---|
+  | AC1 | any difference counts as superseded |
+  | AC2 | list not read; commit takes everything (`-a`); `--apply` not checked; mode not set |
+  | AC3 | ASK only when every differing script is unrecognised |
+  | AC4 | missing list reads as superseded; empty-list check dropped; name ignored in the lookup |
+  | AC5 | hash over raw bytes; current template not accepted; empty commit not skipped |
+  | AC6 | the old lacks-a-script rule put back |
+  | AC7 | detached, shallow, local-ref, origin-ref and `shared_branch:` checks removed one at a time; project-owned files included |
+  | AC8 | lines not relayed; `--apply` always passed; `--apply` never passed |
+  | AC9 | `--first-parent` for `-m --full-history`; shallow refusal removed |
+  | AC10 | step 7 call removed; list left out of the commit; step 4 refusal removed; templates-directory check removed |
+  | AC11 | one line deleted from the list |
+
+  The new AC8 and AC10 cases were also run against `preflight` and `release` before their change, and were red.
+- 2026-12-26 — develop 2789: **checked on real releases.** A 0.9.59 install, with the list it would have
+  shipped, over a backlog holding this commit's scripts: `ASK`, nothing changed. This commit's install over a
+  0.9.59 backlog: `APPLIED` in one commit, then `OK`.
+- 2026-12-26 — develop 2789: **choices the FRs left open.** (1) `sync-scripts` prints `APPLIED` or `FAILED`
+  itself, after `REPAIR`, so Step 0 sees the outcome too; `preflight` relays that line. (2) A failed copy or
+  commit still exits 0, as FR4 says, so a caller reads the line, not the status. (3) Where only a converted
+  checkout's line endings differed there is nothing to commit; it says `APPLIED` and makes no commit.
+  (4) `preflight --repair` reads the state again at apply time, because a fast-forward it has just made can
+  change the scripts. (5) The list takes every version of a name that was ever executable, whatever the mode
+  of that version.
+- 2026-12-26 — develop 2789: **known, and as it was before this ticket:** if git refuses the commit, the
+  copies stay in the working tree, so the next run compares equal and prints `OK` over uncommitted scripts.
+  FR7 moved the commit unchanged, so this was left; it has no row.
+- 2026-12-26 — develop 2789: `skills/sprint/SKILL.md` was edited beyond `expects:`: its Step 1 described the
+  old branch-check-only repair.
