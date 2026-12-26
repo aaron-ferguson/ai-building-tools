@@ -147,6 +147,11 @@ the project running one set of rules and shipping another, and nothing reports i
 under `conventions.path` so the next session doesn't re-derive it. If nothing resolves, do not scaffold —
 report the missing wiring and stop. A backlog whose tickets cite no standard cannot be verified later.
 
+**Where the project's `CLAUDE.md` names a company, bring `config.yml`'s `artifact_gates:` into line with
+its profile**, per `references/ARTIFACT-GATES.md`, *The cache*: rewrite the block where it differs and
+report the change. A profile that cannot be read, or whose gate block is malformed, stops this skill
+there with `config.yml` as it was.
+
 ---
 
 ## Step 1 — Decide the operation
@@ -321,6 +326,10 @@ carefully catches it. Where nothing exists yet to assert against, write **`prose
 yet`** — a permitted answer, and **An empty cell is an unanswered row**, which is the state this
 rule refuses. Which checks read as a check and are not is `testing-conventions.md`'s subject, not
 restated here.
+
+**Ask each `artifact_gates:` question `config.yml` holds, and write its answer into the draft's
+frontmatter** (`references/ARTIFACT-GATES.md`, *Answering a gate*). Skipped, the item is refused at the
+gate later, by a session without your context.
 
 **Set `qa_level` now, at queue time** — the decision that stops QA rigour quietly sliding session to
 session. **It must be a level the project's `config.yml` can actually resolve to a command**, checked

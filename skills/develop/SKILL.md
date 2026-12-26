@@ -681,6 +681,9 @@ that field's own raise-only rule below does not reach it by implication.** Lower
    over an item at `develop | in-progress`. It refuses a token that is not yours, and a row and an
    item that disagree about the current stage.
 
+   **A refusal naming an artifact gate** means this stage still owes that artifact: produce it, fill the
+   item's field, and hand off again (`references/ARTIFACT-GATES.md`). The same holds for `./close`.
+
    **Never issue it in the same parallel tool batch as a write it must follow.** A batch has no
    order: a refused notes append beside an accepted `./handoff` committed the hand-off without the
    notes it should have carried (quantum-catan 0007). Confirm every *Notes & decisions* write landed,

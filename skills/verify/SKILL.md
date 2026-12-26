@@ -481,6 +481,10 @@ acceptance-criteria list it cannot tick**. That last one is yours to fix before 
 was simply absent. Rewrite them in the checkbox form and close again — never hand-tick around it,
 because the tick is the evidence your run produced.
 
+**A refusal naming an artifact gate** is not a red: the field it names is empty or was never answered
+(`references/ARTIFACT-GATES.md`). Fill it where this pass produced or can point at the artifact; where a
+person must supply it, take the `waiting` branch below, naming the artifact.
+
 **A busy lock at close is not a refusal to stop on**: `./close` exits on it, but the verdict exists
 only in this session, so retry, per the close-time case in
 `CONCURRENCY-INCIDENTS.md`, rule *Lock every write to the backlog directory*.
