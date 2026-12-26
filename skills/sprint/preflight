@@ -299,7 +299,7 @@ if [ "$REPAIR" -eq 1 ] && [ -s "$TMP/repairs" ]; then
         if ! "$SYNC" --apply --backlog "$BACKLOG" > "$TMP/sync" 2>"$TMP/err"; then
           echo "FAILED sync-scripts --apply: $(tr '\n' ' ' < "$TMP/err")"; break
         fi
-        grep '^APPLIED \|^FAILED ' "$TMP/sync" || true
+        grep -E '^(APPLIED|FAILED) ' "$TMP/sync" || true
         if grep -q '^FAILED ' "$TMP/sync"; then break; fi
         continue ;;
       *) echo "FAILED $_cmd (not a permitted repair)"; break ;;

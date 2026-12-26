@@ -732,7 +732,7 @@ assert_eq "exits 0" "$RC" 0
 parked="$(ls "$(BL)"/items/0008-*.md 2>/dev/null || echo /dev/null)"
 assert_eq "created: is today" "$(fm_of "$parked" created)" "$(date -u +%Y-%m-%d)"
 assert_eq "source: is the reporter" "$(fm_of "$parked" source)" "user"
-assert_eq "and the claim fields a later stage needs are there" "$(grep -c '^claimed_by:$\|^claimed_at:$\|^touches:$' "$parked")" 3
+assert_eq "and the claim fields a later stage needs are there" "$(grep -cE '^(claimed_by|claimed_at|touches):$' "$parked")" 3
 
 echo "0138 AC2 — --park refuses, by cause, and changes nothing"
 fresh

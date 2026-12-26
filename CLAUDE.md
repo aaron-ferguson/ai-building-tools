@@ -91,6 +91,8 @@ Each of these has been red here:
 
 - **macOS awk** refuses a line break in a `-v` value: pass it through the environment.
 - **BSD sed** reads `[ \t]` as including a `t`: use `[[:blank:]]`.
+- **BSD grep** without `-E` silently misses an alternative with a `^` or `$` beside its `\|`: use
+  `grep -E`.
 - **Sort order** follows the locale: `| LC_ALL=C sort` wherever output is compared.
 - **Git Bash** rewrites a `<rev>:<path>` argument into a Windows path list: use `git ls-tree`, then
   `cat-file blob`.

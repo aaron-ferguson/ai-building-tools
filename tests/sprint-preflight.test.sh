@@ -249,7 +249,7 @@ check "AC9 no ASK" '! printf "%s\n" "$OUT" | grep -q "^ASK "'
 fixture plugin
 run --record "$WORK/no-such-record.json"
 check "AC9 missing record: FINDING names it" 'printf "%s\n" "$OUT" | grep "^FINDING install-record " | grep -q "no-such-record.json"'
-check "AC9 missing record: no OK for the install" '[ "$(after install-record)" != OK ] && ! printf "%s\n" "$OUT" | grep -q "^FINDING install-version \|^FINDING install-bytes "'
+check "AC9 missing record: no OK for the install" '[ "$(after install-record)" != OK ] && ! printf "%s\n" "$OUT" | grep -qE "^FINDING install-(version|bytes) "'
 
 # consumer_backlog -> a consuming project's .tickets holding byte copies of this checkout's templates
 # (every executable plus item.md, and the project-owned config.yml/QUEUE.md), committed and pushed;
@@ -315,7 +315,7 @@ HEAD_BEFORE="$(git -C "$C" rev-parse HEAD)"
 run --repair
 check "0268 AC3 exits 0" '[ "$RC" -eq 0 ]'
 check "0268 AC3 ASK names claude/x and main" 'after scripts | grep "^ASK " | grep -q "claude/x" && after scripts | grep "^ASK " | grep -q "'"'"'main'"'"'"'
-check "0268 AC3 no REPAIR or APPLIED for the scripts" '! printf "%s\n" "$OUT" | grep -q "^REPAIR re-copy\|^APPLIED re-copy"'
+check "0268 AC3 no REPAIR or APPLIED for the scripts" '! printf "%s\n" "$OUT" | grep -qE "^(REPAIR|APPLIED) re-copy"'
 check "0268 AC3 nothing copied: reopen still differs, rank absent, HEAD unchanged" '! cmp -s "$TPL/reopen" "$C/.tickets/reopen" && [ ! -e "$C/.tickets/rank" ] && [ "$(git -C "$C" rev-parse HEAD)" = "$HEAD_BEFORE" ]'
 
 echo "0276 AC8 — preflight relays sync-scripts: an unrecognised script is ASK and nothing is committed"
@@ -326,7 +326,7 @@ HEAD_BEFORE="$(git -C "$C" rev-parse HEAD)"
 run --repair
 check "0276 AC8 exits 0" '[ "$RC" -eq 0 ]'
 check "0276 AC8 ASK names claim" 'after scripts | grep -q "^ASK .*claim"'
-check "0276 AC8 no REPAIR or APPLIED for the scripts" '! printf "%s\n" "$OUT" | grep -q "^REPAIR re-copy\|^APPLIED re-copy"'
+check "0276 AC8 no REPAIR or APPLIED for the scripts" '! printf "%s\n" "$OUT" | grep -qE "^(REPAIR|APPLIED) re-copy"'
 check "0276 AC8 HEAD and the tree are unchanged" '[ "$(git -C "$C" rev-parse HEAD)" = "$HEAD_BEFORE" ] && [ -z "$(git -C "$C" status --porcelain)" ]'
 
 echo "0276 AC8 — preflight holds no second copy of the compare: a stubbed sync-scripts is what answers"
