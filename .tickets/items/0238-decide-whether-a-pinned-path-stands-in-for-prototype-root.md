@@ -51,7 +51,7 @@ opens (quantum-catan `prototypes/turn-loop/index.html`, `render`/`restoreFocus`)
 **One outcome is one ticket, even across many sessions**; its slices are worked in order, each about
 one develop session's work (`product-definition-conventions.md` → "Slice Vertically and Thinly").
 
-- [ ] S1 — 0250 — decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3
+- [x] S1 — 0250 — decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3
 - [ ] S2 — 0251 — the level-2 template keeps focus and plays enter animations once (0208)
 
 

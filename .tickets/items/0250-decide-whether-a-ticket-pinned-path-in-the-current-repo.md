@@ -2,8 +2,8 @@
 id: "0250"
 title: decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3
 type: chore
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 size: s
@@ -15,10 +15,11 @@ relates: []
 expects:
   - skills/prototype/SKILL.md
   - CHANGELOG.md
-claimed_by: "c6c0"
-claimed_at: 2026-12-26T23:49:39Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=7e6d5f24 AC2=cb8c7548 AC3=20e5bd2f AC4=4187e15c AC5=e53c2814 AC6=9af008aa AC7=484d4d17
+closed: 2026-12-26
 ---
 
 ## Outcome
@@ -56,13 +57,13 @@ The slice builds the outcome's FR1 (0238) in `skills/prototype/SKILL.md`, as the
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given `skills/prototype/SKILL.md`'s configuration table, when it is read for level 3 with no `prototype:` block, a base product that is the current repo and a ticket pinning an existing file, then a row says it works in place on that file, and the existing stop row still covers every other level-3 case.
-- [ ] AC2 — Given the level-3 section, when it is read for the pinned case, then each of `root`, `routes_file`, `launcher_file`, `component_catalog`, `mock_data_import`, `build_command` and `serve_url` has the stand-in or stop FR2 states, and no step reads a key FR2 says is not read.
-- [ ] AC3 — Given a ticket pinning a path that does not exist, when level 3 runs with no `prototype:` block, then the skill stops and names `prototype.root` and `prototype.routes_file`.
-- [ ] AC4 — Given a pinned level-3 build, when it is reported, then the report names the pinned path and branch, and quotes a serve command only with the file it was read from, never an invented URL.
-- [ ] AC5 — Given a project with a `prototype:` block configured, when level 3 runs, then steps a–e and the Figma stop read as before this change: the diff of `skills/prototype/SKILL.md` touches no line of steps a–e except to scope them to the configured case.
-- [ ] AC6 — Given the configuration table and the level-3 section, when both are read, then they give the same answer for the pinned case and name it explicitly (0238 FR1).
-- [ ] AC7 — Given `CHANGELOG.md`, when the change lands, then `## Unreleased` carries one line saying level 3 now builds in place on a ticket-pinned file in the current repo without a `prototype:` block.
+- [x] AC1 — Given `skills/prototype/SKILL.md`'s configuration table, when it is read for level 3 with no `prototype:` block, a base product that is the current repo and a ticket pinning an existing file, then a row says it works in place on that file, and the existing stop row still covers every other level-3 case.
+- [x] AC2 — Given the level-3 section, when it is read for the pinned case, then each of `root`, `routes_file`, `launcher_file`, `component_catalog`, `mock_data_import`, `build_command` and `serve_url` has the stand-in or stop FR2 states, and no step reads a key FR2 says is not read.
+- [x] AC3 — Given a ticket pinning a path that does not exist, when level 3 runs with no `prototype:` block, then the skill stops and names `prototype.root` and `prototype.routes_file`.
+- [x] AC4 — Given a pinned level-3 build, when it is reported, then the report names the pinned path and branch, and quotes a serve command only with the file it was read from, never an invented URL.
+- [x] AC5 — Given a project with a `prototype:` block configured, when level 3 runs, then steps a–e and the Figma stop read as before this change: the diff of `skills/prototype/SKILL.md` touches no line of steps a–e except to scope them to the configured case.
+- [x] AC6 — Given the configuration table and the level-3 section, when both are read, then they give the same answer for the pinned case and name it explicitly (0238 FR1).
+- [x] AC7 — Given `CHANGELOG.md`, when the change lands, then `## Unreleased` carries one line saying level 3 now builds in place on a ticket-pinned file in the current repo without a `prototype:` block.
 
 ## Notes & decisions
 
@@ -127,3 +128,32 @@ The slice builds the outcome's FR1 (0238) in `skills/prototype/SKILL.md`, as the
 - Whole suite at `a3cd0087`, clean tree, `tools/run-suite`: 58 files, 0 red, 5872 cases passed (run).
 
 ## QA evidence
+
+Verify c6c0, 2026-12-26, at `2ce2b814` (the claim, no product change since `a3cd0087`). **PASS.**
+
+Conventions: `../ai-building-conventions` (from `.tickets/config.yml` `conventions.path`)
+
+Commands run: `.tickets/next --ac-digest 0250 --check` → `0250: ac_digest matches`; `tools/run-suite`
+(`commands.unit_by_file`) → `58 files, 0 red, 5872 cases passed`. `lint` and `typecheck` are empty in
+`config.yml`. The item has no QA plan naming an assertion, so this pass wrote a scratch script (not committed): it
+looks for each clause's phrase inside the region the AC names (the table, the level-3 section, Step 9), at
+`HEAD`, at the pre-build `cdc04470`, and with that phrase deleted from that region. All 24 clause rows were
+green at `HEAD`, and red at both `cdc04470` and the deletion. The two sections were also read in full: a phrase
+being present is not proof it says the right thing.
+
+| AC | Clauses checked | How | Result |
+|---|---|---|---|
+| AC1 | no `prototype` block; base product is the current repo; ticket pins an existing file; works in place on that file; stop row covers every other case | clause script over the configuration table in `skills/prototype/SKILL.md`, and read | pass |
+| AC2 | a stand-in or stop for each of the seven keys; steps a–e, which read them, are replaced in the pinned case | clause script; the keys steps a–e read were extracted and all seven are answered in *Level 3 on a pinned file*; the other step reading `serve_url` (Step 7, level 3) is behind the `prototype.figma` stop | pass |
+| AC3 | a pinned path that does not exist stops, naming `prototype.root` and `prototype.routes_file` | clause script, and read against the table's "every other case" stop row | pass |
+| AC4 | pinned path and branch reported; serve command only with its source file; never an invented URL | clause script over the section and Step 9, and read | pass |
+| AC5 | steps a–e and the Figma stop unchanged | text from step a through the closing "Tell the user" line compared `cdc04470` to `HEAD`: byte-identical (an edited step d compares unequal); the Figma table row and Step 7 identical; only the paragraph above step a is scoped | pass |
+| AC6 | table and section give the same answer and name the case | the three conditions, the in-place edit and the build-command stop checked in both, and read; the three-levels list and Step 5's opening agree | pass |
+| AC7 | one line under `## Unreleased` | one matching line in `CHANGELOG.md`, absent at `cdc04470` | pass |
+| NFRs | none declared here or in 0238 | always-on rules in `../ai-building-conventions/CONVENTIONS_CORE.md` read against the diff: no secret, log, egress or auth change | nothing owed |
+
+- **Unguarded, by this repo's rule:** no committed test covers AC1–AC7 (`CLAUDE.md`, *No new guard greps prose*).
+- `tests/skill-size.test.sh`, the third file changed: with its argued-at size put back to 25361 it reds; restored,
+  47 passed, 0 failed. The recorded 32951 is the file's real size.
+- **Not advisory:** `git status --porcelain` was empty before the first command and after the last.
+- Copy checked: the repo's `skills/prototype/SKILL.md`. The installed 0.9.68 does not carry this change until a release.
