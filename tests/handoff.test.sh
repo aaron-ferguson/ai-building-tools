@@ -881,6 +881,82 @@ assert_rc_nonzero "--slice on an unsliced ticket exits non-zero" "$rc" "$out"
 assert_contains "names the missing section" "$out" '## Progress'
 assert_unchanged "and changes nothing" "$before"
 
+# --- 0282 — a passed leg whose later slice's criteria are wrong goes to queue ------------------
+# drive_after <stage> — what `--drive` dispatches once that stage finished the fixture's ticket.
+drive_after() { (cd "$FIX" && .tickets/next --drive --completed "$1:$ID_UNDER_TEST" --scope "$ID_UNDER_TEST" 2>&1) || true; }
+
+echo "0282 AC1 — verify -> queue --slice ticks the passed leg, and --drive dispatches queue"
+sliced 0909 verify tok1 S2 "$S_NONE" "$S_AC1" "$S_AC2"
+out="$(run_handoff 0909 tok1 queue --slice S2)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_item_line "S1 is ticked" '- [x] S1 — the scaffolding — discharges none'
+assert_item_line "S2 is ticked" '- [x] S2 — the first behaviour — discharges AC1'
+assert_item_line "S3 is not ticked" "$S_AC2"
+assert_item_line "slice: names S2" 'slice: S2'
+assert_item_line "claimed_by: is cleared" 'claimed_by:'
+assert_item_line "claimed_at: is cleared" 'claimed_at:'
+assert_item_line "touches: is cleared" 'touches:'
+assert_no_item_line "the touches: list entries are gone" '  - src/two.ts'
+assert_item_line "next: is queue" 'next: queue'
+assert_item_line "status: is ready" 'status: ready'
+assert_row "the row reads queue | ready" '| 0909 | Sliced row | queue | ready | 0000 |'
+assert_contains "nothing is left uncommitted" "clean$(git -C "$FIX" status --porcelain)" 'clean'
+out="$(drive_after verify)"
+assert_contains "--drive dispatches queue" "$out" 'DISPATCH  queue 0909'
+assert_not_contains "--drive does not dispatch develop" "$out" 'DISPATCH  develop'
+
+echo "0282 AC4 — after the repair, --drive dispatches the next leg and the passed leg stays ticked"
+claim_fixture tok2
+out="$(run_handoff 0909 tok2 develop)" && rc=0 || rc=$?
+assert_rc "queue -> develop exits 0" "$rc" 0 "$out"
+assert_item_line "S1 is still ticked" '- [x] S1 — the scaffolding — discharges none'
+assert_item_line "S2 is still ticked" '- [x] S2 — the first behaviour — discharges AC1'
+assert_item_line "S3 is still not ticked" "$S_AC2"
+assert_contains "--drive dispatches develop" "$(drive_after queue)" 'DISPATCH  develop 0909'
+
+echo "0282 AC2 — the closing leg refuses, naming the hand-off with no --slice"
+sliced 0910 verify tok1 S3 "$S_NONE" "$S_AC1" "$S_AC2"
+before="$(fingerprint)"; before_head="$(git -C "$FIX" rev-parse HEAD)"
+out="$(run_handoff 0910 tok1 queue --slice S3)" && rc=0 || rc=$?
+assert_rc_nonzero "exits non-zero" "$rc" "$out"
+assert_contains "says S3 is the last slice" "$out" 'S3 is the last slice'
+# The command ends its line, so a `--slice` after it would not match.
+assert_eq "names ./handoff 0910 tok1 queue with no --slice" \
+  "$(printf '%s\n' "$out" | grep -c '\./handoff 0910 tok1 queue$')" 1
+assert_unchanged "the item and the row are byte-identical" "$before"
+assert_eq "git log is unchanged" "$(git -C "$FIX" rev-parse HEAD)" "$before_head"
+
+echo "0282 AC3 — another slice, or a dirty touches: path, refuses and changes nothing"
+sliced 0911 verify tok1 S2 "$S_NONE" "$S_AC1" "$S_AC2"
+before="$(fingerprint)"
+for other in S1 S3; do
+  out="$(run_handoff 0911 tok1 queue --slice "$other")" && rc=0 || rc=$?
+  assert_rc_nonzero "--slice $other exits non-zero" "$rc" "$out"
+  assert_contains "names the slice verify was handed (not $other)" "$out" 'slice: S2'
+  assert_unchanged "and changes nothing ($other)" "$before"
+done
+printf 'half-written\n' >> "$FIX/src/one.ts"
+out="$(run_handoff 0911 tok1 queue --slice S2)" && rc=0 || rc=$?
+assert_rc_nonzero "a dirty touches: path exits non-zero" "$rc" "$out"
+assert_contains "names the dirty path" "$out" 'src/one.ts'
+assert_unchanged "and changes nothing (dirty)" "$before"
+
+echo "0282 FR1 — an unspecified slice in the leg refuses naming design"
+sliced 0912 verify tok1 S2 "$S_NONE" '- [ ] S2 — not yet sharp enough — unspecified' "$S_AC2"
+before="$(fingerprint)"
+out="$(run_handoff 0912 tok1 queue --slice S2)" && rc=0 || rc=$?
+assert_rc_nonzero "exits non-zero" "$rc" "$out"
+assert_contains "names the unspecified slice" "$out" 'unspecified slice(s): S2'
+assert_unchanged "and changes nothing" "$before"
+
+echo "0282 FR1 — only verify may take --slice to queue, and the refusal names the route"
+sliced 0913 develop tok0 '' "$S_NONE" "$S_AC1" "$S_AC2"
+before="$(fingerprint)"
+out="$(run_handoff 0913 tok0 queue --slice S1)" && rc=0 || rc=$?
+assert_rc_nonzero "develop -> queue --slice exits non-zero" "$rc" "$out"
+assert_contains "the refusal names verify -> queue" "$out" 'verify -> queue'
+assert_unchanged "and changes nothing" "$before"
+
 # --- 0231 FR14 — a waiting hand-off carries a whole decision brief ------------------------------
 # The brief's seven subsections, and at least two `#### Option` entries under `### Options`. Checked
 # on a `waiting` hand-off only, and only where the item has a `## Waiting on` section: a waiting
