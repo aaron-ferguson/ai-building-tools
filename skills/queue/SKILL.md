@@ -163,7 +163,7 @@ there with `config.yml` as it was.
 | "X needs an answer from someone" | Set `status: waiting` **and write the `## Waiting on` section** — the decision brief `templates/item.md` lays out, which `./handoff … waiting` refuses incomplete. A `waiting` row with no such section is a defect `./next --waiting` reports, being indistinguishable from a forgotten one |
 | "sweep the findings", "import the reported feedback" | **Surface parked work** (Step 5) |
 | a ticket with a `QUEUE.md` row sits at `next: queue` — bare `/queue`, or an ID | **Re-specify** it (Step 2), then **skip Step 3**: it already has a rank and keeps it |
-| a ticket at `next: queue` whose Notes carry an unresolved `### Sibling consequences` (`design` Step 4) | Per entry: re-read the sibling against the source, since the entry is a cached claim; check the proposal against the other open tickets and their ACs, not only that sibling; then one of — **(a)** `./claim <id>`, amend, write `ac_digest:` from `./next --ac-digest <id>`, `./handoff <id> <token> <stage>` (a held sibling: wait for its release first); **(b)** a `done` sibling: `./reopen <id> <rank> "<reason>"`, `./claim <id>`, amend, write the stamp as in (a), `./handoff <id> <token> develop`, naming the reopen as intentional rework in both items' Notes; **(c)** it does not serve the outcome or conflicts with another ticket: restore an `## Open design question` naming the conflict in the held item. Mark each entry `resolved <date> queue <token>: <a\|b\|c and the commit>`, or "still needs" where unreached; then `./handoff <id> <token> develop`, or `design` if any entry took (c). The rule is `CONCURRENCY.md`, *A stage writes only the ticket it holds* |
+| a ticket at `next: queue` whose Notes carry an unresolved `### Sibling consequences` (`design` Step 4) | Per entry: re-read the sibling against the source, since the entry is a cached claim; check the proposal against the other open tickets and their ACs, not only that sibling; then one of — **(a)** `./claim <id>`, amend, write `ac_digest:` from `./next --ac-digest <id>`, `./handoff <id> <token> <stage>` (a held sibling: wait for its release first; a `blocked` one, which `./claim` refuses: amend it unclaimed, then `./capture --restamp <id>`, which stamps and commits it); **(b)** a `done` sibling: `./reopen <id> <rank> "<reason>"`, `./claim <id>`, amend, write the stamp as in (a), `./handoff <id> <token> develop`, naming the reopen as intentional rework in both items' Notes; **(c)** it does not serve the outcome or conflicts with another ticket: restore an `## Open design question` naming the conflict in the held item. Mark each entry `resolved <date> queue <token>: <a\|b\|c and the commit>`, or "still needs" where unreached; then `./handoff <id> <token> develop`, or `design` if any entry took (c). The rule is `CONCURRENCY.md`, *A stage writes only the ticket it holds* |
 | "add an FR to X", "this ticket also needs Y" | **Amend** an already-specified ticket (Step 2) |
 | a new slice of an outcome (0243) | `./capture` a draft with `parent: "<epic>"` and no position: it gets a `## Progress` line, no row. Edit the epic itself under `./claim <epic>`; fold a sibling consequence into the child by id |
 | an open single-file sliced item, or a child holding slices | `./capture --split <id>` while nothing is held. On a child it works too: its later slices become sibling children under the same parent, never grandchildren, and a rowless legacy parent gets its row |
@@ -460,7 +460,9 @@ see it.
 
 **Check a QA plan's absence assertions against the guards already shipped**, or the plan demands the
 removal of a phrase an existing test requires and the next session must choose between its own
-ticket and another's guard. **Compute an absence assertion's expected wrong answer
+ticket and another's guard. **Check an absence criterion against the same ticket's other criteria and
+the live code as well**: one forbidding what another criterion, or code the ticket keeps, needs present
+can never pass. **Compute an absence assertion's expected wrong answer
 from the fixture rather than estimating it**, or name no value at all: an estimated constant that
 never appears reddens through some generic branch instead, so the message that would have named the
 cause never fires. **A secret's absence is asserted against the value's shape, never its name** —
@@ -482,14 +484,17 @@ this skill through Step 5's sweep; on `killed`, nothing else is written.
 
 ### Set `next` now — this skill routes, and `design` does not screen
 
-**Every ticket this skill writes leaves with `next: design` or `next: develop`, and the reason recorded
-in *Notes & decisions*.** Never leave it blank for a later stage to work out: deciding whether
+**Every ticket this skill writes with something to decide or build leaves with `next: design` or
+`next: develop`; a new ticket that only observes code already built and verified elsewhere enters at
+`next: verify`**, since `develop` would claim it and find nothing to build. Each carries its reason in
+*Notes & decisions*. Never leave it blank for a later stage to work out: deciding whether
 acceptance criteria can be written **is** the design question, and you answer it here with the code
 already open. The recorded reason lets a later reader tell a considered skip from an oversight.
 
-**Those two exits govern a ticket *entering* the pipeline. A ticket re-entering it has a third.** A row
+**Those exits govern a ticket *entering* the pipeline. A ticket re-entering it can also leave for
+`verify`, on a different test.** A row
 sent back from `verify` because its *contract* was wrong arrives with its code already built and green,
-and both permitted exits are then wrong: `design` has no open decision to settle, and `develop` would
+and the first two exits are then wrong: `design` has no open decision to settle, and `develop` would
 claim the row, re-run a green suite and hand it straight back. **Where the re-specify changes only
 criteria and leaves every FR's code standing, set `next: verify`** and say why in the note. Where any FR
 gains code, it is a `develop` row like any other.
@@ -507,7 +512,7 @@ save. Measured on the return leg: that one sentence was what made the ticket che
 2. **A person will look at the surface** — a screen, a layout, an interaction, an empty or error state.
    The ACs may be writable, but what they should *say* turns on a judgement about the look.
 
-**Everything else routes to `develop`, and this is the case most often mis-sent.** No surface and no open
+**Everything else with something to build routes to `develop`, and this is the case most often mis-sent.** No surface and no open
 decision goes straight to `develop` however unfamiliar it is — unfamiliar is not undecided. Concretely:
 **a parser** (the input format is the contract), **a migration** (the schema before and after is the
 contract), **a schema change**, **an API contract**, a config reader, a build script, a CLI flag. Each

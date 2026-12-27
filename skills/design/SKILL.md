@@ -53,7 +53,9 @@ of it**: first move into *Notes & decisions* the person's answer, dated, and int
 the brief held that the decision still needs (a comparison an FR cites). Two resumed passes on one
 day each invented a different handling, a rename and a summary. **A brief answered in part** records
 the answered part as the decision (FRs, ACs, `ac_digest:`) and re-briefs only the open part, released
-`waiting` again; neither half waits for the other.
+`waiting` again; neither half waits for the other. **A brief the person superseded rather than answered**
+is deleted as well, with a dated *Notes & decisions* line saying what superseded it: left in place, it
+asks for an answer nobody owes.
 
 Then read its **Open design question** section. That is the contract — answer *that*, not a broader topic
 you find more interesting. **A row with no such section** — 0180 arrived with its open decisions
@@ -151,9 +153,11 @@ read the code, lay out the options and recommend one — most of a decision's co
 write it as the decision brief `templates/item.md` lays out in `## Waiting on` (Outcome, Where it
 stands, What needs you, two or more Options with pros, cons and what would have to be true, the
 Recommendation, What to do, If no answer). Release with `./handoff <id> <token> design waiting`, which
-refuses a brief missing a part, and report verdict `blocked`. **Never record the decision** — no
-*Notes & decisions* answer, no FRs or ACs written to it, no `ac_digest` — because a recommendation the
-person never saw would then read as one they agreed. Fact-turning questions you still decide.
+refuses a brief missing a part, and report verdict `blocked`. **Never record an answer to what the brief
+asks** — no *Notes & decisions* answer, no FRs or ACs written to it, none stamped in `ac_digest` —
+because a recommendation the person never saw would then read as one they agreed. Fact-turning questions
+you still decide. **A question with fact parts and taste parts is split**: decide and record the fact
+parts, with their FRs and ACs, and brief only the rest, or the person is asked what the code answers.
 
 ---
 
@@ -194,6 +198,8 @@ This step is most of the skill's value.
    nothing is left to build (`qa_level: verify` or `review`). It writes the stage and clears the claim in one locked commit, so
    everything else this pass owes the item is written before it (`CONCURRENCY.md`, *The release is the final act*).
    **The exception: a decision that changes what another item must say** goes to `queue` instead, below.
+   **A prototype the decision updates is expected scope**, though `./handoff` reports it as touched but
+   undeclared: that line is a note, so neither revert the prototype nor hold the release over it.
 
 **Item-scoped, held by you, and it changes another item** — write nothing outside the item you hold, not
 even an unheld sibling your own FRs name (`CONCURRENCY.md`, *A stage writes only the ticket it holds*).

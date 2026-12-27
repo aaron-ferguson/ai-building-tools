@@ -222,7 +222,9 @@ Tell the user: "Open `prototypes/[slug]/diagram.html` in your browser to view th
 **Say first whether it has a starting point.** **From a base product**, the starting point is that
 product: copy its current shell, breakpoints, tokens, components and screen patterns from the branch Step 0
 named (or the product's existing prototype file, where one is kept), and change only what tests the idea.
-The template below is not the start, and its drawer and placeholder palette do not apply. **Net new**:
+The template below is not the start, and its drawer and placeholder palette do not apply. Scope any
+simulated OS chrome (a status bar, a home indicator) away from the product's global element rules and its
+window-pinned header, or the rules restyle it and the header covers it. **Net new**:
 
 Copy `assets/prototype-template.html` to `prototypes/[slug]/prototype.html` and **edit the copy** — it already has the design tokens, light/dark theming, a compact single-row topbar, a small client-side router, the persistent left **drawer** of administrative controls, and reference `list`/`detail` views showing the click-through pattern. Don't rewrite the boilerplate. **A prototype built before a template default was added does not retroactively get it** — copy the blocks forward.
 
