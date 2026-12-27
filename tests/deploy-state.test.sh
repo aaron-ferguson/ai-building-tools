@@ -149,6 +149,10 @@ for state in inactive a_new_state; do
   fixture; answer deployments "[$(deployment 1 Preview 01)]"; answer statuses-1 "[$(status 11 "$state" 01 https://p.example.invalid)]"
   run "$SHA"; check "AC3 a deployment that is only '$state'" unknown
 done
+fixture; answer deployments "[$(deployment 1 Preview 01), $(deployment 2 Docs 01)]"
+answer statuses-1 "[$(status 11 a_new_state 01 https://p.example.invalid)]"
+answer statuses-2 "[$(status 12 success 01 https://ok.example.invalid)]"
+run "$SHA"; check "AC3 an unrecognised state beside a success" unknown
 fixture; answer deployments '[]'; answer commit "$(commit_status success HostName)"
 SH="$(command -v sh)"
 mkdir -p "$WORK/empty"

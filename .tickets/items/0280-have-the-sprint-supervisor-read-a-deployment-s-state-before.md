@@ -101,3 +101,27 @@ deploy config closes only on an observed ready deployment.
   an invalid config is recorded as a deployment or only as a commit status; FR2 reads both, so either
   is caught. The sprint skill has about 340 bytes left before its size guard fails, hence AC5. Routed
   `develop`: no decision left.
+- 2026-12-27 — develop 02d4: built. FR1-FR3 are `skills/sprint/deploy-state`; FR4 is the paragraph after
+  *Checks sent to a person* in `skills/sprint/SKILL.md` Step 2. The size reason was re-argued at the new
+  size (AC5). `README.md`'s guard block gained the new suite, which `tests/citations.test.sh` requires.
+  - **Two GitHub behaviours that would have read as success or as a wait.** The combined status of a
+    commit with no statuses says `pending`, so the list is read and never the top-level state. A short
+    SHA in the deployments query matches nothing and returns an empty list, so the script resolves it to
+    the full one, and exits 2 where this checkout lacks it.
+  - **States FR2 does not name.** A deployment with no status yet is `PENDING`. One whose latest status
+    is only `inactive` (superseded) is `UNKNOWN`, because a wait on it would never end. A state the
+    script does not know is `UNKNOWN`, even beside a success.
+  - URLs are printed without query or fragment, which can hold a bypass token. A refused call prints the
+    HTTP code and `gh`'s exit status, never its message.
+  - **Limits, both following FR2 as written.** The commit status is read only where there is no
+    deployment, so a host that failed as a commit status beside another tool's successful deployment
+    reads `READY`. And any successful commit status, a CI check included, reads `READY` where no
+    deployment exists. The line names what was read, so the supervisor can see it is not the host.
+  - Mutations, **run** against `tests/deploy-state.test.sh`, each red: first deployment only; oldest
+    status; empty response as success; response echoed; URL query kept; `gh` stderr echoed; failed call
+    ignored; `inactive` as ready; unrecognised state dropped (green at first, so a case was added);
+    no `gh` check; top-level commit state trusted; short SHA unresolved.
+  - One real run on this repo's `HEAD` at claim: `UNKNOWN GitHub records no deployment and no commit
+    status for this commit`, exit 5.
+  - Suite: one full `tools/run-suite` was green but for `tests/citations.test.sh`, red on the missing
+    `README.md` line; every suite that reads `README.md` was re-run green after the fix.

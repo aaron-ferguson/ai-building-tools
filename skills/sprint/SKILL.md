@@ -418,6 +418,17 @@ options, a recommendation, what to do, and what waits if no answer comes.
 **Checks sent to a person in other words than the brief's go into each ticket's `## Waiting on` as
 sent, before sending**, with every step of the brief accounted for; the answer is recorded under them.
 
+**Before relaying a preview URL to a person, run `<plugin root>/skills/sprint/deploy-state <sha>`** on
+the SHA that URL serves (0280): every preview once failed for ten hours, and the person sent to check
+one found out. Its one line opens with the state:
+
+- `READY` — relay the URL.
+- `PENDING` — wait, and ask again before relaying.
+- `ERROR` — relay nothing. Route the ticket that last touched the deploy config
+  (`git log -1 -- <file>`) with the line quoted: open, to `develop`; closed, to a `queue` session that
+  reopens it.
+- `UNKNOWN` — relay the URL and say its state was not read, with the reason the line gives.
+
 **The dispatch unit is a gate, not a row.** `--drive` prints the whole gate — the topmost takeable
 row plus every other takeable row sharing its `expects:` scope or its parent slice, capped at
 `gate_max_rows` rows nearest in rank (0178) — and all of it goes to **one** stage session. That is the saving the suite is built on: a stage pays for the
