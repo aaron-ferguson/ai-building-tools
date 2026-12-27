@@ -21,6 +21,10 @@ the release session, because only a whole-release view can say it.
 - A level-2 prototype built from the template now keeps keyboard focus when a click redraws the screen, and plays each enter animation once. The template ships a working modal with a stepper to copy: builders give controls a stable `data-key` and open modals and sheets through `state.layer`. Prototypes already built do not change; copy the blocks forward (0251).
 - `conventions.path` in `.tickets/config.yml` may be a list, for a project worked on machines with different layouts. The first candidate holding `CONVENTIONS_CORE.md` is used and the session prints which one. A conventions clone the project does not declare is still never used. `tools.path` stays a single path (0264).
 
+### Did not change
+
+- `develop`, `verify` and `retro`, which stage runs next, and who confirms a sprint's scope, a gated push or a release are as they were. A `conventions.path` holding a single path resolves as before. No existing backlog needs migrating; re-copy its scripts when queue or sprint's preflight says they differ.
+
 ## 0.9.69 — 2026-12-27
 
 - `./handoff <id> <token> verify` now refuses on a ticket with its own open `## Progress` slices unless `--slice S<n>` says where the leg ended. It lists the slices the leg could end at and the command to run, where before `./close` refused the ticket a stage later, after a green verify (0281).
