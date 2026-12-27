@@ -1522,3 +1522,33 @@ RATIO verify_usd_per_ticket batched session d36a8c9f = 0.51
   numerator USD 2.03 (harvest-usage.sh over 1 session id(s) @ 2026-12-27T05:47:59Z)
   denominator 4 ticket(s) (run-20261227T050720Z.jsonl outcome events @ 2026-12-27T05:47:59Z)
 FINDINGS parked 2 (run-20261227T050720Z.jsonl outcome events @ 2026-12-27T05:47:59Z)
+
+## sprint run-20261227T145028Z -- ended 2026-12-27T15:03:35Z
+
+| Figure | Estimate | Actual | Estimate source |
+|---|---|---|---|
+| tickets | 1 | 1 | confirmed scope @ 2026-12-27T17:32:00Z |
+| active_min | 21 | 556 | LEDGER.md 29 recorded sprint(s) over 142 ticket(s), 1 excluded (no ticket count), 6 predate the tail split, actual from run-20261227T145028Z.jsonl event timestamps |
+| elapsed_min | 116 | 556 | LEDGER.md 29 recorded sprint(s) over 142 ticket(s), 1 excluded (no ticket count), 6 predate the tail split, actual from run-20261227T145028Z.jsonl event timestamps |
+| interruptions | 0 | 0 | LEDGER.md 29 recorded sprint(s) over 142 ticket(s), 1 excluded (no ticket count), 6 predate the tail split, actual from run-20261227T145028Z.jsonl event timestamps |
+| tokens | 6255219 | 1510165 | LEDGER.md 29 recorded sprint(s) over 142 ticket(s), 1 excluded (no ticket count), 6 predate the tail split |
+| usd | 3.92 | 2.03 | LEDGER.md 29 recorded sprint(s) over 142 ticket(s), 1 excluded (no ticket count), 6 predate the tail split |
+| tail_tokens | no prior | 0 | harvest-usage.sh over 0 session id(s) @ 2026-12-27T17:32:00Z |
+| tail_usd | no prior | 0.00 | harvest-usage.sh over 0 session id(s) @ 2026-12-27T17:32:00Z |
+
+| Window | Stage | Elapsed min | Context tokens | USD | Effort |
+|---|---|---|---|---|---|
+| c8221b69 | develop | 5.0 | 697815 | 1.08 | medium |
+| 08264dcc | verify | 7.4 | 812350 | 0.96 | medium |
+| total | 2 window(s) | 12.4 | 1510165 | 2.04 | |
+| average | per window | 6.2 | 755082 | 1.02 | |
+WINDOWS elapsed is first to last turn per transcript and excludes start-up (harvest-usage.sh --by-session over 2 session id(s) @ 2026-12-27T17:32:00Z)
+CLOSED 0285 (run-20261227T145028Z.jsonl outcome events @ 2026-12-27T17:32:00Z)
+TICKET 0285 verdict pass title outside the ledger character set, read DONE.md (run-20261227T145028Z.jsonl outcome events, DONE.md @ 2026-12-27T17:32:00Z)
+PER_TICKET whole-run USD 2.03, develop-and-verify USD 2.04 over 1 closed ticket(s), beside MEASUREMENT.md whole-run USD 5.71, develop-and-verify USD 4.23 as at 2026-08-30 (harvest-usage.sh over 2 session id(s), run-20261227T145028Z.jsonl outcome events, MEASUREMENT.md read @ 2026-12-27T17:32:00Z)
+
+GATE develop 1 ticket(s) session c8221b69: predicted USD 3.59 (config.yml stage_budget_usd, as at 2026-12-26 @ 2026-12-27T17:32:00Z) observed USD 1.08 (harvest-usage.sh over 1 session id(s) @ 2026-12-27T17:32:00Z)
+RATIO verify_usd_per_ticket unbatched session 08264dcc = 0.96
+  numerator USD 0.96 (harvest-usage.sh over 1 session id(s) @ 2026-12-27T17:32:00Z)
+  denominator 1 ticket(s) (run-20261227T145028Z.jsonl outcome events @ 2026-12-27T17:32:00Z)
+FINDINGS parked 1 (run-20261227T145028Z.jsonl outcome events @ 2026-12-27T17:32:00Z)
