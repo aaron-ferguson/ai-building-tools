@@ -2,8 +2,8 @@
 id: "0251"
 title: the level-2 template keeps focus and plays enter animations once (0208)
 type: chore
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 size: s
@@ -16,10 +16,11 @@ expects:
   - skills/prototype/assets/prototype-template.html
   - skills/prototype/SKILL.md
   - tests/prototype-template-render.test.sh # new
-claimed_by: "9f4b"
-claimed_at: 2026-12-27T05:43:55Z
+claimed_by:
+claimed_at:
 touches:
 ac_digest: AC1=8564245c AC2=f0cc5704 AC3=60450131 AC4=f26f84a5 AC5=503d98b6 AC6=3f9a01cb
+closed: 2026-12-27
 ---
 
 ## Outcome
@@ -61,12 +62,12 @@ The outcome's FR1 is S1's (0250). This slice's own, from the design pass of 2026
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given the template on its detail view with focus on the "Mark Active" button, when the button is clicked and `render()` runs, then `document.activeElement` is the rebuilt button with the same `data-key`, not `<body>`.
-- [ ] AC2 — Given a re-render that keeps `state.view` and `state.itemId` unchanged, when it completes, then the new `.view` node carries no animation (computed `animation-name` is `none`). Given a `navTo` to a different view, then the new `.view` node runs `fade` and focus is on its `h1`.
-- [ ] AC3 — Given the reference layer is open with focus on its stepper's "+", when "+" is clicked three times, then the count reads three higher, focus is still on "+", and the layer's enter animation does not run again after the first open.
-- [ ] AC4 — Given the reference layer is open, when Tab is pressed from its last focusable control, then focus moves to its first one. When Escape is pressed, the layer closes and focus is on the control that opened it.
-- [ ] AC5 — Given a machine with headless Chrome, when `tests/prototype-template-render.test.sh` runs against the template as built, then it passes and its tally covers AC1–AC4. Given the template with FR1's focus restore removed, then it reds. Given no Chrome, then it prints `SKIP` and does not count a pass.
-- [ ] AC6 — Given `skills/prototype/SKILL.md` after the change, when its level-2 section is read, then the `render()` bullet tells the builder to give focus-holding controls a stable `data-key` and to open layers through `state.layer`. The configuration table and level-3 section are unchanged by this slice.
+- [x] AC1 — Given the template on its detail view with focus on the "Mark Active" button, when the button is clicked and `render()` runs, then `document.activeElement` is the rebuilt button with the same `data-key`, not `<body>`.
+- [x] AC2 — Given a re-render that keeps `state.view` and `state.itemId` unchanged, when it completes, then the new `.view` node carries no animation (computed `animation-name` is `none`). Given a `navTo` to a different view, then the new `.view` node runs `fade` and focus is on its `h1`.
+- [x] AC3 — Given the reference layer is open with focus on its stepper's "+", when "+" is clicked three times, then the count reads three higher, focus is still on "+", and the layer's enter animation does not run again after the first open.
+- [x] AC4 — Given the reference layer is open, when Tab is pressed from its last focusable control, then focus moves to its first one. When Escape is pressed, the layer closes and focus is on the control that opened it.
+- [x] AC5 — Given a machine with headless Chrome, when `tests/prototype-template-render.test.sh` runs against the template as built, then it passes and its tally covers AC1–AC4. Given the template with FR1's focus restore removed, then it reds. Given no Chrome, then it prints `SKIP` and does not count a pass.
+- [x] AC6 — Given `skills/prototype/SKILL.md` after the change, when its level-2 section is read, then the `render()` bullet tells the builder to give focus-holding controls a stable `data-key` and to open layers through `state.layer`. The configuration table and level-3 section are unchanged by this slice.
 
 ## Notes & decisions
 
@@ -157,3 +158,31 @@ FR4 is the `data-key` markup and one sentence in the level-2 `render()` bullet; 
 - Suite: `tools/run-suite` at 46a4a9e in a clean worktree, 61 files, 0 red, this one run and not skipped.
 
 ## QA evidence
+
+### 2026-12-27, verify 9f4b — PASS
+
+Conventions: ../ai-building-conventions
+
+Commands: `tests/prototype-template-render.test.sh`: 36 passed, 0 failed, not skipped.
+`tools/run-suite` at 59a26a8 in a clean detached worktree: 61 files, 0 red, 6045 cases passed. No lint or typecheck is configured.
+`ac_digest` matches. The tree was clean at the first capture and at the last.
+
+Besides the shipped probe, which calls page functions and sends synthetic key events, a one-off script
+drove the template in headless Chrome with real key input over the DevTools protocol. "Keys" below is it.
+
+| Row | How it was checked | Paths | Result |
+|---|---|---|---|
+| AC1 | Probe, and keys: Enter on "Mark Active" leaves focus on `act`, status `active`. Red with the restore removed (*saw BODY*) and with the button's `data-key` removed | `skills/prototype/assets/prototype-template.html`, `tests/prototype-template-render.test.sh` | pass |
+| AC2 | Probe, and keys: `none` after a re-render, `fade` and the `h1` after `navTo`. Red under: always animating; never animating; the CSS on bare `.view`; `h1` focus dropped | same | pass |
+| AC3 | Probe, and keys: three Enters on "+" give 1, 2, 3 higher, focus on `count-up`, animation `none` each time and `slidein` on the open. Red under: animation replayed; never played; the step doing nothing; focus lost in the layer | same | pass |
+| AC4 | Probe, and keys: Tab goes close, count-down, count-up, done, close, and Shift+Tab the reverse; Escape closes and focus is on `adjust`. Red under: no wrap; no Escape; opener not restored | same | pass |
+| AC5 | Passes as built with checks named for AC1–AC4; reds with the restore removed (30 passed, 6 failed); `CHROME=/nonexistent` prints `SKIP` and `0 passed, 0 failed, 1 skipped` | `tests/prototype-template-render.test.sh` | pass |
+| AC6 | The `render()` bullet says both. The slice's diff of the file is that one line, so the configuration table and level-3 section are unchanged | `skills/prototype/SKILL.md` | pass |
+
+Mutations: 14 of 14 red, between two green controls, on copies through `TEMPLATE=`. The outcome declares
+no NFR table, so **a UI change arrived with no Accessibility row**. Checked against
+`accessibility-conventions.md` anyway: focus enters, is trapped and returns; the layer has a dialog role,
+`aria-modal` and a label from its heading; its icon buttons are named; reduced motion is respected.
+Contrast, dark theme, phone widths, a screen reader and Safari were **not** checked. The list rows and
+breadcrumb still cannot be reached by keyboard: a defect from before this slice, outside its FRs, and
+already parked in `.tickets/FINDINGS.md`.

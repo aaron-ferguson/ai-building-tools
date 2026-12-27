@@ -3,7 +3,7 @@ id: "0238"
 title: Make prototype levels 2 and 3 work inside a consuming project
 type: chore
 next:
-status: active
+status: done
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -21,6 +21,7 @@ claimed_by:
 claimed_at:
 touches:
 slice:
+closed: 2026-12-27
 ---
 
 ## Problem
@@ -52,7 +53,7 @@ opens (quantum-catan `prototypes/turn-loop/index.html`, `render`/`restoreFocus`)
 one develop session's work (`product-definition-conventions.md` → "Slice Vertically and Thinly").
 
 - [x] S1 — 0250 — decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3
-- [ ] S2 — 0251 — the level-2 template keeps focus and plays enter animations once (0208)
+- [x] S2 — 0251 — the level-2 template keeps focus and plays enter animations once (0208)
 
 
 ## Notes & decisions
