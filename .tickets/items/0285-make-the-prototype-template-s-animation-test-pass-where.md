@@ -94,3 +94,27 @@ Steps: write an executable wrapper that runs `google-chrome --no-sandbox --force
 - 2026-12-27 — queue: AC4 is removed. It proved the fix with a CI run started by hand, and the user does
   not want CI run by hand. AC1 covers the same case locally by forcing the preference; the Windows job
   itself is read at the next push that runs CI, and a red there reopens this ticket.
+- 2026-12-27 — develop: built in `575eafff` (and a comment rewrap after it), only in
+  `tests/prototype-template-render.test.sh`. The probe reads `matchMedia`, prints `the browser reports
+  motion is allowed|reduced`, and expects the enter animation or none to match. Where motion is allowed
+  it loads the page again with `--force-prefers-reduced-motion`, and fails if that flag had no effect.
+- 2026-12-27 — develop: every line below was run on Linux, none reasoned. The mutations were made in
+  scratch copies of the test and the template, run by path with `TEMPLATE=`, so the checkout stayed whole.
+
+  | AC clause | Run | Result |
+  |---|---|---|
+  | AC1, before the change | wrapper forcing reduced motion | the four cases red, 32 passed |
+  | AC1 | the same wrapper | 36 passed, one load, output says `reduced` |
+  | AC1, mutation | the test ignores the preference, same wrapper | the four cases red |
+  | AC2 "passes with both preferences checked" | default browser | 72 passed, output says `allowed` then `reduced` |
+  | AC2 template without its `*` reduced-motion rule | default browser | four red, all in the second load |
+  | AC2 "Red if FR3's second load is dropped" | second load removed, same template | wrongly green, so that load is what catches it |
+  | AC3 no enter animation | default browser | the four cases red in the first load |
+  | AC3 "whatever the preference" | the test accepts `none` always, same template | wrongly green, so the preference check is what catches it |
+  | FR3 | the forcing flag removed from the second load | red: `forcing reduced motion had no effect` |
+
+- 2026-12-27 — develop: for AC3's four reds the copy must lose two animations, `.view.entering` and
+  `.modal-backdrop.entering .modal-box`. The fourth case is the layer's, so a copy stripped of the view
+  animation alone gives three.
+- 2026-12-27 — develop: `tools/run-suite` gave 61 files, 0 red, 6081 cases. Not covered here: the
+  Windows runner itself, which is read at the next push that runs CI.
