@@ -1,6 +1,6 @@
 ---
 id: "0284"
-title: Run CI on the work branch and refuse a release until Linux and Windows pass
+title: Move main only to a commit CI has already passed
 type: feature
 next: develop
 status: ready
@@ -15,121 +15,126 @@ blocked_by: []
 relates: ["0084", "0114", "0221"]
 expects:
   - tools/release
+  - .githooks/pre-push
+  - .github/workflows/tests.yml
   - tests/release.test.sh
+  - tests/main-push-gate.test.sh
   - CLAUDE.md
   - README.md
-  - .github/workflows/tests.yml
 claimed_by:
 claimed_at:
 touches:
 slice:
-ac_digest: AC1=1c066937 AC2=132093f3 AC3=5117078c AC4=223e9d43 AC5=3ad2911c AC6=ca79a58f AC7=ec17480a AC8=2f553eba
+ac_digest: AC1=3b537a84 AC2=002e7ffc AC3=5117078c AC4=793082aa AC5=27f747ae AC6=32bdf4a3 AC7=ee39de9a AC8=82ebce63 AC9=cb7008f7 AC10=ca410593
 ---
 
 ## Problem
 
 A release reaches other machines before Windows or macOS has been tested. `.github/workflows/tests.yml`
-runs on a push to `main`, a pull request or a manual start, and in this repo the push to `main` is the
-release. `tools/release` runs the suite on the releasing machine only, pushes, and installs at once.
+runs once `main` has moved, and in this repo moving `main` is the release. The same suite runs twice on
+the releasing machine first, once in `tools/release` and once in `.githooks/pre-push`, and then a third
+time in CI, which is the only run that covers three platforms and the only one nothing waits for.
 
-Seen on 0.9.70 (2026-12-27): pushed as `cb2fe5eb` and installed after Linux passed, with all three CI
-jobs still queued or running. The user asked "Why do we release and install before the OS CI run is
-done?" and, told there was no good reason, asked for this ticket.
-
-A platform red found that way is already released: its fix needs a second release, and a machine that
-updates in between runs the broken version. Commits that went red on one platform only have reached
-`main` before: CI run 51977480905 failed on macOS after its push.
+Seen on 0.9.70 (2026-12-27): `cb2fe5eb` was pushed and installed while all three CI jobs were queued or
+running, and its Windows job then failed (run 52117690520). The user: "I don't want to run the ci job
+manually or early, I just want us to not finalize the push to main until the checks are done. Running
+the same tests manually then again in ci isn't helpful."
 
 ## Functional requirements
 
-- FR1 — When a run will push, `tools/release` requires a CI result for the exact commit at `HEAD`
-  before it writes anything: before the version bump, the bump commit and the push. The result comes
-  from a run of `tests.yml` whose `head_sha` is that commit, whatever event started it.
-- FR2 — A run already completed or in progress for that commit is used rather than a second one
-  started. Where there is none, the tool starts one with `workflow_dispatch` on a branch of `origin`,
-  other than the release branch, whose tip is that commit. Where no such branch exists it refuses and
-  prints the `git push` command that would create one. It pushes no branch itself.
-- FR3 — The verdict is per job, never the run's own conclusion, which reads `failure` when macOS was
-  only waived. Linux and Windows must each conclude `success`. macOS must conclude `success`, or
-  be waived: conclusion `cancelled` with an annotation holding "not acquired by Runner". Anything else
-  refuses, including a macOS job cancelled for another reason and an expected job that is missing. The
-  refusal names each job that did not pass, its conclusion and the run's URL.
-- FR4 — While it waits, it prints the run's URL once and a line when a job finishes. The wait has a
-  limit, 90 minutes by default; past it the tool refuses and says that running it again picks up the
-  same CI run. The poll interval and the limit can be set by the caller, so no test has to sleep.
-- FR5 — After the wait and before the bump, it fetches again and refuses if the checkout is behind the
-  release branch, or if `HEAD` is no longer the commit CI tested.
-- FR6 — `tools/release ci` does FR1 to FR4 alone. It bumps, commits, pushes and installs nothing, so a
-  session can start CI early and the release then finds the result waiting.
-- FR7 — GitHub is read and written only through `gh api` (REST). A missing `gh`, a refused call or an
-  unreadable answer refuses the release and says which call failed. It is never read as a pass.
-- FR8 — A checkout that ships no `.github/workflows/tests.yml` has no CI to wait for: the tool says so
-  and carries on, as it already does for a checkout without the pre-push hook.
-- FR9 — `CLAUDE.md`'s release paragraph and its *Portability traps* section, and the header of
-  `tools/release`, say that CI on the work branch comes before the push, and that the run on `main` is
-  still read afterwards because the bump commit is new.
+- FR1 — `main` moves only to a commit whose CI run has passed. `tools/release` makes the release commit,
+  version bump included, pushes that commit to a temporary `candidate/<short sha of HEAD>` branch, waits
+  for CI on it, and then fast-forwards `main` to the same commit. The commit released is the commit
+  tested.
+- FR2 — The candidate push is what starts CI: `tests.yml` runs on a push to `candidate/**` and no longer
+  on a push to `main`. `pull_request` stays. Nobody starts a run by hand, and nothing dispatches one.
+- FR3 — The suite runs once per release, in CI. `tools/release` no longer runs it locally.
+  `.githooks/pre-push` asks GitHub whether the commit going to `main` has a passing run: it lets that
+  commit through without running the suite, and refuses any other, naming `tools/release push`.
+- FR4 — The verdict is per job, never the run's own conclusion, which reads `failure` when macOS was only
+  waived. Linux and Windows must each conclude `success`. macOS must conclude `success`, or be waived:
+  conclusion `cancelled` with an annotation holding "not acquired by Runner". Anything else refuses,
+  including a macOS job cancelled for another reason and an expected job that is missing. One piece of
+  code decides this, and both `tools/release` and the hook use it.
+- FR5 — Until CI passes, the checkout is as it was: the release commit is made away from the working tree
+  and the local branch moves only when `main` does. On a red it names each job that did not pass, its
+  conclusion and the run's URL.
+- FR6 — While it waits it prints the run's URL once and a line as each job finishes. The wait has a
+  limit, 90 minutes by default. A run that was stopped, or reached the limit, is continued by the same
+  command: it finds the candidate branch for `HEAD` and reads that CI run rather than starting another.
+  The poll interval and the limit can be set by the caller, so no test has to sleep.
+- FR7 — If the remote's `main` moved during the wait, it refuses and says so; it resolves nothing.
+- FR8 — The candidate branch is deleted once its verdict is read, pass or fail. A deletion the remote
+  refuses is reported and does not change the result.
+- FR9 — `tools/release push` moves `main` the same way for work that is not a release: no version bump
+  and no install. Its authorisation is the one a release asks for.
+- FR10 — GitHub is read only through `gh api` (REST). A missing `gh`, a refused call or an unreadable
+  answer refuses and says which call failed. It is never read as a pass.
+- FR11 — A checkout that ships no `.github/workflows/tests.yml` has no CI to wait for: `tools/release`
+  says so and runs the suite locally, as it does today.
+- FR12 — `CLAUDE.md` (the release paragraph, *Tests*, *Portability traps*, and *One branch per session*),
+  `README.md`, and the headers of `tools/release` and `.githooks/pre-push` describe this order, and no
+  longer say to read a CI run on `main` after the push.
 
 ## Non-functional requirements
 
 | Dimension | Requirement for this item | How it would red | Convention |
 |---|---|---|---|
-| Security | A failed `gh` call's response body is not printed, only the call and its HTTP status, since an error body can carry a credential | a stub `gh` whose error body holds a token-shaped string; the case greps the tool's output for that shape | `security-conventions.md` |
-| CI/CD | The macOS waiver matches the one cause the user accepted and no other | AC3's case with a `cancelled` macOS job and a different annotation passes the release | `cicd-conventions.md` |
-| Documentation | `CLAUDE.md` and the `tools/release` header state the order the code runs | prose only — no artifact yet | `documentation-conventions.md` |
+| Security | A failed `gh` call's response body is not printed, only the call and its HTTP status, since an error body can carry a credential | a stub `gh` whose error body holds a token-shaped string; the case greps the output for that shape | `security-conventions.md` |
+| CI/CD | The macOS waiver matches the one cause the user accepted and no other | AC3's case with a `cancelled` macOS job and a different annotation releases | `cicd-conventions.md` |
+| Documentation | The text FR12 names states the order the code runs | prose only — no artifact yet | `documentation-conventions.md` |
 
 ## Acceptance criteria
 
-Every criterion but AC8 runs against the fixture checkout and bare remote in `tests/release.test.sh`,
-with a stub `gh` on `PATH`.
+Every criterion runs against fixture checkouts and bare remotes, with a stub `gh` on `PATH`.
 
-- [ ] AC1 — Given a bump is due and the run for `HEAD` has Linux and Windows `success` and macOS
-  `success`, when `tools/release --bump --yes` runs, then it bumps and pushes. Given the same run with
-  Windows `failure`, then it exits non-zero, names the Windows job and the run's URL, `HEAD` and
-  `plugin.json` are unchanged, and the remote's `main` has not moved. Red if the check is removed or
-  placed after the bump.
-- [ ] AC2 — Given a run for `HEAD` already exists, then no dispatch call is made. Given none exists and
-  a branch of `origin` other than `main` has `HEAD` as its tip, then exactly one dispatch is made and it
-  names that branch. Given neither, then it refuses, prints a `git push` command, and makes no dispatch.
-  Red if the lookup by commit is dropped, or if a run for another commit is accepted.
+- [ ] AC1 — Given a bump is due and CI passes on the candidate, when `tools/release --bump --yes` runs,
+  then the remote's `main` ends at the very commit that was pushed to the candidate branch, with the bump
+  in it, and the candidate branch is gone. Red if `main` is given a commit made after the CI run.
+- [ ] AC2 — Given the candidate's Windows job concludes `failure`, then it exits non-zero, names that job
+  and the run's URL, the remote's `main`, the local `HEAD`, `plugin.json` and the install record are
+  unchanged, and the candidate branch is gone. Red if `main` is pushed before the verdict is read.
 - [ ] AC3 — Given Linux and Windows `success`, the run's own conclusion `failure`, and macOS `cancelled`
   with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts",
   then the release goes ahead and prints that macOS was waived. Given macOS `failure`, or `cancelled`
   with any other annotation, or no macOS job in the run, then it refuses. Red if the run's own
   conclusion decides, or if every cancelled macOS job is waived.
-- [ ] AC4 — Given a run still in progress when the wait limit is reached, then it refuses, changes
-  nothing, and gives the run's URL; given the same command again once that run has passed, then it
-  releases with no dispatch. Red if a timeout is read as a pass, or a re-run starts a second CI run.
-- [ ] AC5 — Given another commit reaches the remote's `main` during the wait, or `HEAD` moves during it,
-  then it refuses before the bump and changes nothing. Red if the second fetch or the `HEAD`
-  comparison is removed.
-- [ ] AC6 — Given `tools/release ci` and a passing run, then it exits 0, and `HEAD`, `plugin.json`, the
-  remote's `main` and the install record are unchanged; given a failing run, then it exits non-zero.
-  Red if it falls through into the release chain.
-- [ ] AC7 — Given `gh` is absent, or a `gh api` call fails, or returns something that is not the JSON
-  expected, then the release refuses naming the failed call and nothing is bumped. Given a checkout
-  with no `tests.yml`, then it says there is no CI to wait for and releases. Red if any of the first
-  three is treated as the last.
-- [ ] AC8 — Given this repo's work branch is pushed and no CI run exists for its tip, when
-  `tools/release ci` runs against the real GitHub, then a run for that commit starts and the tool's
-  verdict agrees with the three jobs' conclusions as `gh api` lists them. Red if the dispatch or the
-  job reading works only against the stub.
+- [ ] AC4 — Given a fixture whose test file records each time it runs, when a release completes with CI
+  passing, then that file has not run on the releasing machine. Given the same fixture with no
+  `tests.yml`, then it has run. Red if step 6 or the hook still runs the suite.
+- [ ] AC5 — Given a direct `git push` to `main` of a commit with no passing CI run, then the hook refuses,
+  names `tools/release push`, and `main` has not moved; given a commit with a passing run, then the push
+  goes through. Given a push to any other branch, then the hook makes no `gh` call. Red if the hook
+  treats "no run found" as a pass.
+- [ ] AC6 — Given the wait limit is reached while CI is still running, then it refuses, leaves the
+  checkout unchanged and gives the run's URL; given the same command again once that run has passed,
+  then it releases, having pushed no second candidate commit. Red if a timeout is read as a pass, or a
+  re-run starts another CI run.
+- [ ] AC7 — Given another commit reaches the remote's `main` during the wait, then it refuses and neither
+  `main` nor the checkout changes. Red if the second fetch is removed.
+- [ ] AC8 — Given `tools/release push` and a passing run, then `main` moves to `HEAD` with `plugin.json`
+  and the install record unchanged. Red if it bumps or installs.
+- [ ] AC9 — Given `gh` is absent, or a `gh api` call fails, or returns something that is not the JSON
+  expected, then both `tools/release` and the hook refuse, naming the failed call, and `main` has not
+  moved. Red if any of the three is read as a pass.
+- [ ] AC10 — Given `.github/workflows/tests.yml` is parsed, then its push trigger names `candidate/**` and
+  not `main`. Red if the `main` trigger is put back, which would run the same tests again.
 
 ## QA plan
 
-- **Why that level:** a shell script driven end to end against a fixture repo; the project has no
-  runner above `unit`.
-- **Specific checks:** `tests/release.test.sh`, then the whole suite with `tools/run-suite`. AC8 is one
-  real CI run on the work branch, about 25 to 60 minutes; start it in the background. It pushes nothing
-  to `main`.
+- **Why that level:** shell scripts driven end to end against fixture repos; the project has no runner
+  above `unit`.
+- **Specific checks:** `tests/release.test.sh`, `tests/main-push-gate.test.sh`, then the whole suite with
+  `tools/run-suite`. The first real run against GitHub is the next release, and a fault there refuses
+  rather than releases: `main` moves only on a verdict that was read.
 
 ## Out of scope
 
-- A flag that skips the check. An urgent fix waits for CI like any other release unless the user
-  decides otherwise.
-- Testing the bump commit itself on three platforms before the push. It adds only `plugin.json`,
-  `CHANGELOG.md` and `skills/queue/superseded-scripts.txt`; the pre-push hook tests it on the releasing
-  machine, and CI on `main` tests it afterwards.
+- A flag that skips the check. An urgent fix waits for CI like any other push to `main`.
+- Running CI on work branches. They stay fast, and are tested when they become a candidate.
 - Making Windows CI faster.
+- The suite runs `develop` and `verify` make while building a ticket. They check a change before it is
+  offered for release, and are not part of the push.
 - The same check in projects that use this plugin: `tools/release` releases this repo only.
 
 ## Notes & decisions
@@ -146,3 +151,12 @@ with a stub `gh` on `PATH`.
   Manual starts on a work branch have worked: five on 2026-12-26.
 - 2026-12-27 — queue: starting CI before the local suite and judging it after saves the suite's few
   minutes. Left to `develop`; both have to pass before the bump either way.
+- 2026-12-27 — queue: **re-specified on the user's correction, quoted in the Problem section.** The first
+  version started CI by hand or ahead of time on the work branch, kept the local suite and CI on `main`,
+  and left the bump commit untested. This one has CI start from the push itself, run once, on the commit
+  that is released. It replaces every earlier FR and AC, and the lines above on starting CI early.
+- 2026-12-27 — queue: the hook refuses rather than running the suite where a commit has no passing run,
+  because the user's rule is about the push to `main`, not only about releases. `tools/release push`
+  exists so a push that is not a release has a way through.
+- 2026-12-27 — queue: supersedes 0221's hook, which ran the suite on the pushed commit, and `CLAUDE.md`'s
+  "read the CI run on `main` after every push". The waiver rule (the user, 2026-12-26) is unchanged.
