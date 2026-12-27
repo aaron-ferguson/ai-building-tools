@@ -23,7 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0283 | Make room in queue, prototype and design, then land eight lessons a using project confirmed | verify | ready |  |
+| 0283 | Make room in queue, prototype and design, then land eight lessons a using project confirmed | verify | in-progress |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | verify | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | verify | ready |  |
 
