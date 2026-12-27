@@ -3,7 +3,7 @@ id: "0264"
 title: Decide whether conventions resolution gains a rung for a named working directory
 type: feature
 next: design
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -15,8 +15,8 @@ blocked_by: []
 relates: []
 expects:
   - references/CONVENTIONS.md
-claimed_by:
-claimed_at:
+claimed_by: "d64c"
+claimed_at: 2026-12-27T04:55:25Z
 touches:
 slice:
 ac_digest: AC1=9606f56b
