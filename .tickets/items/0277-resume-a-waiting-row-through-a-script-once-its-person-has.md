@@ -2,8 +2,8 @@
 id: "0277"
 title: Resume a waiting row through a script once its person has answered
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -20,11 +20,12 @@ expects:
   - .tickets/reopen
   - tests/claim.test.sh
   - tests/reopen.test.sh
-claimed_by: "ddd8"
-claimed_at: 2026-12-27T05:07:44Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=e8c5c1db AC2=189e6703 AC3=94b83402 AC4=ebf32096
+closed: 2026-12-27
 ---
 
 ## Problem
@@ -61,10 +62,10 @@ above add queue and design as resuming stages, and a resume that lands somewhere
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture backlog with a `waiting` row whose item holds `## Waiting on`, when `./reopen <id> --resume --answer "<text>"` runs, then the row and item read `ready`, the dated answer is under `## Waiting on`, exactly one commit was made, and no lock remains. Asserted in `tests/reopen.test.sh`; red today, since `--answer` is not an argument.
-- [ ] AC2 — Given that row before it is resumed, when `./claim <id>` runs, then it exits non-zero, changes nothing, and its stderr contains `./reopen <id> --resume` with the row's own id; given an `in-progress` row, the refusal does not contain `--resume`. Asserted in `tests/claim.test.sh`; red under deleting the added line, and under printing it for every status.
-- [ ] AC3 — Given a `waiting` item whose `blocked_by:` names an open ticket, when it is resumed, then the row and item read `blocked` and `./next --drift` reports nothing for that row; given the named ticket is done, both read `ready`. Asserted in `tests/reopen.test.sh`; the first half is red today, where the row lands `ready` and `--drift` reports it.
-- [ ] AC4 — Given an empty `--answer`, or an item with no `## Waiting on`, when the resume runs with `--answer`, then it exits non-zero with the item and `QUEUE.md` byte-identical and no lock left. Asserted in `tests/reopen.test.sh`; red under dropping either check.
+- [x] AC1 — Given a fixture backlog with a `waiting` row whose item holds `## Waiting on`, when `./reopen <id> --resume --answer "<text>"` runs, then the row and item read `ready`, the dated answer is under `## Waiting on`, exactly one commit was made, and no lock remains. Asserted in `tests/reopen.test.sh`; red today, since `--answer` is not an argument.
+- [x] AC2 — Given that row before it is resumed, when `./claim <id>` runs, then it exits non-zero, changes nothing, and its stderr contains `./reopen <id> --resume` with the row's own id; given an `in-progress` row, the refusal does not contain `--resume`. Asserted in `tests/claim.test.sh`; red under deleting the added line, and under printing it for every status.
+- [x] AC3 — Given a `waiting` item whose `blocked_by:` names an open ticket, when it is resumed, then the row and item read `blocked` and `./next --drift` reports nothing for that row; given the named ticket is done, both read `ready`. Asserted in `tests/reopen.test.sh`; the first half is red today, where the row lands `ready` and `--drift` reports it.
+- [x] AC4 — Given an empty `--answer`, or an item with no `## Waiting on`, when the resume runs with `--answer`, then it exits non-zero with the item and `QUEUE.md` byte-identical and no lock left. Asserted in `tests/reopen.test.sh`; red under dropping either check.
 
 ## QA plan
 
@@ -78,6 +79,46 @@ above add queue and design as resuming stages, and a resume that lands somewhere
 - Checking that a person really answered. The scripts cannot know, and `--answer` records what the
   session was told.
 - Skill prose: FR1 puts the command where a session meets the refusal.
+
+## QA evidence
+
+**PASS** — 2026-12-27, verify (ddd8), code at `bf9497a4` (built in `cf2ea3c4`, `9bc2a49c`).
+
+Conventions: ../ai-building-conventions
+
+- Command run: `tools/run-suite` (`commands.unit_by_file`, every `tests/*.test.sh` without the
+  fail-fast): `59 files, 0 red, 5950 cases passed`. No lint or typecheck is configured.
+- `./next --ac-digest 0277 --check`: `0277: ac_digest matches`.
+- Tree clean before the suite and after the last check, so not advisory.
+- The repo copy is what was verified. `.tickets/claim` and `.tickets/reopen` are byte-identical to it.
+- Mutations ran in separate copies of `HEAD`, on `skills/queue/templates/{claim,reopen}`, the copies the
+  tests run. Controls: claim `300 passed, 0 failed`, reopen `165 passed, 0 failed`.
+
+| Row | Clause | How it was checked | Result |
+|---|---|---|---|
+| AC1 | row and item read `ready` | `tests/reopen.test.sh`; a done blocker counted as open reds the `ready` landing | pass |
+| AC1 | dated answer, under `## Waiting on` | answer dropped; date dropped; section end ignored: each red | pass |
+| AC1 | exactly one commit | an extra commit added: red | pass |
+| AC1 | no lock remains | release dropped on the success path: red | pass |
+| AC2 | exits non-zero | refusal made to exit 0: red | pass |
+| AC2 | changes nothing | `HEAD` and tree compared before and after | pass |
+| AC2 | names `./reopen <id> --resume` with the row's own id | line deleted: red; literal `<id>` printed: red | pass |
+| AC2 | an `in-progress` refusal has no `--resume` | printed for every status: red | pass |
+| AC3 | open blocker: row and item `blocked`, no drift | always `ready`; row only; item only: each red | pass |
+| AC3 | done blocker: both `ready` | done counted as open: red | pass |
+| AC4 | empty `--answer` refused, nothing changed | check removed: red | pass |
+| AC4 | no `## Waiting on` refused, nothing changed | check removed: red | pass |
+| AC4 | no lock left | release dropped on the refusal path: red | pass |
+| FR4 | installed copies re-copied | `cmp` of all nine script pairs | pass |
+
+- Also run by hand, in a throwaway repo with the template's own brief heading: a waiting slice with an
+  open blocker, resumed to `design` with an answer holding a backslash, `&`, quotes and `$`. The answer
+  was kept literally, the epic's row read `design | blocked`, and `--drift` was clean.
+- **The choice left to judge: accepted.** On a `blocked` landing the section becomes `## Answered brief`.
+  Keeping the heading reds "the person is not asked twice", since `close` reads `## Waiting on` as an
+  open question (0271). The answer stays with its question, and no AC says otherwise.
+- The item has no NFR table; no log, egress, auth or UI surface changed. `CONVENTIONS_CORE.md` read
+  against the diff: nothing to report.
 
 ## Notes & decisions
 

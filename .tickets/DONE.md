@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0277 | Resume a waiting row through a script once its person has answered | feature | unit | 2026-12-27 | [items/0277-resume-a-waiting-row-through-a-script-once-its-person-has.md](items/0277-resume-a-waiting-row-through-a-script-once-its-person-has.md) |
 | 0250 | decide whether a ticket-pinned path in the current repo stands in for `prototype.root` at level 3 | chore | verify | 2026-12-26 | [items/0250-decide-whether-a-ticket-pinned-path-in-the-current-repo.md](items/0250-decide-whether-a-ticket-pinned-path-in-the-current-repo.md) |
 | 0279 | Decide where ./park --repo commits when the tools checkout sits on a main only a release may push | bug | unit | 2026-12-26 | [items/0279-decide-where-park-repo-commits-when-the-tools-checkout-sits.md](items/0279-decide-where-park-repo-commits-when-the-tools-checkout-sits.md) |
 | 0281 | Refuse a develop to verify hand-off that names no slice on a ticket with its own Progress | bug | unit | 2026-12-26 | [items/0281-refuse-a-develop-to-verify-hand-off-that-names-no-slice-on-a.md](items/0281-refuse-a-develop-to-verify-hand-off-that-names-no-slice-on-a.md) |

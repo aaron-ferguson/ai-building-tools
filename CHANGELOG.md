@@ -14,6 +14,8 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- A `waiting` row whose person has answered is resumed in one command that also records the answer: `./reopen <id> --resume [<stage>] --answer "<text>"`. `./claim` names that command when it refuses a waiting row. A resumed row whose `blocked_by:` is still open now lands `blocked` instead of `ready`, with its brief renamed `## Answered brief` so the person is not asked again (0277).
+
 ## 0.9.69 — 2026-12-27
 
 - `./handoff <id> <token> verify` now refuses on a ticket with its own open `## Progress` slices unless `--slice S<n>` says where the leg ended. It lists the slices the leg could end at and the command to run, where before `./close` refused the ticket a stage later, after a green verify (0281).
