@@ -23,7 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0238 | Make prototype levels 2 and 3 work inside a consuming project | verify | ready |  |
+| 0238 | Make prototype levels 2 and 3 work inside a consuming project | verify | in-progress |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | verify | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
