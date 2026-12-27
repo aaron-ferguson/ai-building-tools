@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0264 | Decide whether conventions resolution gains a rung for a named working directory | feature | verify | 2026-12-27 | [items/0264-decide-whether-conventions-resolution-gains-a-rung-for-a.md](items/0264-decide-whether-conventions-resolution-gains-a-rung-for-a.md) |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | chore | verify | 2026-12-27 | [items/0238-decide-whether-a-pinned-path-stands-in-for-prototype-root.md](items/0238-decide-whether-a-pinned-path-stands-in-for-prototype-root.md) |
 | 0251 | the level-2 template keeps focus and plays enter animations once (0208) | chore | verify | 2026-12-27 | [items/0251-the-level-2-template-keeps-focus-and-plays-enter-animations.md](items/0251-the-level-2-template-keeps-focus-and-plays-enter-animations.md) |
 | 0283 | Make room in queue, prototype and design, then land eight lessons a using project confirmed | chore | verify | 2026-12-27 | [items/0283-make-room-in-queue-prototype-and-design-then-land-eight.md](items/0283-make-room-in-queue-prototype-and-design-then-land-eight.md) |

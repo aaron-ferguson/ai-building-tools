@@ -2,8 +2,8 @@
 id: "0264"
 title: Decide whether conventions resolution gains a rung for a named working directory
 type: feature
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,11 +17,12 @@ expects:
   - references/CONVENTIONS.md
   - skills/queue/templates/config.yml
   - skills/queue/SKILL.md
-claimed_by: "c9fb"
-claimed_at: 2026-12-27T05:43:56Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=08bb8df3 AC2=3504a326 AC3=eadd8d8c AC4=3840f19e
+closed: 2026-12-27
 ---
 
 ## Problem
@@ -61,10 +62,10 @@ working directory) resolved at rung 1, so the gap is unreproduced here.
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given `references/CONVENTIONS.md` after the change, when *Resolution order* is read, then rung 1 accepts a list tried in order, says what the session prints, and separates a candidate missing on this machine from a list where none resolves; and rung 3 still forbids guessing a path or searching for one. Red if a named working directory the project did not declare would resolve.
-- [ ] AC2 — Given a scratch project whose `conventions.path` lists `../../ai-building-conventions` then `../ai-building-conventions`, placed where only the second holds `CONVENTIONS_CORE.md`, when the verify pass follows the reference literally, then it resolves the second and prints `conventions: candidate 2 of 2, ../ai-building-conventions`; given the list with neither resolving and no `CLAUDE.md` import, then it reports the broken setting and stops. The pass records both outcomes. Red if the text leaves either step to judgement.
-- [ ] AC3 — Given `skills/queue/templates/config.yml`, when it is parsed as YAML as shipped, and again with its commented list example uncommented in place of the single value, then both parse, the first giving a string and the second a list of two. Red if the example is not valid in place.
-- [ ] AC4 — Given `skills/queue/SKILL.md` Step 0 after the change, when it is read against a `config.yml` holding a list, then it leaves the list unchanged. Red if it still says only to record the path.
+- [x] AC1 — Given `references/CONVENTIONS.md` after the change, when *Resolution order* is read, then rung 1 accepts a list tried in order, says what the session prints, and separates a candidate missing on this machine from a list where none resolves; and rung 3 still forbids guessing a path or searching for one. Red if a named working directory the project did not declare would resolve.
+- [x] AC2 — Given a scratch project whose `conventions.path` lists `../../ai-building-conventions` then `../ai-building-conventions`, placed where only the second holds `CONVENTIONS_CORE.md`, when the verify pass follows the reference literally, then it resolves the second and prints `conventions: candidate 2 of 2, ../ai-building-conventions`; given the list with neither resolving and no `CLAUDE.md` import, then it reports the broken setting and stops. The pass records both outcomes. Red if the text leaves either step to judgement.
+- [x] AC3 — Given `skills/queue/templates/config.yml`, when it is parsed as YAML as shipped, and again with its commented list example uncommented in place of the single value, then both parse, the first giving a string and the second a list of two. Red if the example is not valid in place.
+- [x] AC4 — Given `skills/queue/SKILL.md` Step 0 after the change, when it is read against a `config.yml` holding a list, then it leaves the list unchanged. Red if it still says only to record the path.
 
 ## QA plan
 
@@ -127,3 +128,31 @@ Step 0.
 - AC2's layout, **run** in a scratch directory: the first candidate holds no `CONVENTIONS_CORE.md` and
   the second does. Following the reference to its printed line is the verify pass's to do.
 - Suite: `tools/run-suite` at fcb066a in a clean worktree, 61 files, 0 red.
+
+## QA evidence
+
+### 2026-12-27, verify c9fb — PASS
+
+Conventions: ../ai-building-conventions
+
+Commands: `tools/run-suite` at 59a26a8 in a clean detached worktree: 61 files, 0 red, 6045 cases passed. No lint or typecheck is
+configured. `ac_digest` matches. The tree was clean at the first capture and at the last.
+
+| Row | How it was checked | Paths | Result |
+|---|---|---|---|
+| AC1 | *Resolution order* read whole. Rung 1 takes a list in order and gives the line to print; the closing paragraph separates a candidate missing here (expected) from a list where none resolves (broken). Rung 3 still forbids guessing and searching, and says an undeclared clone is not resolved, a named working directory included | `references/CONVENTIONS.md` | pass |
+| AC2 | Followed literally in a scratch project, outcomes below | `references/CONVENTIONS.md`, a scratch directory, since removed | pass |
+| AC3 | Parsed with PyYAML: as shipped, `path` is a string; with the three commented lines uncommented in place of the single value, it is a list of two and every other key is unchanged | `skills/queue/templates/config.yml` | pass |
+| AC4 | Step 0 says an existing list "stays exactly as it is", never collapsed to the path that resolved | `skills/queue/SKILL.md` | pass |
+
+AC2's two walks. The list was `../../ai-building-conventions`, then `../ai-building-conventions`:
+
+1. Only the second held `CONVENTIONS_CORE.md`. Rung 1 rejects the first, takes the second, and the line
+   to print is `conventions: candidate 2 of 2, ../ai-building-conventions`.
+2. Neither held it, the project's `CLAUDE.md` had no import, and a clone under another name sat beside
+   the project. Rung 1 reports `conventions.path` as broken, naming both candidates; rung 2 finds
+   nothing; rung 3 stops with its message. The undeclared clone is not taken.
+
+Neither step needed a judgement the text does not make. **Limit:** I had read the ticket before following
+the reference, so this is not a reading by a session that did not know the answer. No script reads a list
+and no guard covers the prose, as the QA plan intends.
