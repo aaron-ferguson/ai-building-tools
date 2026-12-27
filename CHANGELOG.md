@@ -18,6 +18,10 @@ the release session, because only a whole-release view can say it.
 - `./park --repo` now refuses when the other checkout is behind its upstream, and says to park locally with the entry prefixed `[for <repo>]`; a park that lands there says how many commits are waiting for a push. `./next --findings` and `--drive` leave out, and name, a tools buffer in a checkout no retro could bring up to date, so it no longer holds the findings gate crossed, and `--findings` reports unpushed commits there (0279).
 - prototype level 3 now builds in place on a file the ticket pins in the current repo, with no `prototype:` block configured, and reports the path and branch it changed. A pinned path that does not exist yet still stops (0250).
 
+### Did not change
+
+- Who confirms a sprint's scope, a gated push or a release, and the backlog's file formats, are as they were. Prototype levels 1 and 2, and level 3 with a `prototype:` block configured, build as before. A `./park` into this repo's own buffer is unchanged. No existing backlog needs migrating; re-copy its scripts when queue or sprint's preflight says they differ.
+
 ## 0.9.68 — 2026-12-26
 
 No behaviour change — internal guards and records only.
