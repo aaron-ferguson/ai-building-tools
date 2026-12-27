@@ -104,3 +104,24 @@ Each is one or two sentences in the place named, stating the rule and the failur
   (*Fact-turning questions you still decide*, which *Never record the decision* contradicts for a mixed
   question). Lesson 1 goes to 0277 FR1. Edits the same file as 0251 in a different section. Routed
   `develop`: no decision left.
+- 2026-12-27 — develop eeb2: built in 0d55072. Where each lesson is:
+
+  | Lesson | Where it is |
+  |---|---|
+  | 1 | carried by 0277 FR1 (`done`): `./claim`'s refusal of a waiting row names the resume command. Nothing written here |
+  | 2 | queue Step 1, the sibling-consequences row, path (a) |
+  | 3 | queue Step 2, the paragraph *Check a QA plan's absence assertions* |
+  | 4 | queue, *Set `next` now*, its opening statement |
+  | 5 | prototype Level 2, *From a base product* |
+  | 6 | design Step 1, after *A brief answered in part* |
+  | 7 | design Step 3, the unattended paragraph |
+  | 8 | design Step 4, item 3 |
+
+  - **Sentences reworded so none contradicts a lesson (AC2):** queue's opening rule on where a ticket
+    leaves; *Those two exits … a third*, now that a new ticket can also enter at `verify`; *both
+    permitted exits*; and *Everything else routes to `develop`*, limited to work with something to build.
+    In design, *Never record the decision* is now *Never record an answer to what the brief asks*, so
+    the fact parts of a mixed question can be recorded, stamped in `ac_digest` included.
+  - Checked against the scripts: `capture` accepts a draft at `next: verify`; `--restamp` stamps and
+    commits an unclaimed item; `handoff`'s *touched but undeclared* line is a note and never a refusal.
+  - Suite: `tools/run-suite` at 0d55072 in a clean worktree, 60 files, 0 red. No size cap was raised.
