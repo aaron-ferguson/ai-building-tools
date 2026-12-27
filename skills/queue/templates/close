@@ -418,7 +418,14 @@ mkdir "$LOCK" 2>/dev/null || {
 }
 printf 'close %s by %s\n%s\n' "$ID" "$TOKEN" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$LOCK/held-by"
 # Release however we leave, so a failed close never strands the other window.
-trap 'rm -rf "$LOCK"' EXIT INT TERM
+trap 'rm -rf "$LOCK"' EXIT
+# A signal's trap only exits, and the EXIT trap does the releasing (0278). Dash runs no EXIT trap for
+# a signal nobody trapped, so `./claim | head -1` died of SIGPIPE holding the lock; and a trap that
+# released without exiting let the script go on writing to the backlog unlocked.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 141' PIPE
+trap 'exit 143' TERM
 
 # --- resolve the columns by name, under the lock ----------------------------------------------
 # copy-begin: header-of

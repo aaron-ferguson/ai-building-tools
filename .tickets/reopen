@@ -415,7 +415,14 @@ mkdir "$LOCK" 2>/dev/null || {
 printf 'reopen %s\n%s\n' "$ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$LOCK/held-by"
 # Release however we leave. Set only AFTER the mkdir succeeded: a lock this script did not create
 # is another session's, and removing it on the way out of a refusal is the worst thing it could do.
-trap 'rm -rf "$LOCK"' EXIT INT TERM
+trap 'rm -rf "$LOCK"' EXIT
+# A signal's trap only exits, and the EXIT trap does the releasing (0278). Dash runs no EXIT trap for
+# a signal nobody trapped, so `./claim | head -1` died of SIGPIPE holding the lock; and a trap that
+# released without exiting let the script go on writing to the backlog unlocked.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 141' PIPE
+trap 'exit 143' TERM
 
 # --- tables, by column name --------------------------------------------------------------------
 # copy-begin: header-of
@@ -639,7 +646,7 @@ if [ -n "$RESUME" ]; then
     exit 1
   }
   rs_item_tmp="$(mktemp)"; rs_queue_tmp="$(mktemp)"
-  trap 'rm -f "$rs_item_tmp" "$rs_queue_tmp"; rm -rf "$LOCK"' EXIT INT TERM
+  trap 'rm -f "$rs_item_tmp" "$rs_queue_tmp"; rm -rf "$LOCK"' EXIT
   # The answer goes in through the environment, not -v, which would read its backslashes as escapes.
   # Blank lines are held back while in the section, so the answer lands above the gap that ends it.
   RS_ANSWER="${ANSWER:+$(date -u +%Y-%m-%d): $ANSWER}" awk -v stage="$rs_stage" -v land="$rs_land" '
@@ -661,7 +668,7 @@ if [ -n "$RESUME" ]; then
   }
   mv "$rs_item_tmp" "$item"
   mv "$rs_queue_tmp" "$QUEUE"
-  trap 'rm -rf "$LOCK"' EXIT INT TERM
+  trap 'rm -rf "$LOCK"' EXIT
   git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
     echo "not a git repository ($DIR) — QUEUE.md and the item are edited but uncommitted" >&2
     exit 1
@@ -755,7 +762,7 @@ parent="$(fm_value "$item" parent)"
 item_tmp="$(mktemp)"
 queue_tmp="$(mktemp)"
 done_tmp="$(mktemp)"
-trap 'rm -f "$item_tmp" "$queue_tmp" "$done_tmp"; rm -rf "$LOCK"' EXIT INT TERM
+trap 'rm -f "$item_tmp" "$queue_tmp" "$done_tmp"; rm -rf "$LOCK"' EXIT
 
 note="- $TODAY — **Reopened to $NEW_STAGE** by \`./reopen\`: $REASON"
 # A develop self-close reopened goes to an independent verify, so its close_by: is raised with it
@@ -807,7 +814,7 @@ REOPEN_NOTE="$note" awk -v reset="$RESET_CLOSE_BY" -v stage="$NEW_STAGE" '
 # slice the row is its epic's: back at the bottom if the epic had closed, and showing its first open
 # child, with this slice read at the state just written (0243 FR15, FR21).
 epic_tmp="$(mktemp)"
-trap 'rm -f "$item_tmp" "$queue_tmp" "$done_tmp" "$epic_tmp"; rm -rf "$LOCK"' EXIT INT TERM
+trap 'rm -f "$item_tmp" "$queue_tmp" "$done_tmp" "$epic_tmp"; rm -rf "$LOCK"' EXIT
 ROW_NEXT=verify
 ROW_ID="$ID"
 if [ -n "$EPIC" ]; then
@@ -905,7 +912,7 @@ mv "$item_tmp" "$item"
 mv "$queue_tmp" "$QUEUE"
 mv "$done_tmp" "$DONE"
 [ -z "$EPIC" ] || mv "$epic_tmp" "$EPIC_ITEM"
-trap 'rm -rf "$LOCK"' EXIT INT TERM
+trap 'rm -rf "$LOCK"' EXIT
 
 REBLOCKED=""
 REBLOCKED_PATHS=""

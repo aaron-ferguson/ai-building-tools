@@ -850,7 +850,14 @@ cleanup() {
   [ -z "$TMPD" ] || rm -rf "$TMPD"
   rm -rf "$LOCK"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+# A signal's trap only exits, and the EXIT trap does the releasing (0278). Dash runs no EXIT trap for
+# a signal nobody trapped, so `./claim | head -1` died of SIGPIPE holding the lock; and a trap that
+# released without exiting let the script go on writing to the backlog unlocked.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 141' PIPE
+trap 'exit 143' TERM
 TMPD="$(mktemp -d)"
 
 # Writes `ac_digest: <value>` into $1's frontmatter in place of any it holds, before the closing ---.
