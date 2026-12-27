@@ -37,24 +37,25 @@ claimed_by: "b77e"
 claimed_at: 2026-12-27T04:56:17Z
 touches:
   - skills/queue/templates/claim
-  - skills/queue/templates/close
-  - skills/queue/templates/handoff
-  - skills/queue/templates/reopen
-  - skills/queue/templates/capture
-  - skills/queue/templates/drain
-  - skills/queue/templates/park
-  - skills/queue/templates/rank
-  - skills/queue/templates/withdraw
   - .tickets/claim
+  - skills/queue/templates/close
   - .tickets/close
+  - skills/queue/templates/handoff
   - .tickets/handoff
+  - skills/queue/templates/reopen
   - .tickets/reopen
+  - skills/queue/templates/capture
   - .tickets/capture
+  - skills/queue/templates/drain
   - .tickets/drain
+  - skills/queue/templates/park
   - .tickets/park
+  - skills/queue/templates/rank
   - .tickets/rank
+  - skills/queue/templates/withdraw
   - .tickets/withdraw
   - tests/lock-release.test.sh
+  - README.md
 slice:
 ac_digest: AC1=f8838296 AC2=5a1e3c77 AC3=60a7176f
 ---
