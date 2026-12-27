@@ -24,7 +24,6 @@ touches:
   - skills/queue/SKILL.md
   - skills/prototype/SKILL.md
   - skills/design/SKILL.md
-  - tests/skill-size.test.sh
 slice:
 ac_digest: AC1=be341c6d AC2=c382ab45
 ---
