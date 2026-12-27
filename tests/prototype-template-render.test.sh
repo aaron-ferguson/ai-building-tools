@@ -6,6 +6,10 @@
 # probe's own ok and FAIL lines. The probe drives the page's real functions and reads the live DOM, so
 # nothing here greps the template's text.
 #
+# The template turns its animations off for a person who asks for reduced motion, so what an enter
+# animation should do depends on the browser (0285). The probe reads the preference and says which it
+# found; where motion is allowed, the page is loaded again with reduced motion forced on.
+#
 # Usage:  tests/prototype-template-render.test.sh
 #   CHROME=<binary>    use this browser and look for no other
 #   TEMPLATE=<file>    probe this file instead of the shipped template, to try a broken copy
@@ -41,16 +45,16 @@ trap 'announce_abort rm -rf "$WORK"' EXIT
 ok()  { PASS=$((PASS+1)); printf '  ok   %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
 
-# dump <page> <output> — the page's DOM once its scripts have run. A browser that prints the DOM and
+# dump <page> <output> [<browser flag>...] — the page's DOM once its scripts have run. A browser that prints the DOM and
 # then does not exit is stopped, and one that never prints it is given up on after a minute.
 dump() {
-  python3 - "$BROWSER" "$1" "$2" "$WORK/profile" <<'PY'
+  python3 - "$BROWSER" "$WORK/profile" "$@" <<'PY'
 import pathlib, subprocess, sys, time
 
-browser, page, output, profile = sys.argv[1:5]
+browser, profile, page, output, *flags = sys.argv[1:]
 command = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
            "--disable-background-networking", "--disable-component-update",
-           "--user-data-dir=" + profile, "--dump-dom", pathlib.Path(page).resolve().as_uri()]
+           "--user-data-dir=" + profile, *flags, "--dump-dom", pathlib.Path(page).resolve().as_uri()]
 with open(output, "wb") as out:
     try:
         process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL)
@@ -109,6 +113,15 @@ cat > "$WORK/probe.html" <<'PROBE'
   const at = () => { const a = document.activeElement; return a.dataset.key || a.tagName; };
   const press = (key, shiftKey = false) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
   const animationOf = (node) => getComputedStyle(node).animationName;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  lines.push(`MOTION ${reduced ? 'reduced' : 'allowed'}`);
+  const checkEnters = (name, node, plays) => {
+    const saw = animationOf(node);
+    if (reduced) check(`${name}, held off by reduced motion`, saw === 'none', saw);
+    else check(name, plays(saw), saw);
+  };
+  const isFade = (animation) => animation === 'fade';
+  const isAny = (animation) => animation !== 'none';
   const view = () => main.querySelector('.view');
   const dialog = () => document.querySelector('[role="dialog"]');
   const openDetail = () => { navTo('list'); navTo('detail', { itemId: db.items[1].id }); };
@@ -117,7 +130,7 @@ cat > "$WORK/probe.html" <<'PROBE'
 
   section('first load', () => {
     check('FR2 the page loads without taking focus', at() === 'BODY', at());
-    check('FR2 the first view plays its enter animation', animationOf(view()) === 'fade', animationOf(view()));
+    checkEnters('FR2 the first view plays its enter animation', view(), isFade);
   });
 
   section('AC1', () => {
@@ -130,12 +143,12 @@ cat > "$WORK/probe.html" <<'PROBE'
 
   section('AC2', () => {
     openDetail();
-    check('AC2 a different view runs fade', animationOf(view()) === 'fade', animationOf(view()));
+    checkEnters('AC2 a different view runs fade', view(), isFade);
     check('AC2 focus is on the new view h1', document.activeElement === view().querySelector('h1'), at());
     render();
     check('AC2 a re-render of the same view carries no animation', animationOf(view()) === 'none', animationOf(view()));
     navTo('detail', { itemId: db.items[0].id });
-    check('AC2 another item is a different view', animationOf(view()) === 'fade', animationOf(view()));
+    checkEnters('AC2 another item is a different view', view(), isFade);
   });
 
   section('FR1', () => {
@@ -160,7 +173,7 @@ cat > "$WORK/probe.html" <<'PROBE'
 
   section('AC3', () => {
     openLayer();
-    check('AC3 the layer opens with its enter animation', animationOf(dialog()) !== 'none', animationOf(dialog()));
+    checkEnters('AC3 the layer opens with its enter animation', dialog(), isAny);
     check('AC3 focus moves to its first focusable control', document.activeElement === dialog().querySelector('button'), at());
     const start = count();
     keyed('count-up').focus();
@@ -215,18 +228,31 @@ awk -v probe="$WORK/probe.html" '
   /^<\/body>/ { while ((getline line < probe) > 0) print line }
   { print }
 ' "$TEMPLATE" > "$WORK/page.html"
-dump "$WORK/page.html" "$WORK/page.out" || true
-tr -d '\r' < "$WORK/page.out" | sed 's/.*PROBE-BEGIN/PROBE-BEGIN/' > "$WORK/lines"
 
-if grep -q '^PROBE-END' "$WORK/lines"; then
+# probe [<browser flag>...] — load the page, count its checks, and set MOTION to the preference the
+# browser reported: allowed, reduced, or empty when the probe did not finish.
+probe() {
+  MOTION=""
+  dump "$WORK/page.html" "$WORK/page.out" "$@" || true
+  tr -d '\r' < "$WORK/page.out" | sed 's/.*PROBE-BEGIN/PROBE-BEGIN/' > "$WORK/lines"
+  if ! grep -q '^PROBE-END' "$WORK/lines"; then
+    bad "the probe did not finish, so the template's own script failed or never ran"
+    return 0
+  fi
   while IFS= read -r line; do
     case "$line" in
-      "ok "*)   ok "${line#ok }" ;;
-      "FAIL "*) bad "${line#FAIL }" ;;
+      "MOTION "*) MOTION="${line#MOTION }"; printf 'the browser reports motion is %s\n' "$MOTION" ;;
+      "ok "*)     ok "${line#ok }" ;;
+      "FAIL "*)   bad "${line#FAIL }" ;;
     esac
   done < "$WORK/lines"
-else
-  bad "the probe did not finish, so the template's own script failed or never ran"
+}
+
+probe
+if [ "$MOTION" = allowed ]; then
+  printf '\nagain, with reduced motion forced on\n'
+  probe --force-prefers-reduced-motion
+  [ "$MOTION" != allowed ] || bad "forcing reduced motion had no effect, so that half was not checked"
 fi
 
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
