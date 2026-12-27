@@ -2,8 +2,8 @@
 id: "0277"
 title: Resume a waiting row through a script once its person has answered
 type: feature
-next: queue
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -15,14 +15,16 @@ blocked_by: []
 relates: ["0210"]
 expects:
   - skills/queue/templates/claim
+  - skills/queue/templates/reopen
+  - .tickets/claim
+  - .tickets/reopen
   - tests/claim.test.sh
-  - skills/verify/SKILL.md
-  - skills/queue/SKILL.md
-claimed_by: "q77fd"
-claimed_at: 2026-12-27T04:52:40Z
+  - tests/reopen.test.sh
+claimed_by:
+claimed_at:
 touches:
 slice:
-ac_digest: AC1=3ff80aef
+ac_digest: AC1=e8c5c1db AC2=189e6703 AC3=94b83402 AC4=ebf32096
 ---
 
 ## Problem
@@ -44,11 +46,38 @@ it is now confirmed by consuming projects six times over:
 above add queue and design as resuming stages, and a resume that lands somewhere other than
 `in-progress` (`blocked`, or a different `next:`).
 
+## Functional requirements
+
+- FR1 — `./claim`'s refusal of a `waiting` row names the way back: `./reopen <id> --resume [<stage>]`,
+  with this row's id filled in. The refusals for every other status are unchanged.
+- FR2 — `./reopen <id> --resume [<stage>] --answer "<text>"` appends the person's answer, dated,
+  under the item's `## Waiting on`, in the same locked commit that moves the row. Without `--answer`
+  the command behaves as it does today, because `design` and `verify` call it that way. An empty
+  `--answer`, or one given for an item with no `## Waiting on` section, is refused and changes nothing.
+- FR3 — `--resume` writes the status the graph derives: `blocked` in the row and the item when
+  `blocked_by:` still names an open ticket, `ready` otherwise.
+- FR4 — `reopen`'s usage header documents `--answer` and the blocked landing, and `.tickets/claim`
+  and `.tickets/reopen` are re-copied from the templates in the same change.
+
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture backlog with a `waiting` row, a scripted resume moves the row and its item
-  out of `waiting` in one commit under the lock, with the answer recorded under `## Waiting on`, and
-  no hand edit of `QUEUE.md` is needed.
+- [ ] AC1 — Given a fixture backlog with a `waiting` row whose item holds `## Waiting on`, when `./reopen <id> --resume --answer "<text>"` runs, then the row and item read `ready`, the dated answer is under `## Waiting on`, exactly one commit was made, and no lock remains. Asserted in `tests/reopen.test.sh`; red today, since `--answer` is not an argument.
+- [ ] AC2 — Given that row before it is resumed, when `./claim <id>` runs, then it exits non-zero, changes nothing, and its stderr contains `./reopen <id> --resume` with the row's own id; given an `in-progress` row, the refusal does not contain `--resume`. Asserted in `tests/claim.test.sh`; red under deleting the added line, and under printing it for every status.
+- [ ] AC3 — Given a `waiting` item whose `blocked_by:` names an open ticket, when it is resumed, then the row and item read `blocked` and `./next --drift` reports nothing for that row; given the named ticket is done, both read `ready`. Asserted in `tests/reopen.test.sh`; the first half is red today, where the row lands `ready` and `--drift` reports it.
+- [ ] AC4 — Given an empty `--answer`, or an item with no `## Waiting on`, when the resume runs with `--answer`, then it exits non-zero with the item and `QUEUE.md` byte-identical and no lock left. Asserted in `tests/reopen.test.sh`; red under dropping either check.
+
+## QA plan
+
+- **Why that level:** script behaviour over a fixture backlog.
+- **Specific checks:** AC1-AC4 under their named mutations; the full `tests/*.test.sh` suite green.
+
+## Out of scope
+
+- A `claim --resume` that resumes and claims in one step (0210's design): `reopen --resume` exists,
+  and a second exit from `waiting` would be two answers to one question.
+- Checking that a person really answered. The scripts cannot know, and `--answer` records what the
+  session was told.
+- Skill prose: FR1 puts the command where a session meets the refusal.
 
 ## Notes & decisions
 
@@ -63,3 +92,9 @@ above add queue and design as resuming stages, and a resume that lands somewhere
   discharges. The candidate left is the discoverability gap: `./claim`'s refusal (`templates/claim`
   ~514, `is 'waiting', not ready — pick another row`) could name `./reopen <id> --resume`. The
   entry's skill-text lessons stay with retro (`[->0277]` in `FINDINGS.md`).
+- 2026-12-27 — queue: re-specified. `reopen --resume` (0243 FR22) already discharges the row move for
+  every instance in the Problem, including a different `next:`. Two gaps were left, both checked today
+  in a fixture: `./claim` refuses a waiting row without naming the command, and resuming a row whose
+  `blocked_by:` is open writes `ready` where the graph derives `blocked`, which `--drift` then reports.
+  AC1 keeps its original outcome, with the answer recorded, through `--answer`. Any stage may resume.
+  Discharges lesson 1 of 0283. Routed `develop`: no decision left.
