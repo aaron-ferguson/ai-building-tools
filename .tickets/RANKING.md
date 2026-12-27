@@ -615,3 +615,5 @@ Tier 5: one decision, seen once; last of the retro's rows.
 - 2026-12-22 — queue (Traitors-and-Allies findings gate): handoff slice refusal slotted directly below 0274 — a silent wrong-state defect in every using project with a sliced ticket, cheap and certain; 0274 stays above, having recurred three times.
 
 - 2026-12-22 — queue (Traitors-and-Allies findings gate): mid-slice contradiction routing decision slotted below 0281 — one recurrence, needs a design decision first; above 0277, whose own outcome may already be met by reopen --resume.
+
+Tier 2: until it lands every release can put a platform-only break on other machines, and each such break costs a second release. The queue is otherwise empty, so it stands alone at the top.
