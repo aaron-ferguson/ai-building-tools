@@ -2,8 +2,8 @@
 id: "0278"
 title: Release the backlog lock when a backlog script dies writing to a closed pipe
 type: bug
-next: develop
-status: in-progress
+next: verify
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -33,29 +33,9 @@ expects:
   - .tickets/rank
   - .tickets/withdraw
   - tests/lock-release.test.sh # new
-claimed_by: "b77e"
-claimed_at: 2026-12-27T04:56:17Z
+claimed_by:
+claimed_at:
 touches:
-  - skills/queue/templates/claim
-  - .tickets/claim
-  - skills/queue/templates/close
-  - .tickets/close
-  - skills/queue/templates/handoff
-  - .tickets/handoff
-  - skills/queue/templates/reopen
-  - .tickets/reopen
-  - skills/queue/templates/capture
-  - .tickets/capture
-  - skills/queue/templates/drain
-  - .tickets/drain
-  - skills/queue/templates/park
-  - .tickets/park
-  - skills/queue/templates/rank
-  - .tickets/rank
-  - skills/queue/templates/withdraw
-  - .tickets/withdraw
-  - tests/lock-release.test.sh
-  - README.md
 slice:
 ac_digest: AC1=f8838296 AC2=5a1e3c77 AC3=60a7176f
 ---
