@@ -24,7 +24,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
 | 0285 | Make the prototype template's animation test pass where reduced motion is on | develop | ready |  |
-| 0284 | Run CI on the work branch and refuse a release until Linux and Windows pass | develop | ready |  |
+| 0284 | Move main only to a commit CI has already passed | develop | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
 the graph rather than this cache. Everything that *writes* it is governed by `CONCURRENCY.md` in
