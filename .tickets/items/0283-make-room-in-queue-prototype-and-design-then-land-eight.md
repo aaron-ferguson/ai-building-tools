@@ -3,7 +3,7 @@ id: "0283"
 title: Make room in queue, prototype and design, then land eight lessons a using project confirmed
 type: chore
 next: queue
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -18,8 +18,8 @@ expects:
   - skills/prototype/SKILL.md
   - skills/design/SKILL.md
   - tests/skill-size.test.sh
-claimed_by:
-claimed_at:
+claimed_by: "q83a9"
+claimed_at: 2026-12-27T04:52:43Z
 touches:
 slice:
 ac_digest: AC1=97569a4c
