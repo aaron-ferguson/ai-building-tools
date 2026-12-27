@@ -3,7 +3,7 @@ id: "0264"
 title: Decide whether conventions resolution gains a rung for a named working directory
 type: feature
 next: verify
-status: ready
+status: in-progress
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -17,8 +17,8 @@ expects:
   - references/CONVENTIONS.md
   - skills/queue/templates/config.yml
   - skills/queue/SKILL.md
-claimed_by:
-claimed_at:
+claimed_by: "c9fb"
+claimed_at: 2026-12-27T05:43:56Z
 touches:
 slice:
 ac_digest: AC1=08bb8df3 AC2=3504a326 AC3=eadd8d8c AC4=3840f19e
