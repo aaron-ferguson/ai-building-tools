@@ -114,3 +114,16 @@ Candidate: add `HUP PIPE` to each trap, or release the lock before printing the 
   as FR2 because it is the same line: a trap on INT or TERM that does not exit lets the script
   continue unlocked (reproduced in both shells, exit 0 after a TERM). Adding PIPE to the existing trap
   alone would spread that. Routed `develop`: no decision left.
+- 2026-12-27 — develop [b77e]: built in 9bc2a49c, with the README's test list after it. Conventions:
+  `../ai-building-conventions`. Built in the same conversation that specified the ticket. Under dash,
+  37 of the new file's 39 cases were red before the scripts changed.
+  `tools/run-suite` at 9bc2a49c: 59 files, 5949 cases, one red, `citations`, because the README did not
+  list the new test file. Fixed in README.md; `citations` and the other suites that read the README are
+  green after it. The whole suite was not run again after that README-only change.
+- 2026-12-27 — develop: `claim | head -1` passed once before the fix and `claim | true` failed: whether
+  that pipe breaks is a race. AC2's cases have the reader close its end before the script starts, so
+  they are not. AC3 is checked for all nine scripts and for HUP and INT too, wider than it asks.
+- 2026-12-27 — develop: mutations, all **run** in scratch copies of 9bc2a49c, each red: PIPE dropped
+  from each of the nine scripts in turn; `claim`'s TERM trap releasing without exiting; TERM put back on
+  the later traps in `handoff` and in `reopen` (FR3).
+- 2026-12-27 — develop: not covered here: macOS and Git Bash. Read the CI run after the push to `main`.

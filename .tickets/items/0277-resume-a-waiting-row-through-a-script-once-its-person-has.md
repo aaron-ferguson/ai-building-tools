@@ -104,3 +104,19 @@ above add queue and design as resuming stages, and a resume that lands somewhere
   `blocked_by:` is open writes `ready` where the graph derives `blocked`, which `--drift` then reports.
   AC1 keeps its original outcome, with the answer recorded, through `--answer`. Any stage may resume.
   Discharges lesson 1 of 0283. Routed `develop`: no decision left.
+- 2026-12-27 — develop [b77e]: built in cf2ea3c4. Conventions: `../ai-building-conventions`. Built in the
+  same conversation that specified the ticket, so the verify pass is its first independent reading. 13
+  new cases were red before the scripts changed.
+  `tools/run-suite` at 9bc2a49c: 59 files, 5949 cases, one red, `citations`, because the README did not
+  list the new test file. Fixed in README.md; `citations` and the other suites that read the README are
+  green after it. The whole suite was not run again after that README-only change.
+- 2026-12-27 — develop: **a choice FR2 and FR3 leave open, for verify to judge.** `close` frees a blocked
+  item that still carries `## Waiting on` to `waiting` (0271), so a row resumed into `blocked` would
+  have asked its person the same question again when the blocker closed. On that landing only, `reopen`
+  renames the section `## Answered brief`, answer included. A row landing `ready` keeps `## Waiting on`,
+  as AC1 says.
+- 2026-12-27 — develop: line breaks in an answer become spaces, so an answer cannot open a section.
+- 2026-12-27 — develop: mutations, all **run** in scratch copies of 9bc2a49c, each red: the refusal's
+  line deleted (AC2); printed for every status (AC2); the answer dropped (AC1); the landing always
+  `ready` (AC3); the brief's heading kept on a blocked landing; the empty check removed (AC4); the
+  missing-section check removed (AC4).
