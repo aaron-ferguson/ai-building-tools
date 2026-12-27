@@ -23,7 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0285 | Make the prototype template's animation test pass where reduced motion is on | develop | in-progress |  |
+| 0285 | Make the prototype template's animation test pass where reduced motion is on | verify | ready |  |
 | 0284 | Move main only to a commit CI has already passed | develop | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
