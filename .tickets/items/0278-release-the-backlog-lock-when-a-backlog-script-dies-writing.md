@@ -2,8 +2,8 @@
 id: "0278"
 title: Release the backlog lock when a backlog script dies writing to a closed pipe
 type: bug
-next: queue
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -23,11 +23,21 @@ expects:
   - skills/queue/templates/park
   - skills/queue/templates/rank
   - skills/queue/templates/withdraw
-claimed_by: "q7809"
-claimed_at: 2026-12-27T04:52:41Z
+  - .tickets/claim
+  - .tickets/close
+  - .tickets/handoff
+  - .tickets/reopen
+  - .tickets/capture
+  - .tickets/drain
+  - .tickets/park
+  - .tickets/rank
+  - .tickets/withdraw
+  - tests/lock-release.test.sh # new
+claimed_by:
+claimed_at:
 touches:
 slice:
-ac_digest: AC1=2d741385
+ac_digest: AC1=f8838296 AC2=5a1e3c77 AC3=60a7176f
 ---
 
 ## Problem
@@ -41,12 +51,46 @@ and the next `./park` refused naming the session's own token; which call leaked 
 
 Candidate: add `HUP PIPE` to each trap, or release the lock before printing the trailing notes.
 
+## Functional requirements
+
+- FR1 — Each of the nine lock-taking scripts (`claim`, `close`, `handoff`, `reopen`, `capture`,
+  `drain`, `park`, `rank`, `withdraw`; found by grepping `skills/queue/templates/` for
+  `mkdir "$LOCK"`) releases the lock when it dies of HUP, INT, PIPE or TERM.
+- FR2 — On any of those signals the script stops, exiting 128 plus the signal number. Cleanup belongs
+  to the `EXIT` trap alone, and each signal's trap only calls `exit`. Today an INT or TERM removes the
+  lock and the script carries on writing without it.
+- FR3 — Every later `trap` that replaces the first one while the lock is held, in `handoff` and
+  `reopen`, keeps FR1 and FR2 true.
+- FR4 — The nine `.tickets/` copies are re-copied from the templates in the same change.
+
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture backlog, `./claim <id> | head -1` exits with the claim committed and
-  `.tickets/.lock` absent.
+- [ ] AC1 — Given a fixture backlog, `./claim <id> | head -1` exits with the claim committed and `.tickets/.lock` absent, and so does `./claim <id> | true`. Asserted in `tests/lock-release.test.sh`; red today under dash.
+- [ ] AC2 — Given a fixture in which each of the nine scripts has a valid call to make, when that call runs with its stdout a pipe whose reader has already exited, then `.tickets/.lock` is absent afterwards, for all nine. Asserted in `tests/lock-release.test.sh`, which derives the list of scripts from the templates that take the lock and reds on one it has no call for; red under dropping PIPE from any one script.
+- [ ] AC3 — Given a `git` shim first on `PATH` that, on `commit`, sends TERM to the calling script and exits 1, when `./claim`, `./handoff` and `./reopen --resume` each run, then each exits 143, makes no commit and leaves no lock. Asserted in `tests/lock-release.test.sh`; red today, where the script survives the signal and retries the commit without the lock.
+
+## QA plan
+
+- **Why that level:** script behaviour over a fixture backlog.
+- **Specific checks:** AC1-AC3; the full suite green; the CI run on Linux, macOS and Windows read after
+  the push to `main`. The leak shows under dash and not under bash, so the red is proved on Linux.
+  Git Bash has no `pkill`, so the shim signals by pid.
+
+## Out of scope
+
+- Undoing a partly applied edit when a signal lands between the first write and the commit. Such a
+  script now stops with its edit uncommitted, where before it went on without the lock; the scripts'
+  own dirty-file refusals report it.
+- SIGKILL, which no trap can catch: an aged lock stays a person's.
 
 ## Notes & decisions
 
 - 2026-12-15 — filed by retro from two consuming-project findings; next: queue to decide trap versus
   release-before-print and to list every script the AC must cover.
+- 2026-12-27 — queue: re-specified. Reproduced today under dash: `./claim 0251 tok1 | head -1` and
+  `| true` each committed and left `.lock` held. Under bash the same script released it, so macOS and
+  Git Bash, where `sh` is bash, would not show it. Chose the trap over releasing before the trailing
+  prints, which would have to be right at every print in nine scripts. Found on the way, and folded in
+  as FR2 because it is the same line: a trap on INT or TERM that does not exit lets the script
+  continue unlocked (reproduced in both shells, exit 0 after a TERM). Adding PIPE to the existing trap
+  alone would spread that. Routed `develop`: no decision left.
