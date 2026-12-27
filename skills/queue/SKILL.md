@@ -140,7 +140,9 @@ that needs to differ is a defect in the template, fixed there and re-copied. Edi
 the project running one set of rules and shipping another, and nothing reports it.
 
 **Resolve the conventions now**, per `references/CONVENTIONS.md`, and record the path in `config.yml`
-under `conventions.path` so the next session doesn't re-derive it. If nothing resolves, do not scaffold —
+under `conventions.path` so the next session doesn't re-derive it. **A `conventions.path` that already
+holds a list stays exactly as it is**, never collapsed to the path that resolved: its other entries are
+for other machines. If nothing resolves, do not scaffold —
 report the missing wiring and stop. A backlog whose tickets cite no standard cannot be verified later.
 
 **Where the project's `CLAUDE.md` names a company, bring `config.yml`'s `artifact_gates:` into line with

@@ -31,6 +31,23 @@ conventions:
 The explicit answer. Relative paths resolve from the project root, not the current working
 directory. Prefer this when the project has a backlog.
 
+**It may instead be a list of candidates**, for a project worked on machines whose layouts differ:
+
+```yaml
+conventions:
+  path:
+    - ../../ai-building-conventions     # a home machine
+    - ../ai-building-conventions        # a cloud session
+```
+
+Resolve each candidate exactly as a single path is, in the order listed, and take the first directory
+containing `CONVENTIONS_CORE.md`. Then print which one it was, counted from 1, with the path as the
+list writes it:
+
+```
+conventions: candidate 2 of 2, ../ai-building-conventions
+```
+
 **2. The project's `CLAUDE.md` → the `## Conventions` import**
 
 ```markdown
@@ -44,13 +61,16 @@ all. Take the directory containing the imported `CONVENTIONS_CORE.md`.
 **3. Nothing resolved → stop.**
 
 Do not guess a path, do not search the filesystem for a directory that looks right, and do not
-proceed on your own judgement of what the conventions probably say. Report this and stop:
+proceed on your own judgement of what the conventions probably say. **A clone you can see but the
+project does not declare is not resolved**, one of the session's named working directories included.
+Report this and stop:
 
 > This project isn't wired to a conventions repository, and these tools deliberately carry no
 > standards of their own — they'd have nothing to check your work against.
 >
-> Fix it either way:
+> Fix it in one of these ways:
 > - add `conventions.path` to `.tickets/config.yml`, or
+> - where it is set but this machine's layout differs, make it a list and add this machine's path, or
 > - add a `## Conventions` import to the project's `CLAUDE.md` (see the conventions repo README)
 >
 > If you don't have the repo yet: https://github.com/aaron-ferguson/ai-building-conventions
@@ -69,6 +89,11 @@ that fails loudly**, because nothing surfaces it: it can only be found by readin
 day the fallback is edited away it becomes a stop with no obvious cause. So where step 1 is present
 and does not resolve, say so and keep going — a fallback that silently rescues a broken
 configuration has repaired the session and not the project.
+
+**A list is read as one setting.** A candidate that does not resolve on this machine is expected, and
+the printed candidate line is its whole report. A list in which none resolves is the broken explicit
+setting above: say so, naming every candidate, then try step 2, and stop at step 3 if that does not
+resolve either.
 
 ---
 
@@ -102,7 +127,7 @@ one the session stands in. The subject test above decides which:
 
 **Both destinations are resolved, never guessed.** The conventions repo is the directory the ladder
 above already resolved. The tools repo is `tools.path` in `.tickets/config.yml`, resolved
-from the project root exactly as `conventions.path` is. **Nothing resolving is a stop**, on rung 3's
+from the project root exactly as a single `conventions.path` is, and is never a list. **Nothing resolving is a stop**, on rung 3's
 ground: never infer the directory.
 
 **Never derive either from the plugin install.** The marketplace clone beside it reads as a working checkout

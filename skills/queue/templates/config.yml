@@ -8,11 +8,17 @@ project: <Project Name>
 # See: https://github.com/aaron-ferguson/ai-building-conventions
 conventions:
   path: ../ai-building-conventions
+  # Worked on machines whose layouts differ? List candidates instead: they are tried in order, and the
+  # first directory holding CONVENTIONS_CORE.md wins. Replace the `path:` line above with these three,
+  # each without its `# `:
+  # path:
+  #   - ../../ai-building-conventions   # a home machine
+  #   - ../ai-building-conventions      # a cloud session
 
 # Optional. Where the WRITABLE CHECKOUT of these tools lives, so a finding about a skill, a
 # reference file or a backlog script can be parked in the repo that owns it rather than in this
-# project's buffer, where nothing can act on it. Resolved from the repo root, exactly like
-# `conventions.path`. See references/CONVENTIONS.md, "Routing a finding to the repo it is about".
+# project's buffer, where nothing can act on it. Resolved from the repo root, exactly like a single
+# `conventions.path`; never a list. See references/CONVENTIONS.md, "Routing a finding to the repo it is about".
 #
 # NEVER DERIVED FROM THE PLUGIN INSTALL, which is why this key exists rather than being inferred.
 # The install directory is not a git repository, and the marketplace clone beside it IS one — right
