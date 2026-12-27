@@ -11,7 +11,7 @@
 #
 # Usage:  .tickets/reopen <id> <top|above:<row-id>> <reason>
 #         .tickets/reopen <slice-id> <queue|design> <reason>
-#         .tickets/reopen <id> --resume [<stage>]
+#         .tickets/reopen <id> --resume [<stage>] [--answer "<text>"]
 #
 # **`--resume` is `waiting`'s scripted exit** (0243 FR22), for any ticket, slice or not: the person
 # answered, so the item goes back to `status: ready` at its own `next:`, or at the stage given, and
@@ -19,6 +19,14 @@
 # an unheld `ready` item**: the one way a design or queue pass can `./claim` a ticket already at
 # `next: develop`, which `claim` otherwise reads as a second develop session. It refuses any other
 # item that is not `waiting`, and a held one. Nothing else changes: `## Waiting on` stays as the record of the question.
+#
+# **`--answer` records what the person said** (0277), dated, as the last line of `## Waiting on`, in
+# the same commit; line breaks in it become spaces, so an answer can never open a section. It is
+# refused when empty, or when the item has no such section to hold it.
+#
+# **The landing is derived, as `handoff` derives it** (0277): an entry of `blocked_by:` still open
+# makes it `blocked`, not `ready`. There the section is renamed `## Answered brief`, because `close`
+# frees a blocked item still carrying `## Waiting on` to `waiting`, asking the person a second time.
 #
 # **A slice of an epic is revisited by the second form** (0243 FR21): it has no row, so it takes no
 # rank position, and the reopener names the stage it goes back to. It may be open or done, never
@@ -108,10 +116,19 @@ POSITION="${2:-}"
 REASON="${3:-}"
 RESUME=""
 RESUME_STAGE=""
+ANSWER=""
 if [ "$POSITION" = "--resume" ]; then
   RESUME=1
-  RESUME_STAGE="${3:-}"
-  [ $# -le 3 ] || { echo "usage: reopen <id> --resume [<stage>]" >&2; exit 2; }
+  resume_usage() { echo "usage: reopen <id> --resume [<stage>] [--answer \"<text>\"]" >&2; exit 2; }
+  shift 2
+  case "${1:-}" in ""|--answer) : ;; *) RESUME_STAGE="$1"; shift ;; esac
+  if [ "${1:-}" = "--answer" ]; then
+    [ $# -eq 2 ] || resume_usage
+    ANSWER="$(printf '%s' "$2" | tr '\n\r\t' '   ' | sed 's/^ *//; s/ *$//')"
+    [ -n "$ANSWER" ] || { echo "refusing to resume $ID: --answer is empty; nothing was changed" >&2; exit 1; }
+    shift 2
+  fi
+  [ $# -eq 0 ] || resume_usage
   case "$RESUME_STAGE" in
     ""|queue|design|develop|verify) : ;;
     *) echo "'$RESUME_STAGE' is not a stage — --resume takes queue, design, develop or verify, or none for the item's own next:" >&2; exit 2 ;;
@@ -122,7 +139,7 @@ fi
 [ -n "$ID" ] && [ -n "$POSITION" ] && { [ $# -ge 3 ] || [ -n "$RESUME" ]; } || {
   echo "usage: reopen <id> <top|above:<row-id>> <reason>" >&2
   echo "       reopen <slice-id> <queue|design> <reason>" >&2
-  echo "       reopen <id> --resume [<stage>]" >&2
+  echo "       reopen <id> --resume [<stage>] [--answer \"<text>\"]" >&2
   echo "  position  where the row goes back in QUEUE.md — a queue judgement, so never defaulted" >&2
   echo "  reason    why the close is distrusted; appended, dated, to '## Notes & decisions'" >&2
   exit 2
@@ -597,12 +614,25 @@ if [ -n "$RESUME" ]; then
     queue|design|develop|verify) : ;;
     *) echo "refusing to resume $ID: its next: reads '$rs_stage', not a stage a session takes — name one: ./reopen $ID --resume <stage>" >&2; exit 1 ;;
   esac
+  [ -z "$ANSWER" ] || grep -q '^## Waiting on' "$item" || {
+    echo "refusing to resume $ID: --answer has nowhere to go, because the item has no '## Waiting on' section" >&2
+    echo "nothing was changed; resume without --answer, and record it in '## Notes & decisions' once claimed" >&2
+    exit 1
+  }
+  # An entry is open unless its item exists and reads `done`: `handoff`'s rule, and `next`'s.
+  rs_open=""
+  for b in $(fm_list "$item" blocked_by); do
+    bfile="$(ls "$DIR/items/$b-"*.md 2>/dev/null | head -1 || true)"
+    [ -n "$bfile" ] && [ "$(fm_value "$bfile" status)" = done ] || rs_open="$rs_open $b"
+  done
+  rs_land=ready
+  [ -z "$rs_open" ] || rs_land=blocked
   rs_epic="$(epic_of "$item")"
   rs_row_id="$ID"
-  rs_cells="$rs_stage|ready"
+  rs_cells="$rs_stage|$rs_land"
   if [ -n "$rs_epic" ]; then
     rs_row_id="$rs_epic"
-    rs_cells="$(epic_row_state "$(ls "$DIR/items/$rs_epic-"*.md | head -1)" "$ID" "$rs_stage" ready)"
+    rs_cells="$(epic_row_state "$(ls "$DIR/items/$rs_epic-"*.md | head -1)" "$ID" "$rs_stage" "$rs_land")"
   fi
   [ -n "$(row_in "$QUEUE" "$rs_row_id" "$Q_ID")" ] || {
     echo "refusing to resume $ID: QUEUE.md holds no row for $rs_row_id" >&2
@@ -610,15 +640,22 @@ if [ -n "$RESUME" ]; then
   }
   rs_item_tmp="$(mktemp)"; rs_queue_tmp="$(mktemp)"
   trap 'rm -f "$rs_item_tmp" "$rs_queue_tmp"; rm -rf "$LOCK"' EXIT INT TERM
-  awk -v stage="$rs_stage" '
+  # The answer goes in through the environment, not -v, which would read its backslashes as escapes.
+  # Blank lines are held back while in the section, so the answer lands above the gap that ends it.
+  RS_ANSWER="${ANSWER:+$(date -u +%Y-%m-%d): $ANSWER}" awk -v stage="$rs_stage" -v land="$rs_land" '
+    function leave() { if (inw && ENVIRON["RS_ANSWER"] != "") print "\n" ENVIRON["RS_ANSWER"]; inw = 0; printf "%s", gap; gap = "" }
     NR == 1 && /^---$/ { fm = 1; print; next }
     fm && /^---$/ { fm = 0; print; next }
     fm && /^next:/   { print "next: " stage; next }
-    fm && /^status:/ { print "status: ready"; next }
-    { print }
+    fm && /^status:/ { print "status: " land; next }
+    /^## / { leave() }
+    /^## Waiting on/ && !seen { inw = seen = 1; if (land == "blocked") { print "## Answered brief"; next } }
+    inw && /^[ \t]*$/ { gap = gap $0 "\n"; next }
+    { printf "%s", gap; gap = ""; print }
+    END { leave() }
   ' "$item" > "$rs_item_tmp"
   set_row_cells "$QUEUE" "$Q_ID" "$Q_NEXT" "$Q_STATUS" "$rs_row_id" "${rs_cells%%|*}" "${rs_cells#*|}" > "$rs_queue_tmp"
-  [ "$(fm_value "$rs_item_tmp" next)" = "$rs_stage" ] && [ "$(fm_value "$rs_item_tmp" status)" = ready ] || {
+  [ "$(fm_value "$rs_item_tmp" next)" = "$rs_stage" ] && [ "$(fm_value "$rs_item_tmp" status)" = "$rs_land" ] || {
     echo "$ID: the resume did not apply to the item — nothing has been written" >&2
     exit 1
   }
@@ -634,7 +671,8 @@ if [ -n "$RESUME" ]; then
     n=$((n + 1))
     [ "$n" -lt 30 ] || { echo "could not commit the resume (git busy) — the files are edited but uncommitted" >&2; exit 1; }
   done
-  echo "resumed $ID: next $rs_stage, status ready${rs_epic:+ (its row is that of $rs_epic)}"
+  echo "resumed $ID: next $rs_stage, status $rs_land${rs_epic:+ (its row is that of $rs_epic)}"
+  [ -z "$rs_open" ] || echo "blocked, derived rather than authored: blocked_by still open:$rs_open"
   exit 0
 fi
 if [ -n "$SLICE_STAGE" ]; then

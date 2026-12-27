@@ -521,6 +521,8 @@ fi
   if [ "$status" = "in-progress" ]; then
     echo "who holds it is the item's claimed_by:, in items/$ID-*.md — not a queue column" >&2
     echo "its holder re-scopes touches: with ./claim $ID <their token> --touches <path>..." >&2
+  elif [ "$status" = "waiting" ]; then
+    echo "if its person has answered, resume it first: ./reopen $ID --resume [<stage>] --answer \"<their answer>\"" >&2
   fi
   exit 1
 }

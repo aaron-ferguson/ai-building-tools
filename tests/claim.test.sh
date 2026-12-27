@@ -1285,6 +1285,25 @@ assert_contains "touches: holds both new paths" "$(cat "$FIX/.tickets/items/0290
   - src/three.ts
   - src/four.ts'
 
+
+# --- 0277 AC2 — a waiting row's refusal names the scripted way back ----------------------------
+echo "0277 AC2 — a waiting row is refused naming ./reopen --resume, and no other status is"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0277 | A waiting row | verify | waiting | 0000 |' 0277
+sed -i.bak 's/^status: ready$/status: waiting/' "$FIX/.tickets/items/0277-fixture.md" && rm "$FIX/.tickets/items/0277-fixture.md.bak"
+git -C "$FIX" commit -qam "0277 waits"
+before="$(git -C "$FIX" rev-parse HEAD)"
+out="$(run_claim 0277)" && rc=0 || rc=$?
+assert_rc_nonzero "exits non-zero" "$rc" "$out"
+assert_contains "names the resume with this row's id" "$out" './reopen 0277 --resume'
+assert_contains "and how to record the answer" "$out" '--answer'
+assert_eq "commits nothing and leaves the tree clean" "$(git -C "$FIX" rev-parse HEAD)$(git -C "$FIX" status --porcelain)" "$before"
+for st in in-progress blocked; do
+  scaffold "$FIVE_HEAD" "$FIVE_SEP" "| 0278 | A $st row | develop | $st | 0000 |" 0278
+  out="$(run_claim 0278)" && rc=0 || rc=$?
+  assert_rc_nonzero "a row at $st is still refused" "$rc" "$out"
+  assert_not_contains "and is not offered --resume" "$out" '--resume'
+done
+
 echo "$PASS passed, $FAIL failed"
 TALLIED=1
 [ "$FAIL" -eq 0 ] || exit 1

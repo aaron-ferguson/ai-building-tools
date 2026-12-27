@@ -686,6 +686,66 @@ sl_run claim 0020
 sl_run reopen 0020 --resume design && sl_rc=0 || sl_rc=$?
 sl_is "a held one is refused" "$sl_rc|$(sl_fm 0020 next)" "1|develop"
 
+# --- 0277: the answer is recorded, and the landing is the one the graph derives ------------------
+# sl_wait <blocked_by entry or empty> [<no-brief>] — 0020 waits on a person, with a brief unless told not to.
+sl_wait() {
+  sl_fixture develop develop
+  sl_w="$FIX/.tickets/items/0020-slice.md"
+  sed -i.bak -e 's/^status: ready$/status: waiting/' -e "s/^blocked_by:.*/blocked_by: [$1]/" "$sl_w" && rm "$sl_w.bak"
+  [ -n "${2:-}" ] || printf '\n## Waiting on\n\n### What needs you\nBlue or green?\n\n## Notes & decisions\n\n- a note\n' >> "$sl_w"
+  sed -i.bak 's/^| 0020 | Plain | develop | ready |/| 0020 | Plain | develop | waiting |/' "$FIX/.tickets/QUEUE.md" && rm "$FIX/.tickets/QUEUE.md.bak"
+  git -C "$FIX" commit -qam "0020 waits"
+  sl_c0="$(sl_commits)"
+}
+# sl_section <heading> — that section of 0020, heading excluded.
+sl_section() { awk -v h="## $1" '/^## /{ on = ($0 == h); next } on' "$FIX/.tickets/items/0020-slice.md"; }
+
+echo "0277 AC1 — --resume --answer records the answer and moves the row in one commit"
+sl_wait ""
+sl_run reopen 0020 --resume --answer "Green, says the owner" && sl_rc=0 || sl_rc=$?
+sl_is "it succeeds, and the row and item read ready" "$sl_rc|$(sl_fm 0020 status)|$(sl_cell 0020 4)|$(sl_cell 0020 5)" "0|ready|develop|ready"
+sl_is "the dated answer is under ## Waiting on" "$(sl_section 'Waiting on' | grep -c "^$(date -u +%Y-%m-%d): Green, says the owner\$")" "1"
+sl_is "and the question is still there" "$(sl_section 'Waiting on' | grep -c '^Blue or green?$')" "1"
+sl_is "and the next section is untouched" "$(sl_section 'Notes & decisions' | tr -d '\n')" "- a note"
+sl_is "in one commit, with a clean tree and no lock" "$(sl_commits)|$(git -C "$FIX" status --porcelain)" "$((sl_c0 + 1))|"
+sl_wait ""
+sl_run reopen 0020 --resume design --answer 'first line
+## second line' && sl_rc=0 || sl_rc=$?
+sl_is "it takes a stage as well, and an answer holding a line break opens no section" \
+  "$sl_rc|$(sl_fm 0020 next)|$(sl_section 'Waiting on' | grep -c ': first line ## second line$')" "0|design|1"
+
+echo "0277 AC3 — a resume lands on the status the graph derives"
+sl_wait '"0011"'
+sl_run reopen 0020 --resume --answer "Green" && sl_rc=0 || sl_rc=$?
+sl_is "an open blocker lands it blocked, row and item" "$sl_rc|$(sl_fm 0020 status)|$(sl_cell 0020 5)" "0|blocked|blocked"
+sl_is "and names the blocker" "$(sl_out | grep -c 'still open: 0011')" "1"
+sl_run next --drift || true
+sl_is "and ./next --drift has nothing to say of it" "$(sl_out | grep -c 'DRIFT *0020 | written')" "0"
+sl_run claim 0011; sl_run handoff 0011 "$(sl_tok 0011)" verify; sl_run claim 0011; sl_run close 0011 "$(sl_tok 0011)"
+sl_is "the blocker's close frees it to ready: the person is not asked twice" "$(sl_fm 0011 status)|$(sl_fm 0020 status)|$(sl_cell 0020 5)" "done|ready|ready"
+sl_is "and the answer is still in the item" "$(grep -c ': Green$' "$FIX/.tickets/items/0020-slice.md")" "1"
+
+sl_wait '"0011"'
+sed -i.bak 's/^status: ready$/status: done/' "$FIX/.tickets/items/0011-slice.md" && rm "$FIX/.tickets/items/0011-slice.md.bak"
+git -C "$FIX" commit -qam "0011 is done"
+sl_run reopen 0020 --resume && sl_rc=0 || sl_rc=$?
+sl_is "a done blocker lands it ready" "$sl_rc|$(sl_fm 0020 status)|$(sl_cell 0020 5)" "0|ready|ready"
+
+echo "0277 AC4 — an answer that is empty, or has nowhere to go, is refused"
+for sl_case in empty no-brief missing; do
+  case "$sl_case" in no-brief) sl_wait "" no-brief ;; *) sl_wait "" ;; esac
+  sl_s0="$(sl_sum 0020)|$(cksum < "$FIX/.tickets/QUEUE.md")|$sl_c0"
+  case "$sl_case" in
+    empty)    sl_run reopen 0020 --resume --answer "  " && sl_rc=0 || sl_rc=$? ;;
+    no-brief) sl_run reopen 0020 --resume --answer "Green" && sl_rc=0 || sl_rc=$? ;;
+    missing)  sl_run reopen 0020 --resume --answer && sl_rc=0 || sl_rc=$? ;;
+  esac
+  [ "$sl_rc" -ne 0 ] && ok "$sl_case: exits non-zero" || bad "$sl_case: exits non-zero"
+  sl_is "$sl_case: names --answer" "$(sl_out | grep -c -- '--answer' | sed 's/^[1-9].*/some/')" "some"
+  sl_is "$sl_case: changes nothing" "$(sl_sum 0020)|$(cksum < "$FIX/.tickets/QUEUE.md")|$(sl_commits)" "$sl_s0"
+  [ ! -d "$FIX/.tickets/.lock" ] && ok "$sl_case: leaves no lock" || bad "$sl_case: leaves no lock"
+done
+
 echo
 echo "a reason holding a line break is recorded, on macOS awk too"
 scaffold '| 0102 | Another row | develop | ready |  |'
