@@ -19,7 +19,7 @@ claimed_by:
 claimed_at:
 touches:
 slice:
-ac_digest: AC1=728dc9a0 AC2=3b916435 AC3=9b9f17e5 AC4=5e697d32
+ac_digest: AC1=728dc9a0 AC2=3b916435 AC3=9b9f17e5
 ---
 
 ## Problem
@@ -70,15 +70,12 @@ Steps: write an executable wrapper that runs `google-chrome --no-sandbox --force
 - [ ] AC3 — Given a browser that allows motion and a copy of the template whose views carry no enter
   animation, when the test runs, then it fails on the four cases. Red if the test accepts "no
   animation" whatever the preference.
-- [ ] AC4 — Given the fix is pushed to the work branch, when the CI workflow runs on that commit, then
-  its Windows job concludes `success`. Red if the runner's browser was reporting something else.
 
 ## QA plan
 
 - **Why that level:** one shell test driving headless Chrome; the project has no runner above `unit`.
 - **Specific checks:** the test under both preferences, the two broken template copies through
-  `TEMPLATE=`, then the whole suite with `tools/run-suite`. AC4 is a manual start of `tests.yml` on the
-  work branch, 25 to 60 minutes; it pushes nothing to `main`.
+  `TEMPLATE=`, then the whole suite with `tools/run-suite`.
 
 ## Out of scope
 
@@ -93,3 +90,6 @@ Steps: write an executable wrapper that runs `google-chrome --no-sandbox --force
 - 2026-12-27 — queue: forcing motion on with `--force-prefers-no-reduced-motion` was tried and not
   chosen. Given both flags, Chrome still reduced motion, so nothing here shows that flag would beat the
   runner's own setting. Reading the preference does not depend on it.
+- 2026-12-27 — queue: AC4 is removed. It proved the fix with a CI run started by hand, and the user does
+  not want CI run by hand. AC1 covers the same case locally by forcing the preference; the Windows job
+  itself is read at the next push that runs CI, and a red there reopens this ticket.
