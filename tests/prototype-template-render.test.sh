@@ -49,6 +49,7 @@ import pathlib, subprocess, sys, time
 
 browser, page, output, profile = sys.argv[1:5]
 command = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+           "--disable-background-networking", "--disable-component-update",
            "--user-data-dir=" + profile, "--dump-dom", pathlib.Path(page).resolve().as_uri()]
 with open(output, "wb") as out:
     try:
@@ -190,6 +191,9 @@ cat > "$WORK/probe.html" <<'PROBE'
       closers.at(close.includes('first') ? 0 : -1).click();
       check(`FR3 ${close} closes it and returns focus`, !dialog() && document.activeElement === keyed('adjust'), at());
     }
+    // Safari does not focus a button on a mouse click, so a layer can open with nothing focused.
+    openDetail(); document.activeElement.blur(); keyed('adjust').click();
+    check('FR3 a layer opened with nothing focused still takes focus', document.activeElement === dialog().querySelector('button'), at());
     openLayer(); dialog().parentElement.click();
     check('FR3 a click on the backdrop closes it', !dialog(), 'a dialog');
     openLayer(); dialog().click();

@@ -130,4 +130,33 @@ and nothing here changes what it must say. The two slices share `skills/prototyp
 different sections (FR4, AC6). That is a file-scope overlap for `develop`'s claim to see through
 `expects:`, not a sibling consequence.
 
+### Build — 2026-12-27, develop 4a6a
+
+FR1–FR3 are `render()` and the helpers under it in `skills/prototype/assets/prototype-template.html`;
+FR4 is the `data-key` markup and one sentence in the level-2 `render()` bullet; FR5 is
+`tests/prototype-template-render.test.sh`, listed in `README.md`'s guard block because
+`tests/citations.test.sh` requires it.
+
+- **Choices the FRs leave open.** While a layer is open, a control that has gone gives focus to the
+  layer's first control, not to the `h1` behind it, since FR3 keeps focus inside. The first render takes
+  no focus, because loading a page is not a view change. Focus outside the rebuilt area (the drawer) is
+  left alone on a same-view re-render. `navTo` closes an open layer. A click on the backdrop closes it,
+  because the interaction logger already recorded that click as a dismissal. The logger leaves
+  `data-key` out of its lines.
+- **Safari does not focus a button on a mouse click**, so a layer can open with nothing focused. It
+  still takes focus, but the opener is then unknown and closing it puts focus on the `h1`. Known from
+  the platform, not run here: no Safari in this environment.
+- **Found, not fixed:** the list rows and the breadcrumb are a `<tr>` and a `<div>` with click handlers,
+  so neither can be reached from the keyboard. No FR covers them. This still needs a row.
+- **SKIP covers a browser that will not start as well as none:** the test loads a trivial page first.
+  A CI machine whose Chrome cannot run headless therefore skips; read its log for the `SKIP` line.
+  `CHROME=/nonexistent` shows the skip: `0 passed, 0 failed, 1 skipped`, exit 0.
+- **Mutations, run**, each on a copy through `TEMPLATE=`: 24 of 24 red. AC5's own, the focus restore
+  removed, reds on *AC1 focus is on the rebuilt button, saw BODY*. The rest cover the fallback, the
+  selection range, both `entering` toggles, the view key, the Tab trap in each direction, Escape, the
+  opener, the backdrop, and closing on navigation and data switch. One, focus not moved into the layer,
+  was green at first and got the nothing-focused case.
+- Against the template before the change the test had 10 failures. The layer was also looked at in one
+  900px light-theme screenshot; dark theme and phone widths were not.
+
 ## QA evidence
