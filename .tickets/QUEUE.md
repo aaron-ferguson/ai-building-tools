@@ -23,7 +23,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 
 | ID | Title | Next | Status | Parent |
 |------|-------|------|--------|--------|
-| 0280 | Have the sprint supervisor read a deployment's state before relaying its preview URL | develop | ready |  |
+| 0280 | Have the sprint supervisor read a deployment's state before relaying its preview URL | develop | in-progress |  |
 | 0283 | Make room in queue, prototype and design, then land eight lessons a using project confirmed | develop | ready |  |
 | 0238 | Make prototype levels 2 and 3 work inside a consuming project | develop | ready |  |
 | 0264 | Decide whether conventions resolution gains a rung for a named working directory | develop | ready |  |
