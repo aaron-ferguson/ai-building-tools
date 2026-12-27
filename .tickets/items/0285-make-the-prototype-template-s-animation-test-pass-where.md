@@ -2,8 +2,8 @@
 id: "0285"
 title: Make the prototype template's animation test pass where reduced motion is on
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -15,11 +15,12 @@ blocked_by: []
 relates: ["0251", "0284"]
 expects:
   - tests/prototype-template-render.test.sh
-claimed_by: "89e8"
-claimed_at: 2026-12-27T14:56:02Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=728dc9a0 AC2=3b916435 AC3=9b9f17e5
+closed: 2026-12-27
 ---
 
 ## Problem
@@ -61,13 +62,13 @@ Steps: write an executable wrapper that runs `google-chrome --no-sandbox --force
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given `CHROME` names a wrapper that forces reduced motion, when the test runs against the
+- [x] AC1 — Given `CHROME` names a wrapper that forces reduced motion, when the test runs against the
   shipped template, then it passes and its output says motion is reduced. Red before the change, with
   the four cases above.
-- [ ] AC2 — Given a browser that allows motion, when the test runs against the shipped template, then it
+- [x] AC2 — Given a browser that allows motion, when the test runs against the shipped template, then it
   passes with both preferences checked. Given a copy of the template without its `* { animation: none
   !important; … }` reduced-motion rule, then it fails. Red if FR3's second load is dropped.
-- [ ] AC3 — Given a browser that allows motion and a copy of the template whose views carry no enter
+- [x] AC3 — Given a browser that allows motion and a copy of the template whose views carry no enter
   animation, when the test runs, then it fails on the four cases. Red if the test accepts "no
   animation" whatever the preference.
 
@@ -81,6 +82,44 @@ Steps: write an executable wrapper that runs `google-chrome --no-sandbox --force
 
 - Any change to `skills/prototype/assets/prototype-template.html`.
 - Making a release wait for CI, which is 0284.
+
+## QA evidence
+
+### 2026-12-27, verify 89e8 — PASS
+
+Conventions: ../ai-building-conventions
+
+Command, `unit` by file, run at 61c63599's tree in the checkout: `tools/run-suite`, printing
+`61 files, 0 red, 6081 cases passed`. No lint or typecheck is configured. `ac_digest` matches. The tree
+was clean before the suite and after the last check, so nothing here is advisory. Run on Linux with
+Chrome. Mutations were made in scratch copies; each diff was read and was non-empty. "Reduced wrapper"
+is a script that runs `google-chrome --no-sandbox --force-prefers-reduced-motion "$@"`.
+
+| Clause | How it was checked | Result |
+|---|---|---|
+| AC1 `CHROME` forces reduced motion, shipped template: passes | reduced wrapper | 36 passed, 0 failed |
+| AC1 its output says motion is reduced | same run | prints `the browser reports motion is reduced` |
+| AC1 red before the change, with the four cases | the test at dfa50b5a, reduced wrapper | 32 passed, 4 failed: the four named cases |
+| AC1 mutation | the test ignores the preference, reduced wrapper | the same four red |
+| AC2 motion allowed, shipped template: passes, both preferences checked | default browser | 72 passed, 0 failed; prints `allowed`, then `reduced` |
+| AC2 template without its `*` reduced-motion rule: fails | default browser | 68 passed, 4 failed, all in the forced load |
+| AC2 red if FR3's second load is dropped | second load removed, same broken template | wrongly green (36 passed), so that load is what catches it |
+| AC3 no enter animation: fails on the four cases | default browser, both `.entering` rules removed | 68 passed, 4 failed: the four, in the first load |
+| AC3 red if "no animation" is always accepted | test accepts `none` always, same template | wrongly green (72 passed), so the preference check is what catches it |
+| FR3 the forced load is really reduced | flag removed from the second load | red: `forcing reduced motion had no effect` |
+| Control after the mutations | shipped test, shipped template | 72 passed, 0 failed |
+| NFR Accessibility | the row's own mutation, AC2's broken template; also run under the reduced wrapper | red both ways, 4 failed each. The template is unchanged by this ticket |
+
+Paths: `tests/prototype-template-render.test.sh`, `skills/prototype/assets/prototype-template.html`,
+`tools/run-suite`.
+
+AC3 is read as removing both enter animations, since its fourth case is the layer's. With only
+`.view.entering` removed, three cases fail and the layer's passes, as it should.
+
+Not covered: the Windows runner itself. That its browser asks for reduced motion is still inferred, and
+the next CI run there settles it; a red there reopens this ticket. The NFR row cites
+`accessibility-conventions.md`, which does not mention reduced motion; the rule is stated in
+`ui-conventions.md`, and the row was checked against that.
 
 ## Notes & decisions
 
