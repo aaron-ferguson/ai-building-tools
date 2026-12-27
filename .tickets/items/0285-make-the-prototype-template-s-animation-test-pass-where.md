@@ -3,7 +3,7 @@ id: "0285"
 title: Make the prototype template's animation test pass where reduced motion is on
 type: bug
 next: verify
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -15,8 +15,8 @@ blocked_by: []
 relates: ["0251", "0284"]
 expects:
   - tests/prototype-template-render.test.sh
-claimed_by:
-claimed_at:
+claimed_by: "89e8"
+claimed_at: 2026-12-27T14:56:02Z
 touches:
 slice:
 ac_digest: AC1=728dc9a0 AC2=3b916435 AC3=9b9f17e5
