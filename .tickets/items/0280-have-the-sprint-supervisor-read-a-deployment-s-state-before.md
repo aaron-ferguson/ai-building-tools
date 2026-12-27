@@ -3,7 +3,7 @@ id: "0280"
 title: Have the sprint supervisor read a deployment's state before relaying its preview URL
 type: bug
 next: verify
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -18,8 +18,8 @@ expects:
   - skills/sprint/deploy-state # new
   - tests/deploy-state.test.sh # new
   - tests/skill-size.test.sh
-claimed_by:
-claimed_at:
+claimed_by: "17e2"
+claimed_at: 2026-12-27T05:39:49Z
 touches:
 slice:
 ac_digest: AC1=7b49ab62 AC2=fe2e3c9b AC3=065e3430 AC4=acc9905e AC5=010f9507
