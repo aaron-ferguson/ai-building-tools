@@ -167,3 +167,15 @@ Every criterion runs against fixture checkouts and bare remotes, with a stub `gh
   exists so a push that is not a release has a way through.
 - 2026-12-27 — queue: supersedes 0221's hook, which ran the suite on the pushed commit, and `CLAUDE.md`'s
   "read the CI run on `main` after every push". The waiver rule (the user, 2026-12-26) is unchanged.
+- 2026-12-27 — **re-specify before building: GitHub should do the blocking.** The user asked: "Is there a
+  way to require the ci tests unless a pr has already run them? Running the same tests twice feels
+  wasteful but I don't want anything to get to production with out all of the tests", and left the build
+  to a later sprint. The design put to them, which replaces the local hook in FR3 and AC5:
+  - A GitHub ruleset on `main` requires the checks. It accepts a commit that already passed them in a pull
+    request and refuses any other, from any machine. `main` had no protection on this date.
+  - GitHub cannot say "required, unless no Mac was free", so a last job in `tests.yml` applies FR4's rule
+    and is the one required check. It has to exist before the ruleset can require it.
+  - CI no longer runs on a push to `main`. `tools/release` opens a pull request rather than pushing a
+    `candidate/` branch, waits, and fast-forwards `main` to the tested commit. A squash or a merge button
+    makes a new, untested commit.
+  - Turning the ruleset on changes a repository setting, so it is confirmed with the user first.
