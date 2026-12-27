@@ -3,7 +3,7 @@ id: "0284"
 title: Move main only to a commit CI has already passed
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -21,9 +21,16 @@ expects:
   - tests/main-push-gate.test.sh
   - CLAUDE.md
   - README.md
-claimed_by:
-claimed_at:
+claimed_by: "e6ce"
+claimed_at: 2026-12-27T17:31:58Z
 touches:
+  - tools/release
+  - .githooks/pre-push
+  - .github/workflows/tests.yml
+  - tests/release.test.sh
+  - tests/main-push-gate.test.sh
+  - CLAUDE.md
+  - README.md
 slice:
 ac_digest: AC1=3b537a84 AC2=002e7ffc AC3=5117078c AC4=793082aa AC5=27f747ae AC6=32bdf4a3 AC7=ee39de9a AC8=82ebce63 AC9=cb7008f7 AC10=ca410593
 ---
