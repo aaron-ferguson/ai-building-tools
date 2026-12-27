@@ -2,8 +2,8 @@
 id: "0280"
 title: Have the sprint supervisor read a deployment's state before relaying its preview URL
 type: bug
-next: queue
-status: in-progress
+next: develop
+status: ready
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -15,11 +15,14 @@ blocked_by: []
 relates: []
 expects:
   - skills/sprint/SKILL.md
-claimed_by: "q8018"
-claimed_at: 2026-12-27T04:52:42Z
+  - skills/sprint/deploy-state # new
+  - tests/deploy-state.test.sh # new
+  - tests/skill-size.test.sh
+claimed_by:
+claimed_at:
 touches:
 slice:
-ac_digest: AC1=f2489ad4
+ac_digest: AC1=7b49ab62 AC2=fe2e3c9b AC3=065e3430 AC4=acc9905e AC5=010f9507
 ---
 
 ## Problem
@@ -36,14 +39,60 @@ config, the supervisor reads the deployment state (the provider's deployment lis
 statuses); `ERROR` bounces the ticket that last touched deploy config, and a ticket that changes
 deploy config closes only on an observed ready deployment.
 
+## Functional requirements
+
+- FR1 — A script, `skills/sprint/deploy-state <sha>`, reads what GitHub records for that commit through
+  `gh api` (REST only) and prints one line, `READY`, `PENDING`, `ERROR` or `UNKNOWN`, naming the
+  environment or status context it read and its URL where there is one. Each state has its own exit
+  code: 0, 3, 4 and 5. Usage errors exit 2.
+- FR2 — It reads the commit's deployments, taking the latest status of the latest deployment per
+  environment, and falls back to the combined commit status where there are no deployments. `error` or
+  `failure` anywhere is `ERROR`; otherwise anything unfinished is `PENDING`; otherwise a success is
+  `READY`.
+- FR3 — Nothing recorded, no `gh`, or a refused or failed call is `UNKNOWN` with the reason, never
+  `READY`.
+- FR4 — `skills/sprint/SKILL.md` says that before the supervisor relays a preview URL to a person it
+  runs `deploy-state` on the SHA that URL serves, and what each state does: `READY` relays; `PENDING`
+  waits and asks again; `ERROR` relays nothing and routes the ticket that last touched the deploy
+  config (`git log -1 -- <file>`), to `develop` with the line quoted when it is open, or to a `queue`
+  session that reopens it when it is closed; `UNKNOWN` relays the URL and says its state was not read.
+
+## Non-functional requirements
+
+| Dimension | Requirement for this item | How it would red | Convention |
+|---|---|---|---|
+| Security | The script only reads, and prints no token or response body | AC4's fixture puts a token-shaped value in the response and asserts that shape is absent from the output | `security-conventions.md` |
+
 ## Acceptance criteria
 
-- [ ] AC1 — The sprint skill names the deployment-state read the supervisor makes before it relays a
-  preview URL to the person, and what an `ERROR` state does to the ticket that last touched deploy
-  config.
+- [ ] AC1 — The sprint skill names the deployment-state read the supervisor makes before it relays a preview URL to the person, and what an `ERROR` state does to the ticket that last touched deploy config. It names `deploy-state` and all four states, as FR4 says. Red if any state has no stated action.
+- [ ] AC2 — Given a stubbed `gh` whose latest deployment status is `success`, `in_progress` or `error`, when `deploy-state <sha>` runs, then it prints `READY`, `PENDING` or `ERROR` and exits 0, 3 or 4. Given two environments, one `success` and one `error`, it prints `ERROR` and names the failed one. Given an older `error` and a newer `success` in one environment, it prints `READY`. Asserted in `tests/deploy-state.test.sh`; red under reading only the first deployment, and under reading the oldest status.
+- [ ] AC3 — Given a stub with no deployments and a combined commit status of `failure`, then it prints `ERROR` with the failing context. Given a stub with neither, a stub that exits non-zero, and no `gh` on `PATH`, then each prints `UNKNOWN` with a reason and exits 5. Asserted in `tests/deploy-state.test.sh`; red under treating an empty response as success.
+- [ ] AC4 — Given a stubbed response holding a long token-shaped value outside the fields FR1 prints, then the output does not contain it. Asserted in `tests/deploy-state.test.sh`; red under echoing the response.
+- [ ] AC5 — `tests/skill-size.test.sh` passes, with the sprint skill's reason re-argued if the edit takes it past its margin.
+
+## QA plan
+
+- **Why that level:** the script is pure logic over a stubbed `gh`; AC1 is read by the verify pass.
+- **Specific checks:** AC2-AC4 under their mutations; one real run on a commit of this repo, which
+  deploys nothing, expected `UNKNOWN` or a commit-status result.
+
+## Out of scope
+
+- Reading a hosting provider's own API: stage sessions could not reach it, and it ties the skill to one
+  provider.
+- Reading the state after every push, and holding a deploy-config ticket's close until a deployment is
+  ready. Both were in the finding's candidate. The relay check is the failure that was observed;
+  either is a new ticket if it recurs.
 
 ## Notes & decisions
 
 - 2026-12-15 — filed by retro from one consuming-project finding (2026-12-14); single occurrence
   but ten hours of failed previews and a wasted manual check. next: queue to decide whether the read
   is provider-neutral (`gh` commit statuses) or names the project's Environments row.
+- 2026-12-27 — queue: re-specified. Provider-neutral, through GitHub's record of the commit: no
+  provider credential, and it works wherever the host reports to GitHub. A script rather than prose,
+  because this repo guards behaviour and not wording. **Unverified:** whether a deployment refused for
+  an invalid config is recorded as a deployment or only as a commit status; FR2 reads both, so either
+  is caught. The sprint skill has about 340 bytes left before its size guard fails, hence AC5. Routed
+  `develop`: no decision left.
