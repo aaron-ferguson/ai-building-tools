@@ -3,7 +3,7 @@ id: "0278"
 title: Release the backlog lock when a backlog script dies writing to a closed pipe
 type: bug
 next: verify
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -33,8 +33,8 @@ expects:
   - .tickets/rank
   - .tickets/withdraw
   - tests/lock-release.test.sh # new
-claimed_by:
-claimed_at:
+claimed_by: "f4a9"
+claimed_at: 2026-12-27T05:13:12Z
 touches:
 slice:
 ac_digest: AC1=f8838296 AC2=5a1e3c77 AC3=60a7176f
