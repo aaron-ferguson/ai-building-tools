@@ -417,6 +417,7 @@ tests/money-in-skill-prose.test.sh       # no skill file writes a dollar figure 
 tests/lock-release.test.sh             # a signal ending a backlog script releases the lock and stops it
 tests/main-push-gate.test.sh             # a push to main runs the suite on the pushed commit; tools/release installs that hook
 tests/outcome-schema.test.sh             # a progressed outcome must name its next slice; the validator's if/then
+tests/prototype-template-render.test.sh      # the level-2 template keeps focus and animates once; SKIP where there is no Chrome
 tests/qa-level-once.test.sh              # the QA level is written in one place in the item template
 tests/release.test.sh                    # tools/release verifies the install against the pushed commit
 tests/remote-anchor.test.sh              # a session editing a tool repo anchors to the remote first

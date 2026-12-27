@@ -73,7 +73,7 @@ a { color: var(--accent); text-decoration: none; }
 .topbar .spacer { flex: 1; }
 .app { margin-left: 300px; min-height: calc(100vh - 54px); transition: margin-left .2s ease; }
 .main { padding: 22px 26px 60px; overflow-x: hidden; }
-.view { animation: fade .16s ease; }
+.view.entering { animation: fade .16s ease; } /* render() adds .entering once per view, never on a re-render */
 @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .icon-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2); display: grid; place-items: center; }
@@ -124,7 +124,7 @@ body.drawer-collapsed .drawer { transform: translateX(-100%); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .card-pad { padding: 18px; }
 .card-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
-.card-head h3 { font-size: 14.5px; } .card-head .sub { font-size: 12px; color: var(--ink-2); } .card-head .spacer { flex: 1; }
+.card-head h2, .card-head h3 { font-size: 14.5px; } .card-head .sub { font-size: 12px; color: var(--ink-2); } .card-head .spacer { flex: 1; }
 
 .page-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
 .page-head .titles { flex: 1; min-width: 0; }
@@ -176,6 +176,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .modal-backdrop { position: fixed; inset: 0; background: rgba(15,17,25,.45); display: none; align-items: center; justify-content: center; z-index: 90; }
 .modal-backdrop.open { display: flex; }
 .modal-box { background: var(--panel); border-radius: var(--radius); box-shadow: 0 10px 34px rgba(0,0,0,.3); width: 420px; max-width: calc(100vw - 40px); max-height: calc(100vh - 60px); overflow-y: auto; }
+.modal-backdrop.entering .modal-box { animation: slidein .2s ease; }
 .modal-box.wide { width: 520px; }
 .modal-box .card-head { border-radius: var(--radius) var(--radius) 0 0; }
 
@@ -199,6 +200,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 <div class="app">
   <main class="main" id="main"></main>
 </div>
+<div id="layer"></div>
 <div class="toast-wrap" id="toasts"></div>
 
 <div class="drawer" id="adminDrawer">
@@ -267,7 +269,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
        stress-test truncation, wrapping, and column alignment
    ============================================================ */
 let SEQ = 100;
-function makeItem(o){ return Object.assign({ id: 'ID-' + (SEQ++) }, o); }
+function makeItem(o){ return Object.assign({ id: 'ID-' + (SEQ++), quantity: 1 }, o); }
 
 const DATA_STATES = {
   typical: () => ({ items: [
@@ -329,16 +331,101 @@ $('#drawerToggle').addEventListener('click', () => setDrawerCollapsed(!drawerCol
    globally rather than scoped to one container, since real app navigation
    lives in .app (not the drawer) and this same wiring should pick it up
    wherever it ends up — see the drawer's "View" comment above. ---- */
-let state = { view: 'list', itemId: null };
-function navTo(view, opts = {}) { state.view = view; Object.assign(state, opts); render(); }
+let state = { view: 'list', itemId: null, layer: null };
+function navTo(view, opts = {}) { state.view = view; state.layer = null; Object.assign(state, opts); render(); }
 document.querySelectorAll('[data-nav]').forEach(a => a.addEventListener('click', () => navTo(a.dataset.nav)));
+
+/* ---- render(): wipes and rebuilds the view, and the open layer if there is
+   one, from db + state. Mutate either one in a handler and call it. Three
+   things survive the wipe:
+     - focus: goes back to the control with the same data-key, so give one to
+       every control that can hold focus while its own handler re-renders. A
+       control without one, or one that is gone, loses focus to the view's h1.
+     - the enter animation: plays when the view or its item changes, or a
+       layer opens, and not on any other re-render.
+     - the layer: open while state.layer names one of `layers`. Set it to open
+       one, call closeLayer() to close it; focus moves in and back out. ---- */
+let renderedView = null;   // the view and item last rendered; null before the first render
+let renderedLayer = null;  // the layer last rendered
+let layerOpenerKey = null; // data-key of the control that opened it
 
 function render() {
   document.querySelectorAll('[data-nav].item').forEach(a => a.classList.toggle('active', a.dataset.nav === state.view || (state.view === 'detail' && a.dataset.nav === 'list')));
   const m = $('#main');
+  const viewKey = JSON.stringify([state.view, state.itemId]);
+  const layer = layers[state.layer] ? state.layer : null;
+  const firstRender = renderedView === null;
+  const viewChanged = viewKey !== renderedView;
+  const layerOpened = layer !== null && layer !== renderedLayer;
+  const layerClosed = layer === null && renderedLayer !== null;
+  const focus = readFocus([m, $('#layer')]);
+  if (layerOpened && renderedLayer === null) layerOpenerKey = focus && focus.key;
+
   m.innerHTML = '';
-  m.appendChild((views[state.view] || views.list)());
+  const view = (views[state.view] || views.list)();
+  view.classList.toggle('entering', viewChanged);
+  m.appendChild(view);
+  const heading = view.querySelector('h1') || view;
+  heading.tabIndex = -1;
+  $('#layer').replaceChildren(...(layer ? [buildLayer(layer, layerOpened)] : []));
+  renderedView = viewKey;
+  renderedLayer = layer;
+
+  if (layerOpened) focusOn(focusableIn($('#layer'))[0], heading);
+  else if (layer) { if (focus) focusOn(byKey($('#layer'), focus.key), focusableIn($('#layer'))[0], focus.range); }
+  else if (viewChanged) { if (!firstRender) heading.focus(); }
+  else if (layerClosed) focusOn(byKey(m, layerOpenerKey), heading);
+  else if (focus) focusOn(byKey(m, focus.key), heading, focus.range);
 }
+
+/* What holds focus inside `roots`, or null when focus is elsewhere on the page. */
+function readFocus(roots) {
+  const active = document.activeElement;
+  if (!roots.some(root => root.contains(active))) return null;
+  const hasRange = typeof active.selectionStart === 'number'; // null on a number field, which would throw on restore
+  return { key: active.dataset.key || null, range: hasRange ? [active.selectionStart, active.selectionEnd, active.selectionDirection] : null };
+}
+function byKey(root, key) { return key && root.querySelector(`[data-key="${CSS.escape(key)}"]`); }
+function focusOn(target, fallback, range) {
+  if (target) target.focus({ preventScroll: true });
+  if (!target || document.activeElement !== target) { if (fallback) fallback.focus(); return; } // gone, or rebuilt disabled
+  if (range) target.setSelectionRange(...range);
+}
+function focusableIn(root) {
+  return [...root.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+    .filter(e => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length > 0);
+}
+
+/* ---- Layers: a modal or sheet over the current view. Add one function per
+   layer to `layers` (next to `views`), returning a .modal-box with a heading.
+   Any [data-close] inside it closes it, as do Escape and the backdrop. ---- */
+const layers = {};
+function closeLayer() { state.layer = null; render(); }
+function buildLayer(name, opened) {
+  const backdrop = el('<div class="modal-backdrop open"></div>');
+  backdrop.classList.toggle('entering', opened);
+  const box = layers[name]();
+  const title = box.querySelector('h1, h2, h3');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  if (title) { title.id = title.id || 'layerTitle'; box.setAttribute('aria-labelledby', title.id); }
+  box.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeLayer));
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeLayer(); });
+  backdrop.appendChild(box);
+  return backdrop;
+}
+document.addEventListener('keydown', (e) => {
+  if (!renderedLayer) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeLayer(); return; }
+  if (e.key !== 'Tab') return;
+  const controls = focusableIn($('#layer'));
+  const first = controls[0], last = controls[controls.length - 1];
+  const outside = !controls.includes(document.activeElement);
+  if (outside || document.activeElement === (e.shiftKey ? first : last)) {
+    e.preventDefault();
+    if (first) (e.shiftKey ? last : first).focus();
+  }
+});
 
 /* ---- data-state switcher: rebuilds db from DATA_STATES and re-renders.
    Falls back to the list view if the current selection (e.g. a detail
@@ -347,7 +434,7 @@ function setDataState(key){
   currentDataStateKey = key;
   db = DATA_STATES[key]();
   $('#dataStateSwitch').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.state === key));
-  if (state.itemId && !db.items.some(i => i.id === state.itemId)) { state.view = 'list'; state.itemId = null; }
+  if (state.itemId && !db.items.some(i => i.id === state.itemId)) { state.view = 'list'; state.itemId = null; state.layer = null; }
   render();
 }
 $('#dataStateSwitch').querySelectorAll('[data-state]').forEach(b => b.addEventListener('click', () => setDataState(b.dataset.state)));
@@ -398,7 +485,7 @@ function readableLabelForEl(el){
 function describeClickTarget(target){
   const label = readableLabelForEl(target);
   const meta = [];
-  if (target.dataset) Object.entries(target.dataset).forEach(([k, v]) => { if (k !== 'noLog') meta.push(v === '' ? k : `${k}=${v}`); });
+  if (target.dataset) Object.entries(target.dataset).forEach(([k, v]) => { if (k !== 'noLog' && k !== 'key') meta.push(v === '' ? k : `${k}=${v}`); });
   const tr = target.closest('tr');
   let rowCtx = '';
   if (tr) {
@@ -529,11 +616,36 @@ views.detail = () => {
   v.innerHTML = `
     <div class="breadcrumb" id="bc">Items ›</div>
     <div class="page-head"><div class="titles"><h1>${item.name}</h1><div class="desc">${statusPill(item.status)}</div></div>
-      <button class="btn accent" id="act">Mark Active</button></div>
-    <div class="card"><div class="card-pad">Notes, fields, or tabs for this item go here.</div></div>`;
+      <button class="btn" id="adjust" data-key="adjust">Adjust Quantity</button>
+      <button class="btn accent" id="act" data-key="act">Mark Active</button></div>
+    <div class="card"><div class="card-pad">Quantity: <span class="tnum">${item.quantity}</span>. Notes, fields, or tabs for this item go here.</div></div>`;
   v.querySelector('#bc').addEventListener('click', () => navTo('list'));
   v.querySelector('#act').addEventListener('click', () => { item.status = 'active'; toast(`${item.name} marked active`); render(); });
+  v.querySelector('#adjust').addEventListener('click', () => { state.layer = 'adjust'; render(); });
   return v;
+};
+
+/* The reference layer: a stepper whose clicks re-render. The count is part of
+   each button's name, so a screen reader hears it when focus is put back. */
+layers.adjust = () => {
+  const item = db.items.find(i => i.id === state.itemId);
+  const box = el(`<div class="modal-box"></div>`);
+  box.innerHTML = `
+    <div class="card-head"><h2>Adjust Quantity</h2><span class="spacer"></span>
+      <button class="icon-btn" data-key="close" data-close aria-label="Close">✕</button></div>
+    <div class="card-pad">
+      <div class="flex">
+        <button class="btn" data-key="count-down" aria-label="Decrease quantity, now ${item.quantity}">−</button>
+        <span class="tnum">${item.quantity}</span>
+        <button class="btn" data-key="count-up" aria-label="Increase quantity, now ${item.quantity}">+</button>
+      </div>
+      <div class="divider"></div>
+      <button class="btn primary" data-key="done" data-close>Done</button>
+    </div>`;
+  const step = (by) => { item.quantity = Math.max(0, item.quantity + by); render(); };
+  box.querySelector('[data-key="count-down"]').addEventListener('click', () => step(-1));
+  box.querySelector('[data-key="count-up"]').addEventListener('click', () => step(1));
+  return box;
 };
 
 render();
