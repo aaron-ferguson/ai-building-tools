@@ -3,7 +3,7 @@ id: "0277"
 title: Resume a waiting row through a script once its person has answered
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -20,9 +20,15 @@ expects:
   - .tickets/reopen
   - tests/claim.test.sh
   - tests/reopen.test.sh
-claimed_by:
-claimed_at:
+claimed_by: "b77e"
+claimed_at: 2026-12-27T04:56:16Z
 touches:
+  - skills/queue/templates/claim
+  - skills/queue/templates/reopen
+  - .tickets/claim
+  - .tickets/reopen
+  - tests/claim.test.sh
+  - tests/reopen.test.sh
 slice:
 ac_digest: AC1=e8c5c1db AC2=189e6703 AC3=94b83402 AC4=ebf32096
 ---
