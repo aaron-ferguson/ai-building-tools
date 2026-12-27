@@ -2,8 +2,8 @@
 id: "0283"
 title: Make room in queue, prototype and design, then land eight lessons a using project confirmed
 type: chore
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: verify
 close_by: verify
 qa_manual:
@@ -18,11 +18,12 @@ expects:
   - skills/prototype/SKILL.md
   - skills/design/SKILL.md
   - tests/skill-size.test.sh
-claimed_by: "d50d"
-claimed_at: 2026-12-27T05:43:53Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=be341c6d AC2=c382ab45
+closed: 2026-12-27
 ---
 
 ## Problem
@@ -75,8 +76,8 @@ Each is one or two sentences in the place named, stating the rule and the failur
 
 ## Acceptance criteria
 
-- [ ] AC1 — Each of the eight lessons is in the file and step named above, or this item records why it was dropped or where it went instead, and `tests/skill-size.test.sh` passes with no cap raised. Lesson 1 is recorded as carried by 0277 FR1.
-- [ ] AC2 — Given the three files after the change, when each edited section is read whole, then no sentence left in it contradicts the lesson added: queue's opening rule on where a ticket enters, and design's *Never record the decision*, are the two known to. Red if either still reads as it did at 1ae3376.
+- [x] AC1 — Each of the eight lessons is in the file and step named above, or this item records why it was dropped or where it went instead, and `tests/skill-size.test.sh` passes with no cap raised. Lesson 1 is recorded as carried by 0277 FR1.
+- [x] AC2 — Given the three files after the change, when each edited section is read whole, then no sentence left in it contradicts the lesson added: queue's opening rule on where a ticket enters, and design's *Never record the decision*, are the two known to. Red if either still reads as it did at 1ae3376.
 
 ## QA plan
 
@@ -122,3 +123,22 @@ Each is one or two sentences in the place named, stating the rule and the failur
   - Checked against the scripts: `capture` accepts a draft at `next: verify`; `--restamp` stamps and
     commits an unclaimed item; `handoff`'s *touched but undeclared* line is a note and never a refusal.
   - Suite: `tools/run-suite` at 0d55072 in a clean worktree, 60 files, 0 red. No size cap was raised.
+
+## QA evidence
+
+### 2026-12-27, verify d50d — PASS
+
+Conventions: ../ai-building-conventions
+
+Commands: `tools/run-suite` at 59a26a8 in a clean detached worktree: 61 files, 0 red, 6045 cases passed. `tests/skill-size.test.sh`:
+47 passed. `tests/citations.test.sh`: 52 passed. No lint or typecheck is configured. `ac_digest` matches.
+The tree was clean at the first capture and at the last.
+
+| Row | How it was checked | Paths | Result |
+|---|---|---|---|
+| AC1 | Each lesson found in its named step in the diff of 0d55072: 2 in the sibling-consequences row (a); 3 in the absence-assertions paragraph; 4 in *Set `next` now*; 5 in *From a base product*; 6 in design Step 1; 7 in Step 3, unattended; 8 in Step 4 item 3. Lesson 1 is recorded as 0277 FR1's, 0277 is `done`, and `./claim`'s refusal of a waiting row names `./reopen <id> --resume`. No size cap was changed by the commit | `skills/queue/SKILL.md`, `skills/prototype/SKILL.md`, `skills/design/SKILL.md`, `.tickets/claim`, `tests/skill-size.test.sh` | pass |
+| AC2 | Each edited section read whole. Queue's opening rule now admits a third entry, `verify`, and the re-entry paragraph and *Everything else … routes to `develop`* agree with it. Design's *Never record the decision* now covers only what the brief asks, so it agrees with recording the fact parts. Neither reads as it did at 1ae3376, and a search of `skills/` and `references/` finds no other statement of only two exits | the three skill files | pass |
+
+Checked against the scripts the lessons name: `capture` accepts `next: verify` and `--restamp` takes an
+unclaimed item; `handoff`'s *touched but undeclared* is a note. No guard covers the new wording, as *Out
+of scope* and `CLAUDE.md`, *Tests* intend, so there is nothing to mutate.

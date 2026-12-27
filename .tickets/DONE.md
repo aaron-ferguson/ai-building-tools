@@ -2,6 +2,7 @@
 
 | ID | Title | Type | QA | Closed | Item |
 |------|-------|------|----|--------|------|
+| 0283 | Make room in queue, prototype and design, then land eight lessons a using project confirmed | chore | verify | 2026-12-27 | [items/0283-make-room-in-queue-prototype-and-design-then-land-eight.md](items/0283-make-room-in-queue-prototype-and-design-then-land-eight.md) |
 | 0280 | Have the sprint supervisor read a deployment's state before relaying its preview URL | bug | unit | 2026-12-27 | [items/0280-have-the-sprint-supervisor-read-a-deployment-s-state-before.md](items/0280-have-the-sprint-supervisor-read-a-deployment-s-state-before.md) |
 | 0278 | Release the backlog lock when a backlog script dies writing to a closed pipe | bug | unit | 2026-12-27 | [items/0278-release-the-backlog-lock-when-a-backlog-script-dies-writing.md](items/0278-release-the-backlog-lock-when-a-backlog-script-dies-writing.md) |
 | 0277 | Resume a waiting row through a script once its person has answered | feature | unit | 2026-12-27 | [items/0277-resume-a-waiting-row-through-a-script-once-its-person-has.md](items/0277-resume-a-waiting-row-through-a-script-once-its-person-has.md) |
