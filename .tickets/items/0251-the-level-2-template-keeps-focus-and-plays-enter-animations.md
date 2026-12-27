@@ -158,5 +158,6 @@ FR4 is the `data-key` markup and one sentence in the level-2 `render()` bullet; 
   was green at first and got the nothing-focused case.
 - Against the template before the change the test had 10 failures. The layer was also looked at in one
   900px light-theme screenshot; dark theme and phone widths were not.
+- Suite: `tools/run-suite` at 46a4a9e in a clean worktree, 61 files, 0 red, this one run and not skipped.
 
 ## QA evidence
