@@ -21,7 +21,8 @@ claimed_at: 2026-12-27T05:30:34Z
 touches:
   - skills/prototype/assets/prototype-template.html
   - skills/prototype/SKILL.md
-  - tests/prototype-template-render.test.sh
+  - tests/prototype-template-render.test.sh  # new
+  - README.md
 ac_digest: AC1=8564245c AC2=f0cc5704 AC3=60450131 AC4=f26f84a5 AC5=503d98b6 AC6=3f9a01cb
 ---
 
