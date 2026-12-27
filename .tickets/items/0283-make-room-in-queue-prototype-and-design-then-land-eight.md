@@ -2,27 +2,27 @@
 id: "0283"
 title: Make room in queue, prototype and design, then land eight lessons a using project confirmed
 type: chore
-next: queue
-status: in-progress
+next: develop
+status: ready
 qa_level: verify
 close_by: verify
 qa_manual:
-size: m
+size: s
 created: 2026-12-26
 source: agent (a consuming project, via retro)
 parent:
 blocked_by: []
-relates: ["0277"]
+relates: ["0277", "0251"]
 expects:
   - skills/queue/SKILL.md
   - skills/prototype/SKILL.md
   - skills/design/SKILL.md
   - tests/skill-size.test.sh
-claimed_by: "q83a9"
-claimed_at: 2026-12-27T04:52:43Z
+claimed_by:
+claimed_at:
 touches:
 slice:
-ac_digest: AC1=97569a4c
+ac_digest: AC1=be341c6d AC2=c382ab45
 ---
 
 ## Problem
@@ -52,13 +52,52 @@ The lessons, with the place each belongs and when it was observed:
 8. design Step 4: a prototype the decision updates is expected scope, though `./handoff` reports it
    as touched but undeclared (twice, 2026-12-21).
 
+## Functional requirements
+
+Each is one or two sentences in the place named, stating the rule and the failure it prevents.
+
+- FR1 — queue Step 1, sibling-consequences path (a): a `blocked` sibling, which `./claim` refuses, is
+  amended unclaimed and stamped and committed with `./capture --restamp <id>` (lesson 2).
+- FR2 — queue Step 2, the paragraph on a QA plan's absence assertions: an absence criterion is also
+  checked against the same ticket's other criteria and against the live code (lesson 3).
+- FR3 — queue, *Set `next` now*: a new ticket that only observes code already built and verified
+  elsewhere enters at `next: verify` (lesson 4). The section's opening statement that every ticket
+  leaves at `design` or `develop` is corrected to agree.
+- FR4 — prototype Level 2, *From a base product*: simulated OS chrome is scoped away from the product's
+  global element rules and its window-pinned header (lesson 5).
+- FR5 — design Step 1: a brief the person superseded rather than answered is deleted, with a dated
+  Notes line saying what superseded it (lesson 6).
+- FR6 — design Step 3, unattended: a question with fact and taste parts has its fact parts decided and
+  recorded and only the rest briefed (lesson 7). The paragraph's *Never record the decision* is
+  reworded so the two do not contradict.
+- FR7 — design Step 4: a prototype the decision updates is expected scope, though `./handoff` reports it
+  as touched but undeclared (lesson 8).
+
 ## Acceptance criteria
 
-- [ ] AC1 — Each of the eight lessons is in the file and step named above, or this item records why it
-  was dropped or where it went instead, and `tests/skill-size.test.sh` passes with no cap raised.
+- [ ] AC1 — Each of the eight lessons is in the file and step named above, or this item records why it was dropped or where it went instead, and `tests/skill-size.test.sh` passes with no cap raised. Lesson 1 is recorded as carried by 0277 FR1.
+- [ ] AC2 — Given the three files after the change, when each edited section is read whole, then no sentence left in it contradicts the lesson added: queue's opening rule on where a ticket enters, and design's *Never record the decision*, are the two known to. Red if either still reads as it did at 1ae3376.
+
+## QA plan
+
+- **Why that level:** the change is prose, with no runner for its meaning.
+- **Specific checks:** `tests/skill-size.test.sh`; `tests/citations.test.sh`; the full suite, since
+  existing guards read these files; the diff read against each FR.
+
+## Out of scope
+
+- New guards over the wording (`CLAUDE.md`, *Tests*).
+- Moving anything out of the three files: see the 2026-12-27 note.
 
 ## Notes & decisions
 
 - 2026-12-26 — filed by retro (sprint run-20261226T133920Z) from the 2026-12-22 findings entry. next:
   queue to choose what moves out of each file, to check each lesson is still missing, and to settle
   lesson 1 with 0277.
+- 2026-12-27 — queue: re-specified. **The "make room" half is no longer needed.** At 1ae3376 the size
+  guard allows about 5,200 more bytes in queue and 5,000 in each of prototype and design, since their
+  reasons were re-argued by 0214, 0250 and 0069. Size drops from m to s. Checked each lesson against
+  the current text: 2, 4, 5, 6 and 8 are absent; 3 is half there (shipped guards only); 7 is half there
+  (*Fact-turning questions you still decide*, which *Never record the decision* contradicts for a mixed
+  question). Lesson 1 goes to 0277 FR1. Edits the same file as 0251 in a different section. Routed
+  `develop`: no decision left.
