@@ -15,6 +15,7 @@ the release session, because only a whole-release view can say it.
 ## Unreleased
 
 - A `waiting` row whose person has answered is resumed in one command that also records the answer: `./reopen <id> --resume [<stage>] --answer "<text>"`. `./claim` names that command when it refuses a waiting row. A resumed row whose `blocked_by:` is still open now lands `blocked` instead of `ready`, with its brief renamed `## Answered brief` so the person is not asked again (0277).
+- A backlog script that is interrupted, or piped into something that stops reading (`./claim <id> | head -1`), now always releases the backlog lock, so the next claim or close is not refused by a lock nobody holds. Interrupted by a signal, it stops there with exit code 128 plus the signal number, where before it could go on writing without the lock (0278).
 
 ## 0.9.69 — 2026-12-27
 

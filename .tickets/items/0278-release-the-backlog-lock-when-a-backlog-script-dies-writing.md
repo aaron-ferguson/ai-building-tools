@@ -2,8 +2,8 @@
 id: "0278"
 title: Release the backlog lock when a backlog script dies writing to a closed pipe
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -33,11 +33,12 @@ expects:
   - .tickets/rank
   - .tickets/withdraw
   - tests/lock-release.test.sh # new
-claimed_by: "f4a9"
-claimed_at: 2026-12-27T05:13:12Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=f8838296 AC2=5a1e3c77 AC3=60a7176f
+closed: 2026-12-27
 ---
 
 ## Problem
@@ -65,9 +66,9 @@ Candidate: add `HUP PIPE` to each trap, or release the lock before printing the 
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given a fixture backlog, `./claim <id> | head -1` exits with the claim committed and `.tickets/.lock` absent, and so does `./claim <id> | true`. Asserted in `tests/lock-release.test.sh`; red today under dash.
-- [ ] AC2 — Given a fixture in which each of the nine scripts has a valid call to make, when that call runs with its stdout a pipe whose reader has already exited, then `.tickets/.lock` is absent afterwards, for all nine. Asserted in `tests/lock-release.test.sh`, which derives the list of scripts from the templates that take the lock and reds on one it has no call for; red under dropping PIPE from any one script.
-- [ ] AC3 — Given a `git` shim first on `PATH` that, on `commit`, sends TERM to the calling script and exits 1, when `./claim`, `./handoff` and `./reopen --resume` each run, then each exits 143, makes no commit and leaves no lock. Asserted in `tests/lock-release.test.sh`; red today, where the script survives the signal and retries the commit without the lock.
+- [x] AC1 — Given a fixture backlog, `./claim <id> | head -1` exits with the claim committed and `.tickets/.lock` absent, and so does `./claim <id> | true`. Asserted in `tests/lock-release.test.sh`; red today under dash.
+- [x] AC2 — Given a fixture in which each of the nine scripts has a valid call to make, when that call runs with its stdout a pipe whose reader has already exited, then `.tickets/.lock` is absent afterwards, for all nine. Asserted in `tests/lock-release.test.sh`, which derives the list of scripts from the templates that take the lock and reds on one it has no call for; red under dropping PIPE from any one script.
+- [x] AC3 — Given a `git` shim first on `PATH` that, on `commit`, sends TERM to the calling script and exits 1, when `./claim`, `./handoff` and `./reopen --resume` each run, then each exits 143, makes no commit and leaves no lock. Asserted in `tests/lock-release.test.sh`; red today, where the script survives the signal and retries the commit without the lock.
 
 ## QA plan
 
@@ -82,6 +83,43 @@ Candidate: add `HUP PIPE` to each trap, or release the lock before printing the 
   script now stops with its edit uncommitted, where before it went on without the lock; the scripts'
   own dirty-file refusals report it.
 - SIGKILL, which no trap can catch: an aged lock stays a person's.
+
+## QA evidence
+
+**PASS** — 2026-12-27, verify (f4a9), code at `bf9497a4` (built in `9bc2a49c`).
+
+Conventions: ../ai-building-conventions
+
+- Command run: `tools/run-suite` (`commands.unit_by_file`, every `tests/*.test.sh` without the
+  fail-fast): `59 files, 0 red, 5950 cases passed`. No lint or typecheck is configured.
+- `./next --ac-digest 0278 --check`: `0278: ac_digest matches`.
+- Tree clean before the suite and after the last check, so not advisory.
+- The repo copy is what was verified. All nine `.tickets/` copies are byte-identical to it (FR4, `cmp`).
+- Mutations ran in separate copies of `HEAD`, on `skills/queue/templates/`, the copies
+  `tests/lock-release.test.sh` runs. `sh` here is dash. Control: `lock-release: 39 passed, 0 failed`,
+  and the same with the scripts' shebangs set to bash.
+- The scripts from before the change, under the new test: `2 passed, 37 failed` under dash,
+  `21 passed, 18 failed` under bash.
+
+| Row | Clause | How it was checked | Result |
+|---|---|---|---|
+| AC1 | `claim` piped to `head -1` and to `true`: committed, lock absent | the two cases; both red with `claim`'s EXIT trap gone. The pipe is a race, so also run by hand 20 times: 0 bad | pass |
+| AC2 | each of the nine, reader already gone: lock absent | PIPE dropped from each script in turn: nine mutations, each reds its own script's case | pass |
+| AC2 | the list is derived, and an uncovered script reds | a tenth lock-taking template added: red | pass |
+| AC3 | `claim`, `handoff`, `reopen --resume` exit 143, no commit, no lock | TERM made to release without exiting, in each of the three: red. `claim` exiting 1 instead: red | pass |
+| FR3 | later traps in `handoff` and on `reopen --resume` | TERM put back on each: red | pass |
+| FR3 | later traps in `reopen <done-id> top` | by-hand probe: TERM 143, INT 130, HUP 129, each with no commit and no lock; closed pipe: committed, lock released | holds, **unguarded** |
+
+- **Correction to the build notes:** TERM put back on `reopen`'s later traps reds only on the `--resume`
+  path. The three traps on its other path redden nothing. No AC names that path, so it is parked in
+  `FINDINGS.md`, not failed.
+- `migrate` also takes the lock, by its own `mkdir` and with no trap. FR1's list excludes it; parked.
+- **The choice left to judge: accepted.** AC3's test covers all nine scripts and HUP and INT as well,
+  which is wider than the criterion and contradicts nothing in it.
+- **Not covered:** macOS and Git Bash. The CI run is read after the push to `main`, which this pass does
+  not make. No AC names those platforms.
+- The item has no NFR table; no log, egress, auth or UI surface changed. `CONVENTIONS_CORE.md` read
+  against the diff: nothing to report.
 
 ## Notes & decisions
 
