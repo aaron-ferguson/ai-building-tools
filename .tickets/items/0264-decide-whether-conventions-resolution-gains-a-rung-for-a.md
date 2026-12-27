@@ -109,3 +109,24 @@ session's environment.** This records the person's answer of 2026-12-13 above (O
 - **Criteria:** AC1 rewritten from its placeholder; AC2-AC4 added. `qa_level: verify` and
   `close_by: verify` still fit. No sibling item changes: 0283 edits other sections of
   `skills/queue/SKILL.md`.
+
+### Build — 2026-12-27, develop ab57
+
+Built in fcb066a: FR1, FR2 and FR4 in `references/CONVENTIONS.md`, rungs 1 and 3; FR3 as the paragraph
+closing *Resolution order*; FR5 in `skills/queue/templates/config.yml`; FR6 in `skills/queue/SKILL.md`
+Step 0.
+
+- **Correction to the decision's *Checked 2026-12-27* line:** one script does read the key.
+  `tests/citations.test.sh` (`conventions_dir`) takes the first word after `path:`, so against a list it
+  resolves nothing and that suite goes red. It reads only this repo's own config, whose value stays a
+  single path, so nothing changes here. Turning this repo's value into a list would need that reader
+  changed first.
+- **`tools.path` said it resolves "exactly as" `conventions.path` does**, which would now imply a list,
+  and `./next` reads one value. Both places, *Routing a finding* and the template comment, now say
+  a single path, never a list.
+- A list of one is still a list, so it prints `candidate 1 of 1`.
+- AC3, **run**: a one-off parse with PyYAML 6.0.3 gives a string as shipped, and a list of two with the
+  three commented lines uncommented in place of the single value.
+- AC2's layout, **run** in a scratch directory: the first candidate holds no `CONVENTIONS_CORE.md` and
+  the second does. Following the reference to its printed line is the verify pass's to do.
+- Suite: `tools/run-suite` at fcb066a in a clean worktree, 61 files, 0 red.
