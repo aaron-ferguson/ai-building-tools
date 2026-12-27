@@ -45,8 +45,9 @@ trap 'announce_abort rm -rf "$WORK"' EXIT
 ok()  { PASS=$((PASS+1)); printf '  ok   %s\n' "$1"; }
 bad() { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
 
-# dump <page> <output> [<browser flag>...] — the page's DOM once its scripts have run. A browser that prints the DOM and
-# then does not exit is stopped, and one that never prints it is given up on after a minute.
+# dump <page> <output> [<browser flag>...] — the page's DOM once its scripts have run. A browser that
+# prints the DOM and then does not exit is stopped, and one that never prints it is given up on after a
+# minute.
 dump() {
   python3 - "$BROWSER" "$WORK/profile" "$@" <<'PY'
 import pathlib, subprocess, sys, time
