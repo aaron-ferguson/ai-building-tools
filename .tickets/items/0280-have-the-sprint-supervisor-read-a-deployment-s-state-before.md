@@ -2,8 +2,8 @@
 id: "0280"
 title: Have the sprint supervisor read a deployment's state before relaying its preview URL
 type: bug
-next: verify
-status: in-progress
+next:
+status: done
 qa_level: unit
 close_by: verify
 qa_manual:
@@ -18,11 +18,12 @@ expects:
   - skills/sprint/deploy-state # new
   - tests/deploy-state.test.sh # new
   - tests/skill-size.test.sh
-claimed_by: "17e2"
-claimed_at: 2026-12-27T05:39:49Z
+claimed_by:
+claimed_at:
 touches:
 slice:
 ac_digest: AC1=7b49ab62 AC2=fe2e3c9b AC3=065e3430 AC4=acc9905e AC5=010f9507
+closed: 2026-12-27
 ---
 
 ## Problem
@@ -65,11 +66,11 @@ deploy config closes only on an observed ready deployment.
 
 ## Acceptance criteria
 
-- [ ] AC1 — The sprint skill names the deployment-state read the supervisor makes before it relays a preview URL to the person, and what an `ERROR` state does to the ticket that last touched deploy config. It names `deploy-state` and all four states, as FR4 says. Red if any state has no stated action.
-- [ ] AC2 — Given a stubbed `gh` whose latest deployment status is `success`, `in_progress` or `error`, when `deploy-state <sha>` runs, then it prints `READY`, `PENDING` or `ERROR` and exits 0, 3 or 4. Given two environments, one `success` and one `error`, it prints `ERROR` and names the failed one. Given an older `error` and a newer `success` in one environment, it prints `READY`. Asserted in `tests/deploy-state.test.sh`; red under reading only the first deployment, and under reading the oldest status.
-- [ ] AC3 — Given a stub with no deployments and a combined commit status of `failure`, then it prints `ERROR` with the failing context. Given a stub with neither, a stub that exits non-zero, and no `gh` on `PATH`, then each prints `UNKNOWN` with a reason and exits 5. Asserted in `tests/deploy-state.test.sh`; red under treating an empty response as success.
-- [ ] AC4 — Given a stubbed response holding a long token-shaped value outside the fields FR1 prints, then the output does not contain it. Asserted in `tests/deploy-state.test.sh`; red under echoing the response.
-- [ ] AC5 — `tests/skill-size.test.sh` passes, with the sprint skill's reason re-argued if the edit takes it past its margin.
+- [x] AC1 — The sprint skill names the deployment-state read the supervisor makes before it relays a preview URL to the person, and what an `ERROR` state does to the ticket that last touched deploy config. It names `deploy-state` and all four states, as FR4 says. Red if any state has no stated action.
+- [x] AC2 — Given a stubbed `gh` whose latest deployment status is `success`, `in_progress` or `error`, when `deploy-state <sha>` runs, then it prints `READY`, `PENDING` or `ERROR` and exits 0, 3 or 4. Given two environments, one `success` and one `error`, it prints `ERROR` and names the failed one. Given an older `error` and a newer `success` in one environment, it prints `READY`. Asserted in `tests/deploy-state.test.sh`; red under reading only the first deployment, and under reading the oldest status.
+- [x] AC3 — Given a stub with no deployments and a combined commit status of `failure`, then it prints `ERROR` with the failing context. Given a stub with neither, a stub that exits non-zero, and no `gh` on `PATH`, then each prints `UNKNOWN` with a reason and exits 5. Asserted in `tests/deploy-state.test.sh`; red under treating an empty response as success.
+- [x] AC4 — Given a stubbed response holding a long token-shaped value outside the fields FR1 prints, then the output does not contain it. Asserted in `tests/deploy-state.test.sh`; red under echoing the response.
+- [x] AC5 — `tests/skill-size.test.sh` passes, with the sprint skill's reason re-argued if the edit takes it past its margin.
 
 ## QA plan
 
@@ -120,3 +121,26 @@ deploy config closes only on an observed ready deployment.
     status for this commit`, exit 5.
   - Suite: one full `tools/run-suite` was green but for `tests/citations.test.sh`, red on the missing
     `README.md` line; every suite that reads `README.md` was re-run green after the fix.
+
+## QA evidence
+
+### 2026-12-27, verify 17e2 — PASS
+
+Conventions: ../ai-building-conventions
+
+Commands: `tools/run-suite` (`commands.unit_by_file`) at 59a26a8 in a clean detached worktree: 61 files, 0 red, 6045 cases passed.
+No lint or typecheck is configured. `ac_digest` matches. The tree was clean at the first capture and at
+the last, so nothing dirty intersects the evidence.
+
+| Row | How it was checked | Paths | Result |
+|---|---|---|---|
+| AC1 | Read whole: the read is made before relaying, on the SHA the URL serves; `READY` relays, `PENDING` waits and asks again, `ERROR` relays nothing and routes the ticket (open to `develop`, closed to a reopening `queue` session), `UNKNOWN` relays and says so | `skills/sprint/SKILL.md` Step 2 | pass |
+| AC2 | `tests/deploy-state.test.sh`, 45 passed. Red under: first deployment only; oldest status; oldest deployment; each exit code changed; `error` not a failure; environment not named | `skills/sprint/deploy-state`, `tests/deploy-state.test.sh` | pass |
+| AC3 | Same suite. Red under: empty response as success; no commit-status fallback; `UNKNOWN` exiting 0; `gh` not checked; context not named; `failure` not a failure | same | pass |
+| AC4 | Same suite. Red under: response echoed; URL query kept; a failed call ignored | same | pass |
+| AC5 | `tests/skill-size.test.sh`, 47 passed; the sprint reason names what was considered relocating for this edit | `tests/skill-size.test.sh` | pass |
+| NFR Security | The row's check is AC4's, red under the two leaking mutations. By reading: only `gh api` GETs, no write | `skills/sprint/deploy-state` | pass, guarded |
+
+Mutations: 17 of 17 red, between two green controls, in a second worktree. Real runs on two commits of
+this repo: `UNKNOWN GitHub records no deployment and no commit status for this commit`, exit 5. **Not
+observed:** a real deployment in any other state; every `READY`, `PENDING` and `ERROR` here is a stub's.

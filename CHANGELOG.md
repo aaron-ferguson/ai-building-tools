@@ -16,6 +16,7 @@ the release session, because only a whole-release view can say it.
 
 - A `waiting` row whose person has answered is resumed in one command that also records the answer: `./reopen <id> --resume [<stage>] --answer "<text>"`. `./claim` names that command when it refuses a waiting row. A resumed row whose `blocked_by:` is still open now lands `blocked` instead of `ready`, with its brief renamed `## Answered brief` so the person is not asked again (0277).
 - A backlog script that is interrupted, or piped into something that stops reading (`./claim <id> | head -1`), now always releases the backlog lock, so the next claim or close is not refused by a lock nobody holds. Interrupted by a signal, it stops there with exit code 128 plus the signal number, where before it could go on writing without the lock (0278).
+- Before a sprint hands a person a preview URL, it runs `skills/sprint/deploy-state <sha>`, which reads GitHub's record of that commit's deployment. A failed deployment is not relayed: the ticket that last touched the deploy config is sent back instead. An unfinished one is waited for, and one that could not be read is relayed with that said (0280).
 
 ## 0.9.69 — 2026-12-27
 
