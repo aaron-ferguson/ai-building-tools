@@ -25,7 +25,7 @@ claimed_by:
 claimed_at:
 touches:
 slice:
-ac_digest: AC1=3b537a84 AC2=002e7ffc AC3=5117078c AC4=793082aa AC5=27f747ae AC6=32bdf4a3 AC7=ee39de9a AC8=82ebce63 AC9=cb7008f7 AC10=ca410593
+ac_digest: AC1=3b537a84 AC2=002e7ffc AC3=b3f077de AC4=793082aa AC5=27f747ae AC6=32bdf4a3 AC7=ee39de9a AC8=82ebce63 AC9=cb7008f7 AC10=ca410593
 ---
 
 ## Problem
@@ -51,11 +51,11 @@ the same tests manually then again in ci isn't helpful."
 - FR3 — The suite runs once per release, in CI. `tools/release` no longer runs it locally.
   `.githooks/pre-push` asks GitHub whether the commit going to `main` has a passing run: it lets that
   commit through without running the suite, and refuses any other, naming `tools/release push`.
-- FR4 — The verdict is per job, never the run's own conclusion, which reads `failure` when macOS was only
-  waived. Linux and Windows must each conclude `success`. macOS must conclude `success`, or be waived:
-  conclusion `cancelled` with an annotation holding "not acquired by Runner". Anything else refuses,
-  including a macOS job cancelled for another reason and an expected job that is missing. One piece of
-  code decides this, and both `tools/release` and the hook use it.
+- FR4 — Linux, Windows and macOS must each conclude `success`. Anything else refuses, including an
+  expected job that is missing and a macOS job GitHub cancelled because no Mac was free. For that last
+  case alone, a `cancelled` job whose annotation holds "not acquired by Runner", the tool says no Mac was
+  free, re-runs that job and goes on waiting. One piece of code decides this, and both `tools/release`
+  and the hook use it.
 - FR5 — Until CI passes, the checkout is as it was: the release commit is made away from the working tree
   and the local branch moves only when `main` does. On a red it names each job that did not pass, its
   conclusion and the run's URL.
@@ -81,7 +81,7 @@ the same tests manually then again in ci isn't helpful."
 | Dimension | Requirement for this item | How it would red | Convention |
 |---|---|---|---|
 | Security | A failed `gh` call's response body is not printed, only the call and its HTTP status, since an error body can carry a credential | a stub `gh` whose error body holds a token-shaped string; the case greps the output for that shape | `security-conventions.md` |
-| CI/CD | The macOS waiver matches the one cause the user accepted and no other | AC3's case with a `cancelled` macOS job and a different annotation releases | `cicd-conventions.md` |
+| CI/CD | No platform is ever waived | AC3's case with a macOS job cancelled for want of a Mac releases | `cicd-conventions.md` |
 | Documentation | The text FR12 names states the order the code runs | prose only — no artifact yet | `documentation-conventions.md` |
 
 ## Acceptance criteria
@@ -94,11 +94,11 @@ Every criterion runs against fixture checkouts and bare remotes, with a stub `gh
 - [ ] AC2 — Given the candidate's Windows job concludes `failure`, then it exits non-zero, names that job
   and the run's URL, the remote's `main`, the local `HEAD`, `plugin.json` and the install record are
   unchanged, and the candidate branch is gone. Red if `main` is pushed before the verdict is read.
-- [ ] AC3 — Given Linux and Windows `success`, the run's own conclusion `failure`, and macOS `cancelled`
-  with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts",
-  then the release goes ahead and prints that macOS was waived. Given macOS `failure`, or `cancelled`
-  with any other annotation, or no macOS job in the run, then it refuses. Red if the run's own
-  conclusion decides, or if every cancelled macOS job is waived.
+- [ ] AC3 — Given Linux and Windows `success` and macOS `cancelled` with the annotation "The job was not
+  acquired by Runner of type hosted even after multiple attempts", then `main` does not move, the macOS
+  job is re-run, and once it concludes `success` the release goes ahead. Given macOS `failure`, or
+  `cancelled` with any other annotation, or no macOS job in the run, then it refuses. Red if a cancelled
+  macOS job is read as a pass.
 - [ ] AC4 — Given a fixture whose test file records each time it runs, when a release completes with CI
   passing, then that file has not run on the releasing machine. Given the same fixture with no
   `tests.yml`, then it has run. Red if step 6 or the hook still runs the suite.
@@ -172,3 +172,11 @@ Every criterion runs against fixture checkouts and bare remotes, with a stub `gh
     `candidate/` branch, waits, and fast-forwards `main` to the tested commit. A squash or a merge button
     makes a new, untested commit.
   - Turning the ruleset on changes a repository setting, so it is confirmed with the user first.
+- 2026-12-29 — **the user withdrew the macOS waiver:** "we should update our rules to not allow for passes
+  if there's no machine. I made that decision when I was trying to move fast, but realistically, we
+  should prioritize security and stability over speed." FR4, AC3 and the CI/CD row are rewritten to it,
+  and every waiver in the notes above is superseded.
+- 2026-12-29 — the ruleset exists: `main` requires `test (ubuntu-latest)`, `test (windows-latest)` and
+  `test (macos-latest)`, with no bypass. So the extra last job in the 2026-12-27 design is not needed,
+  and nobody has to turn the ruleset on. **`tools/release` cannot release until this ticket lands**,
+  because it pushes an untested version commit straight to `main`.
