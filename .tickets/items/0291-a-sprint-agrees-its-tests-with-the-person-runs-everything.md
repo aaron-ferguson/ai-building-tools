@@ -3,18 +3,29 @@ id: "0291"
 title: A sprint agrees its tests with the person, runs everything once before the shared branch, and repairs a red itself
 type: feature
 next: develop
-status: in-progress
+status: ready
 qa_level: unit
 close_by: verify
-size:
+size: m
 created: 2026-12-30
 source: split
 parent: "0286"
 blocked_by: []
-relates: []
+relates: ["0289", "0290"]
 expects:
-claimed_by: "fe60"
-claimed_at: 2026-12-30T07:02:56Z
+<<<<<<< ours
+claimed_by:
+claimed_at:
+=======
+  - skills/sprint/SKILL.md
+  - skills/verify/SKILL.md
+  - skills/queue/templates/config.yml
+  - tests/sprint.test.sh
+  - README.md
+  - CHANGELOG.md
+claimed_by:
+claimed_at:
+>>>>>>> theirs
 touches:
 ac_digest: AC9=03c5c652
 ---
@@ -34,6 +45,11 @@ Slice S3 of 0286. The outcome, the problem and the NFRs belong to the outcome: [
 
 - [ ] AC9 — Given `skills/sprint/SKILL.md` as shipped (FR13, FR14, FR15), when a run is walked through it from the proposal to the checklist, once with a green full run and once with a red one, then the green one pushes the shared branch only where the project allows it, at the tested commit; the red one pushes nothing, repairs, and runs the full run again at the new commit; and the checklist's line on a release is right for the same commit, for a later one, and for a release holding two sprints' work. Red: a path on which the shared branch moves to a commit with no green run.
 
+
+## QA plan
+
+- **Why that level:** the change is the supervisor's prose; AC9 is walked through, both ways, and written down step by step.
+- **Specific checks:** `tests/sprint.test.sh`, `tests/sprint-ledger.test.sh`, `tests/skill-size.test.sh`; then `tools/run-suite` once, for the whole of the outcome.
 
 ## Notes & decisions
 
