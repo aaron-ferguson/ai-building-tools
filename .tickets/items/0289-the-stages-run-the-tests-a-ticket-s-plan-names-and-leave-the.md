@@ -6,17 +6,26 @@ next: develop
 status: ready
 qa_level: unit
 close_by: verify
-size:
+size: m
 created: 2026-12-30
 source: split
 parent: "0286"
 blocked_by: []
-relates: []
+relates: ["0290", "0291"]
 expects:
+  - skills/develop/SKILL.md
+  - skills/verify/SKILL.md
+  - skills/queue/SKILL.md
+  - skills/queue/templates/item.md
+  - skills/queue/templates/config.yml
+  - .tickets/item.md
+  - tests/batching.test.sh
+  - tests/qa-level-once.test.sh
+  - CHANGELOG.md
 claimed_by:
 claimed_at:
 touches:
-ac_digest: AC1=05154c0d AC2=97eab1b8
+ac_digest: AC1=66a6a9cc AC2=97eab1b8
 ---
 
 ## Outcome
@@ -32,8 +41,13 @@ Slice S1 of 0286. The outcome, the problem and the NFRs belong to the outcome: [
 
 ## Acceptance criteria
 
-- [ ] AC1 — Given the four skills and `templates/item.md` as shipped (FR1, FR2, FR3, FR4), when they are read against the table in *Problem*, then none of the sentences named there is left, in those words or in others, and each of FR1 to FR4 is stated in one place that the others cite. Red: a stage that is still told to run every suite for each ticket or leg.
+- [ ] AC1 — Given the four skills and `templates/item.md` as shipped (FR1, FR2, FR3, FR4), when they are read against the outcome's table in *Problem*, its rows for FR1, FR3 and FR4, then none of the sentences named in those rows is left, in those words or in others, and each of FR1 to FR4 is stated in one place that the others cite. Red: a stage that is still told to run every suite for each ticket or leg.
 - [ ] AC2 — Given a dispatch prompt that says a full run is to come, and an item whose plan names one browser file and one unit file, when `develop` and then `verify` are walked through step by step from their text, then the commands each would run are the quick suite, those two files, and nothing else; and with no `commands.full_gate` in the config, `develop` also runs every suite once before the shared branch (FR3). Red: a step that sends either to a whole slow suite.
+
+## QA plan
+
+- **Why that level:** the change is prose, which no guard may grep here; the suites show that nothing beside it broke. AC1 and AC2 are read and walked through.
+- **Specific checks:** `tests/batching.test.sh`, `tests/qa-level-once.test.sh`, `tests/skill-size.test.sh`, `tests/backlog-scripts-installed.test.sh`, `tests/citations.test.sh`. A guard that holds a sentence the outcome's table replaces is changed or taken out on purpose, and the notes say which.
 
 ## Notes & decisions
 
