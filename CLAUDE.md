@@ -86,11 +86,14 @@ it does (0169).
 ## Portability traps
 
 Scripts and suites run on macOS, Linux and Windows (Git Bash). The pre-push hook tests only the
-machine pushing, so read the CI run on `main` after every push. **A release is done when Linux,
-Windows and macOS pass, and macOS is waived for a run GitHub had no Mac for** (the user's decision,
-2026-12-26). Every push still triggers the macOS job, so read its result. GitHub cancels it after
-about 15 minutes when no Mac is free ("not acquired by Runner"): report "macOS waived, no machine"
-and do not re-run it. A macOS job that ran and failed is a real red, to be fixed.
+machine pushing. **Nothing reaches `main` until Linux, Windows and macOS have all passed in CI on that
+exact commit, and there is no exception for a run GitHub had no Mac for** (the user's decision,
+2026-12-29: security and stability over speed; it replaces the 2026-12-26 waiver). A GitHub ruleset on
+`main` enforces it for every push. Open a pull request, wait for the three jobs, then fast-forward
+`main` to the tested commit; a squash or the merge button makes a commit CI has not tested. GitHub
+cancels the macOS job after about 15 minutes when no Mac is free ("not acquired by Runner"): that is
+not a pass, so re-run that job alone and wait, however long it takes. `tools/release` still pushes a new
+version commit straight to `main`, which the ruleset refuses, so no release can go out until 0284.
 Each of these has been red here:
 
 - **macOS awk** refuses a line break in a `-v` value: pass it through the environment.
