@@ -3,7 +3,7 @@ id: "0291"
 title: A sprint agrees its tests with the person, runs everything once before the shared branch, and repairs a red itself
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 size: m
@@ -14,8 +14,8 @@ blocked_by: []
 relates: ["0289", "0290"]
 expects:
 <<<<<<< ours
-claimed_by:
-claimed_at:
+claimed_by: "b231"
+claimed_at: 2026-12-30T07:03:09Z
 =======
   - skills/sprint/SKILL.md
   - skills/verify/SKILL.md
@@ -23,8 +23,8 @@ claimed_at:
   - tests/sprint.test.sh
   - README.md
   - CHANGELOG.md
-claimed_by:
-claimed_at:
+claimed_by: "b231"
+claimed_at: 2026-12-30T07:03:09Z
 >>>>>>> theirs
 touches:
 ac_digest: AC9=03c5c652
