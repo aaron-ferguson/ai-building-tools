@@ -619,3 +619,5 @@ Tier 5: one decision, seen once; last of the retro's rows.
 Tier 2: until it lands every release can put a platform-only break on other machines, and each such break costs a second release. The queue is otherwise empty, so it stands alone at the top.
 
 Tier 1: main is red on Windows now, and 0284 would refuse every release while it is, so this goes first.
+
+Tier 2: every sprint in every using project loses most of its hours to test runs that repeat each other, and the person asked for it by name. Below 0284, its prerequisite: no release can carry this to a project until that lands.
