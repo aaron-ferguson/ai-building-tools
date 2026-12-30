@@ -273,6 +273,18 @@ assert_eq "0257 AC4/AC5: after git merge main it exits 0" "$RC" 0
 assert_eq "0257 AC4: HEAD is still side" "$(git -C "$FIX/repo" symbolic-ref --short HEAD)" side
 assert_eq "0257 AC4: the branch list is unchanged" "$(branch_list "$FIX/repo")" "$branches_before"
 
+echo "a row already in place keeps its --ranking text (retro 2026-12-25)"
+fresh
+run 0002 top
+before="$(commits)"
+printf 'It stays first: it unblocks the rest.\n' > "$FIX/stay.md"
+run 0002 top --ranking "$FIX/stay.md"
+assert_eq "exits 0" "$RC" 0
+assert_eq "the text is appended to RANKING.md" "$(tail -1 "$(BL)/RANKING.md")" "It stays first: it unblocks the rest."
+assert_eq "one commit" "$(commits)" "$((before + 1))"
+run 0002 top
+assert_contains "with no --ranking it still changes nothing" "$OUT" "nothing was changed or committed"
+
 echo "--help"
 fresh
 run --help

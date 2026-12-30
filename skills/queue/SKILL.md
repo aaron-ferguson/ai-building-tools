@@ -464,7 +464,9 @@ see it.
 removal of a phrase an existing test requires and the next session must choose between its own
 ticket and another's guard. **Check an absence criterion against the same ticket's other criteria and
 the live code as well**: one forbidding what another criterion, or code the ticket keeps, needs present
-can never pass. **Compute an absence assertion's expected wrong answer
+can never pass. **A criterion saying "every" or naming several screens is checked against each one
+before it is ranked**: one asked for one-line titles on two screens whose titles take two lines at the
+width it named, and came back unbuilt (a using project, 2026-12-27). **Compute an absence assertion's expected wrong answer
 from the fixture rather than estimating it**, or name no value at all: an estimated constant that
 never appears reddens through some generic branch instead, so the message that would have named the
 cause never fires. **A secret's absence is asserted against the value's shape, never its name** —

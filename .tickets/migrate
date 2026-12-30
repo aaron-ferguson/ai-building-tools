@@ -43,7 +43,7 @@ trap 'rm -f "$MIGRATE_COPY"' EXIT
 
 DIR="$MIGRATE_DIR"
 TOKEN="${1:-}"
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 case "$DIR" in
   */.tickets)

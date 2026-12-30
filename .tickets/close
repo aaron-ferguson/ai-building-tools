@@ -91,7 +91,7 @@ LOCK="$DIR/.lock"
 # session running this script never executes (0090 FR4). The generic name is deliberate: the script
 # cannot know which model is driving it, and guessing wrong is worse than the convention's own
 # literal.
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 # `--help` answers before anything reads the queue (0242 FR26, was 0066 FR2): it used to be read as a
 # ticket id with no token and refused, which reads as "this script has no help".
@@ -1566,10 +1566,10 @@ git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
 # Retry briefly: the other window may hold .git/index.lock mid-commit. Never remove that lock.
 n=0
 # shellcheck disable=SC2086
-until git -C "$DIR" commit -q -m "Close $ID [$TOKEN]" -m "$COAUTHOR" -- "$QUEUE" "$DONE" "$item" ${EPIC_ITEM:+"$EPIC_ITEM"} $RECONCILED_PATHS ${CHANGELOG:+"$CHANGELOG"} 2>/dev/null; do
+until GIT_SAID="$(git -C "$DIR" commit -q -m "Close $ID [$TOKEN]" -m "$COAUTHOR" -- "$QUEUE" "$DONE" "$item" ${EPIC_ITEM:+"$EPIC_ITEM"} $RECONCILED_PATHS ${CHANGELOG:+"$CHANGELOG"} 2>&1 >/dev/null)"; do
   n=$((n + 1))
   [ "$n" -lt 30 ] || {
-    echo "could not commit the close (git busy) — the files are edited but uncommitted" >&2
+    echo "could not commit the close (git said: ${GIT_SAID:-nothing}) — the files are edited but uncommitted" >&2
     exit 1
   }
 done

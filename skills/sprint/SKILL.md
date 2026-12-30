@@ -734,11 +734,12 @@ its detail landed.
 **It is an array because a gate is several tickets.** Three tickets with three different verdicts
 is the ordinary case, and all three route independently.
 
-**After an outcome whose `commits` is non-empty, push the work branch before the next dispatch,
-where `git-conventions.md` *Pushing* grades that push as sync**: the project's Environments block
-says the branch deploys nothing, and no one else works from it. It is the only off-machine copy of
-claims that exist on that branch alone (`CONCURRENCY.md`, *The backlog is written on one branch*),
-and it satisfies a harness Stop hook demanding pushed commits rather than fighting it. A branch that
+**Push the work branch once per finished build or verify and once at the run's end, where
+`git-conventions.md` *Pushing* grades that push as sync**: the project's Environments block says the
+branch deploys nothing, and no one else works from it. A claim, a hand-off or a finding alone waits for
+the next one, whatever a Stop hook asks, and a commit about to be merged and pushed goes up once, not
+twice. Hosts count pushes and cut off a project that makes too many (`infrastructure-conventions.md`,
+*Hosted Services Have Limits*): 87 in a day cost one every deployment for 24 hours. A branch that
 can deploy, that others work from, or that no Environments row grades is gated: push nothing,
 escalate once per run naming the branch and its unpushed count, and keep dispatching.
 
@@ -756,6 +757,8 @@ evidence; the wrapper's exit is the supervisor's plumbing, not the stage's resul
 answer early and may keep working: 0180's verify returned `blocked` and then closed the ticket.
 `--drive` reads the rows, so routing survives it; the report does not. Where a ticket's `next:` or
 `status:` in the outcome disagrees with its row, the row wins and the report names both.
+
+**`release_conditions` stops nothing**: copy each onto the release checklist and keep dispatching.
 
 **`conventions_resolved: null` is an escalation, not a pass.** The project makes conventions
 mandatory; a stage that resolved none built against no standard.
@@ -919,7 +922,8 @@ suite the project already required (a using project, 2026-12-19). It runs the ga
 `stage: verify` with an empty `tickets` array. **A red reopens nothing**: each ticket closed on its
 own evidence at its own level, which no later run discharges (verify Step 2). Write the red as an
 escalation naming the SHA and the failing specs; the release checklist marks the push to `main`
-outstanding and blocked on it. A green is a done line on that checklist, with its SHA.
+outstanding and blocked on it. A green is a done line on that checklist, with its SHA and tallies
+from the outcome's `gate`; no `gate` means no proof it ran, so escalate.
 
 **The tail is `retro`, and then `queue`.** Dispatching only the retro is the asymmetry `0060` opens
 on, arriving as a dispatch: `retro` is the terminal sweeper for the *lesson* half and only a `queue`
@@ -928,7 +932,8 @@ sweep can take the *work* half, so a tail of one leaves the buffer holding what 
 after the gate crosses, and run the design-windows check (the *Design beside other stages* section) before each
 tail stage, waiting while it prints any `open` line. Including each other — both rewrite the skills
 and the backlog scripts every other session is executing, and a stage that resolved its instructions
-before the rewrite is running a version nothing else in the repo agrees with.
+before the rewrite is running a version nothing else in the repo agrees with. **Skip the `queue` half,
+and report it, when every entry left is marked `[for <repo>]` and holds `**Exact change`.**
 
 **Once per run, and a completed retro does not re-arm it.** `retro`'s own closing step parks what
 surprised *it*, so a supervisor that re-derives statelessly afterwards can read a count and

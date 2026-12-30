@@ -79,7 +79,7 @@ fi
 # --- end of where the backlog lives ---
 
 # The generic trailer, for `handoff`'s reason: the script cannot know which model is driving it.
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 # The leak is the NAME after the separator, never the word: `<name>`, `{name}` and `$USER` pass.
 # This line is byte-equal to tests/measurement.test.sh's, which tests/park.test.sh asserts, so the
@@ -337,9 +337,9 @@ cat "$new" > "$BUFFER"
 summary="$(printf '%s' "$trimmed" | sed 's/\*\*//g' | cut -c1-60)"
 n=0
 # Retry briefly: the other window may hold .git/index.lock mid-commit. Never remove that lock.
-until git -C "$DIR" commit -q -m "Park finding: $summary" -m "$COAUTHOR" -- FINDINGS.md 2>/dev/null; do
+until GIT_SAID="$(git -C "$DIR" commit -q -m "Park finding: $summary" -m "$COAUTHOR" -- FINDINGS.md 2>&1 >/dev/null)"; do
   n=$((n + 1))
-  [ "$n" -lt 30 ] || { cat "$backup" > "$BUFFER"; echo "could not commit (git busy) — the buffer is as it was" >&2; exit 1; }
+  [ "$n" -lt 30 ] || { cat "$backup" > "$BUFFER"; echo "could not commit (git said: ${GIT_SAID:-nothing}) — the buffer is as it was" >&2; exit 1; }
 done
 
 rel="$(git -C "$DIR" rev-parse --show-prefix 2>/dev/null || true)FINDINGS.md"

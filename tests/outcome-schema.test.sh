@@ -126,6 +126,17 @@ invalid "an undeclared key inside slice is refused" "$SCHEMA" "$WORK/extra-key.j
 # The validator's conditional, against a schema authored here and knowing nothing about outcomes,
 # so the cases above cannot pass by a validator that ignores `if` and a schema that happens to
 # require `slice` unconditionally.
+echo "a full gate proves it ran, and a release condition is not an escalation (retro 2026-12-25)"
+envelope() { # envelope <name> <extra top-level members>
+  printf '{"stage": "verify", "commits": [], "cost_usd": 1, "findings_parked": 0, "conventions_resolved": "x", "escalation": null, "tickets": [], %s}\n' "$2" > "$WORK/$1.json"
+}
+envelope gate '"gate": {"sha": "abc1234", "exit_code": 0, "tallies": "unit 12 passed"}'
+valid "a gate with sha, exit code and tallies validates" "$SCHEMA" "$WORK/gate.json"
+envelope gate-bare '"gate": {"sha": "abc1234"}'
+invalid "a gate with no exit code is refused" "$SCHEMA" "$WORK/gate-bare.json" "'exit_code'"
+envelope release '"release_conditions": ["a yes by name before production"]'
+valid "release_conditions beside a null escalation validates" "$SCHEMA" "$WORK/release.json"
+
 echo "0231 FR7 — tools/validate-json-schema.py applies if/then/else"
 cat > "$WORK/cond.schema.json" <<'EOF'
 {"type": "object",

@@ -184,8 +184,8 @@ or `main`; it is no longer the only way to write on another one.
 are merged.** A claim made on `claude/x` holds against every session that later merges from or
 works on `claude/x`, and against no session reading only `main`. Two sessions on two work branches
 can therefore each claim the same row, and nothing here can see it. What keeps those commits from
-being lost is **pushing that branch** after each commit-bearing outcome, as sync that deploys
-nothing (`git-conventions.md`, *Pushing*). The push is a stage's act, never a lock-held script's.
+being lost is **pushing that branch** when a build or a verify finishes and when the session ends,
+never for a claim or a finding alone, as sync that deploys nothing (`git-conventions.md`, *Pushing*). The push is a stage's act, never a lock-held script's.
 
 ## A behind checkout fast-forwards only over backlog commits
 

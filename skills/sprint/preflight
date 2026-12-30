@@ -21,8 +21,9 @@
 #
 # Exit: 0 whenever the state could be read; 2 on bad usage or outside a git checkout.
 #
-# NETWORK: one `git fetch` of the shared branch from origin, and nothing else. A re-check after
-# --repair re-reads the refs that fetch wrote rather than fetching again.
+# NETWORK: one `git fetch` of the shared branch from origin and, in a consuming project whose config.yml
+# names a tools.path, one `git fetch` in that checkout; nothing else. A re-check after --repair re-reads
+# the refs those fetches wrote rather than fetching again.
 #
 # --repair applies only REPAIR lines, which are only ever `git merge --ff-only origin/<shared>` and,
 # in a consuming project, `sync-scripts --apply`, which re-copies the backlog scripts this install has
@@ -85,6 +86,37 @@ UP="origin/$SB"
 
 FETCH_OK=1
 FETCH_ERR="$(git fetch -q origin "$SB" 2>&1)" || FETCH_OK=0
+
+# --- the tools checkout whose findings the gate counts (retro 2026-12-27) ---
+# `./next --findings` reads that checkout's buffer and leaves it out where no retro could reach it
+# (0279), but from the refs on disk: nothing fetched them, so a checkout 181 commits behind counted
+# entries that had been drained upstream long before. The fetch is the whole fix; the state is only
+# reported, since moving another repo's checkout is the person's call.
+TOOLS_DIR=""; TOOLS_ERR=""
+if [ -f "$BACKLOG/config.yml" ]; then
+  _tp="$(awk '/^tools:[ \t]*$/ { t = 1; next } t && /^[^ \t#]/ { t = 0 }
+    t && /^[ \t]+path:/ { v = $0; sub(/^[ \t]*path:[ \t]*/, "", v); sub(/[ \t]+$/, "", v); print v; exit }' "$BACKLOG/config.yml")"
+  if [ -n "$_tp" ] && git -C "$_tp" rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1 \
+     && [ "$(git -C "$_tp" rev-parse --show-toplevel)" != "$(git rev-parse --show-toplevel)" ]; then
+    TOOLS_DIR="$_tp"
+    TOOLS_ERR="$(git -C "$_tp" fetch -q 2>&1)" && TOOLS_ERR="" || TOOLS_ERR="${TOOLS_ERR:-git gave no reason}"
+  fi
+fi
+tools_check() {
+  [ -n "$TOOLS_DIR" ] || return 0
+  if [ -n "$TOOLS_ERR" ]; then
+    line "FINDING tools-checkout git fetch in $TOOLS_DIR failed, so its findings may be out of date: $(printf '%s' "$TOOLS_ERR" | tr '\n' ' ')"
+    line "ASK check the remote and the network; read that checkout's buffer as a cached copy"
+    return 0
+  fi
+  _tb="$(git -C "$TOOLS_DIR" rev-list --count 'HEAD..@{u}')"
+  if [ "$_tb" -eq 0 ]; then
+    line "FINDING tools-checkout $TOOLS_DIR is not behind its remote"; line "OK"
+  else
+    line "FINDING tools-checkout $TOOLS_DIR is behind its remote by $_tb commit(s), so its findings buffer is an old copy"
+    line "ASK git -C $TOOLS_DIR merge --ff-only '@{u}', or read the remote's buffer; never repaired here"
+  fi
+}
 
 line() { printf '%s\n' "$*" >> "$TMP/out"; }
 
@@ -207,6 +239,7 @@ checks() {
   _pj="$(json_field name < .claude-plugin/plugin.json 2>/dev/null || true)"
   if [ -z "$THIS_PLUGIN" ] || [ "$_pj" != "$THIS_PLUGIN" ]; then
     scripts_check
+    tools_check
     line "SKIPPED install this is not the ${THIS_PLUGIN:-plugin}'s source checkout, so there is no release to compare against"
     line "SKIPPED unreleased this is not the ${THIS_PLUGIN:-plugin}'s source checkout, so it has no CHANGELOG to release"
     return 0

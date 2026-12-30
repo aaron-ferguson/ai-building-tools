@@ -1285,6 +1285,18 @@ assert_contains "touches: holds both new paths" "$(cat "$FIX/.tickets/items/0290
   - src/three.ts
   - src/four.ts'
 
+echo "a re-scope to the same paths is not a busy git (retro 2026-12-25)"
+before="$(git -C "$FIX" rev-list --count HEAD)"
+out="$(cd "$FIX" && .tickets/claim 0290 tok0 --touches src/three.ts src/four.ts 2>&1)" && rc=0 || rc=$?
+assert_rc "exits 0" "$rc" 0 "$out"
+assert_contains "says the paths are already these" "$out" 'already exactly these paths'
+assert_not_contains "never says git is busy" "$out" 'git busy'
+assert_contains "adds no commit" "$(git -C "$FIX" rev-list --count HEAD)" "$before"
+
+echo "BACKLOG_COMMIT_TRAILER replaces the fixed trailer (retro 2026-12-25)"
+scaffold "$FIVE_HEAD" "$FIVE_SEP" '| 0292 | Own trailer | develop | ready | 0000 |' 0292
+out="$(cd "$FIX" && BACKLOG_COMMIT_TRAILER='Co-Authored-By: Fixture <fixture@example.com>' .tickets/claim 0292 2>&1)" || true
+assert_contains "the commit carries it" "$(git -C "$FIX" log -1 --format=%B)" 'Co-Authored-By: Fixture <fixture@example.com>'
 
 # --- 0277 AC2 — a waiting row's refusal names the scripted way back ----------------------------
 echo "0277 AC2 — a waiting row is refused naming ./reopen --resume, and no other status is"

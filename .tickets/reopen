@@ -109,7 +109,7 @@ DONE="$DIR/DONE.md"
 LOCK="$DIR/.lock"
 
 # The generic trailer, for `handoff`'s reason: the script cannot know which model is driving it.
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 ID="${1:-}"
 POSITION="${2:-}"
@@ -674,9 +674,9 @@ if [ -n "$RESUME" ]; then
     exit 1
   }
   n=0
-  until git -C "$DIR" commit -q -m "Resume $ID at $rs_stage" -m "$COAUTHOR" -- "$QUEUE" "$item" 2>/dev/null; do
+  until GIT_SAID="$(git -C "$DIR" commit -q -m "Resume $ID at $rs_stage" -m "$COAUTHOR" -- "$QUEUE" "$item" 2>&1 >/dev/null)"; do
     n=$((n + 1))
-    [ "$n" -lt 30 ] || { echo "could not commit the resume (git busy) — the files are edited but uncommitted" >&2; exit 1; }
+    [ "$n" -lt 30 ] || { echo "could not commit the resume (git said: ${GIT_SAID:-nothing}) — the files are edited but uncommitted" >&2; exit 1; }
   done
   echo "resumed $ID: next $rs_stage, status $rs_land${rs_epic:+ (its row is that of $rs_epic)}"
   [ -z "$rs_open" ] || echo "blocked, derived rather than authored: blocked_by still open:$rs_open"
@@ -944,10 +944,10 @@ git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
 # Retry briefly: the other window may hold .git/index.lock mid-commit. Never remove that lock.
 n=0
 # shellcheck disable=SC2086
-until git -C "$DIR" commit -q -m "Reopen $ID to $NEW_STAGE" -m "$COAUTHOR" -- "$QUEUE" "$DONE" "$item" ${EPIC_ITEM:+"$EPIC_ITEM"} $REBLOCKED_PATHS 2>/dev/null; do
+until GIT_SAID="$(git -C "$DIR" commit -q -m "Reopen $ID to $NEW_STAGE" -m "$COAUTHOR" -- "$QUEUE" "$DONE" "$item" ${EPIC_ITEM:+"$EPIC_ITEM"} $REBLOCKED_PATHS 2>&1 >/dev/null)"; do
   n=$((n + 1))
   [ "$n" -lt 30 ] || {
-    echo "could not commit the reopen (git busy) — the files are edited but uncommitted" >&2
+    echo "could not commit the reopen (git said: ${GIT_SAID:-nothing}) — the files are edited but uncommitted" >&2
     exit 1
   }
 done

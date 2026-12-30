@@ -279,6 +279,37 @@ assert_eq "0257 AC4/AC5: after git merge main it exits 0" "$RC" 0
 assert_eq "0257 AC4: HEAD is still side" "$(git -C "$FIX/repo" symbolic-ref --short HEAD)" side
 assert_eq "0257 AC4: the branch list is unchanged" "$(branch_list "$FIX/repo")" "$branches_before"
 
+echo "retro 2026-12-26 — amend adds one line to an entry that stays"
+fresh
+hdr="$(header_of_buf "$(BUF)" | cksum)"
+before="$(commits)"
+printf 'seen again, 50%% & \\1 of it\n' > "$FIX/text"
+run 2026-09-06 amend --text "$FIX/text"
+assert_eq "exits 0" "$RC" 0
+assert_contains "the text ends the entry, on its continuation line" "$(cat "$(BUF)")" "$E2
+$E2b seen again, 50% & \\1 of it
+$E3"
+assert_contains "the other entries stay" "$(cat "$(BUF)")" "$E1"
+assert_eq "the header is byte-identical" "$(header_of_buf "$(BUF)" | cksum)" "$hdr"
+assert_eq "one commit" "$(commits)" "$((before + 1))"
+assert_eq "the commit names only FINDINGS.md" "$(committed_paths)" ".tickets/FINDINGS.md "
+assert_eq "leaves no lock" "$(ls -d "$(BL)/.lock" 2>/dev/null || true)" ""
+fresh
+refuses "amend with no --text" "amend needs --text" 2026-09-06 amend
+printf 'one\ntwo\n' > "$FIX/two"
+refuses "two lines of text" "exactly one line of text" 2026-09-06 amend --text "$FIX/two"
+refuses "--text with another disposition" "--text goes with amend only" 2026-09-06 removed --text "$FIX/two"
+
+echo "retro 2026-12-26 — a commit git refuses is reported in git's words"
+fresh
+printf '#!/bin/sh\necho "the signer is missing" >&2\nexit 1\n' > "$FIX/repo/.git/hooks/pre-commit"
+chmod +x "$FIX/repo/.git/hooks/pre-commit"
+buf="$(cksum < "$(BUF)")"
+run 2026-09-05 removed
+assert_nonzero "exits non-zero" "$RC" "$ERR"
+assert_contains "says what git said" "$ERR" "the signer is missing"
+assert_eq "the buffer is as it was" "$(cksum < "$(BUF)")" "$buf"
+
 echo "--help"
 fresh
 run --help

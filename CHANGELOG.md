@@ -14,6 +14,21 @@ the release session, because only a whole-release view can say it.
 
 ## Unreleased
 
+- `./claim <id> <token> --touches` with the paths already held says so and exits 0 (retro 2026-12-25).
+- `./rank ... --ranking` keeps the reason when the row was already in place (retro 2026-12-25).
+- `BACKLOG_COMMIT_TRAILER` replaces the co-author line the backlog scripts put on their commits (retro 2026-12-25).
+- A stage outcome can carry `release_conditions`, which stop nothing, and a full-gate verify reports `gate`: the SHA, the exit code and the tallies (retro 2026-12-25).
+- sprint's tail skips the queue sweep when every finding left waits for a push to another repo (retro 2026-12-25).
+- develop guards what an FR states and no AC does, splits a journey AC into clauses, and hands a criterion that contradicts its own ticket to queue (retro 2026-12-25).
+- sprint pushes the work branch when a build or a verify finishes and when the run ends, never for a claim, a hand-off or a finding alone, and never twice at one commit (retro 2026-12-26).
+- A backlog script that cannot commit prints git's own words, not "git busy" (retro 2026-12-26).
+- `./drain <date> amend --text <file>` adds a line to a findings entry that stays (retro 2026-12-26).
+- `./capture` and `--restamp` note an acceptance criterion that cites a commit older than the last change to a path in `expects:` (retro 2026-12-26).
+- retro carries a change for a repo it cannot push as one tested patch, not a description (retro 2026-12-26).
+- preflight fetches the checkout `tools.path` names and says when it is behind its remote, so the findings gate no longer counts entries that were already drained there (retro 2026-12-27).
+- develop greps the open tickets for the old words when it renames what people see, and queue checks a criterion that says "every" against each screen it covers (retro 2026-12-27).
+- verify lists every member of a quantified constraint it hands back, and starts no mutation batch while an earlier one runs (retro 2026-12-25).
+
 ## 0.9.70 — 2026-12-27
 
 - A `waiting` row whose person has answered is resumed in one command that also records the answer: `./reopen <id> --resume [<stage>] --answer "<text>"`. `./claim` names that command when it refuses a waiting row. A resumed row whose `blocked_by:` is still open now lands `blocked` instead of `ready`, with its brief renamed `## Answered brief` so the person is not asked again (0277).

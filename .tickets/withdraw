@@ -76,7 +76,7 @@ RANKING="$DIR/RANKING.md"
 LOCK="$DIR/.lock"
 
 # The generic trailer, for `handoff`'s reason: the script cannot know which model is driving it.
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 withdraw_usage() {
   echo "usage: withdraw <id> <reason> [--into <absorbing-id>]"
@@ -445,9 +445,9 @@ n=0
 msg="Withdraw $ID"
 [ -z "$INTO" ] || msg="$msg into $INTO"
 # shellcheck disable=SC2086
-until git -C "$DIR" commit -q -m "$msg" -m "$REASON" -m "$COAUTHOR" -- $paths 2>/dev/null; do
+until GIT_SAID="$(git -C "$DIR" commit -q -m "$msg" -m "$REASON" -m "$COAUTHOR" -- $paths 2>&1 >/dev/null)"; do
   n=$((n + 1))
-  [ "$n" -lt 30 ] || { withdraw_restore; echo "could not commit (git busy) — nothing was kept" >&2; exit 1; }
+  [ "$n" -lt 30 ] || { withdraw_restore; echo "could not commit (git said: ${GIT_SAID:-nothing}) — nothing was kept" >&2; exit 1; }
 done
 
 [ "$HAS_ROW" = 1 ] || echo "note: $ID had no row in QUEUE.md; the item alone was withdrawn" >&2

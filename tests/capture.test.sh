@@ -287,6 +287,21 @@ assert_eq "naming only the item, its edit included" \
   "$(git -C "$FIX/repo" show --name-only --format= HEAD)" ".tickets/items/0003-three.md"
 assert_eq "the tree is clean after it" "$(git -C "$FIX/repo" status --porcelain)" ""
 
+echo "retro 2026-12-26 — an AC citing a commit older than an expects: path's last change gets a note"
+fresh
+old="$(git -C "$FIX/repo" rev-parse --short=8 HEAD)"
+printf 'x\n' > "$FIX/repo/app.js"; git -C "$FIX/repo" add app.js; git -C "$FIX/repo" commit -q -m app
+new="$(git -C "$FIX/repo" rev-parse --short=8 HEAD)"
+f="$(BL)/items/0003-three.md"
+awk -v o="$old" -v n="$new" '/^blocked_by:/ { print; print "expects:"; print "  - app.js # new"; print "  - README.md"; next }
+  /AC1 —/ { print $0 " as at `" o "`"; next } /AC2 —/ { print $0 " as at " n " and deadbeef"; next } { print }' "$f" > "$FIX/t"
+cat "$FIX/t" > "$f"
+run --restamp 0003
+assert_eq "exits 0: a note, never a refusal" "$RC" 0
+assert_eq "names the AC, the commit, how far behind and the path, and nothing else" "$ERR" \
+  "NOTE AC1 cites $old, which is 1 commit(s) behind HEAD on app.js"
+assert_eq "still prints the id last" "$(printf '%s\n' "$OUT" | tail -1)" "0003"
+
 echo "0242 FR9 — --restamp refuses a claimed item"
 fresh
 item_md 0003 Three develop in-progress ab12 > "$(BL)/items/0003-three.md"

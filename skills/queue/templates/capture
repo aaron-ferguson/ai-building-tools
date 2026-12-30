@@ -114,7 +114,7 @@ RANKING="$DIR/RANKING.md"
 LOCK="$DIR/.lock"
 
 # The generic trailer, for `handoff`'s reason: the script cannot know which model is driving it.
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 capture_usage() {
   echo "usage: capture <draft> <top|above:<row-id>|below:<row-id>> [--ranking <file>]"
@@ -877,13 +877,44 @@ digest_line() {
   case "$d" in "ac_digest: "?*) printf '%s' "$d" ;; *) return 1 ;; esac
 }
 
+# baseline_notes <item file>: a note on stderr for each commit an AC cites that is older than the last
+# change to a path in `expects:`. An AC once named a baseline 72 commits back, where the function it
+# was about did not exist, and a build session was spent handing it back. A note and never a refusal:
+# an old baseline can be meant.
+baseline_notes() {
+  bn_paths="$(awk '
+    NR == 1 && /^---$/ { fm = 1; next }
+    fm && /^---$/ { exit }
+    fm && /^expects:/ { in_e = 1; next }
+    in_e && /^[ \t]+- / { v = $0; sub(/^[ \t]+- /, "", v); sub(/[ \t]+#.*$/, "", v); gsub(/["\047]/, "", v); print v; next }
+    in_e { in_e = 0 }
+  ' "$1")"
+  [ -n "$bn_paths" ] || return 0
+  bn_top="$(git -C "$DIR" rev-parse --show-toplevel)"
+  awk '
+    /^## / { ac = "" }
+    /^- \[[ xX]\][ \t]+AC[0-9]+/ { ac = $0; sub(/^- \[[ xX]\][ \t]+/, "", ac); sub(/[^A-Z0-9].*$/, "", ac) }
+    ac != "" {
+      n = split($0, w, /[^0-9A-Za-z]+/)
+      for (i = 1; i <= n; i++)
+        if (length(w[i]) >= 7 && length(w[i]) <= 40 && w[i] !~ /[^0-9a-f]/ && !seen[ac, w[i]]++) print ac, w[i]
+    }
+  ' "$1" | while read -r bn_ac bn_sha; do
+    git -C "$bn_top" rev-parse -q --verify "$bn_sha^{commit}" >/dev/null 2>&1 || continue
+    printf '%s\n' "$bn_paths" | while IFS= read -r bn_p; do
+      bn_n="$(git -C "$bn_top" rev-list --count "$bn_sha..HEAD" -- "$bn_p" 2>/dev/null)" || continue
+      [ "$bn_n" = 0 ] || echo "NOTE $bn_ac cites $bn_sha, which is $bn_n commit(s) behind HEAD on $bn_p" >&2
+    done
+  done
+}
+
 commit_paths() {
   msg="$1"; shift
   # Retry briefly: the other window may hold .git/index.lock mid-commit. Never remove that lock.
   n=0
-  until git -C "$DIR" commit -q -m "$msg" -m "$COAUTHOR" -- "$@" 2>/dev/null; do
+  until GIT_SAID="$(git -C "$DIR" commit -q -m "$msg" -m "$COAUTHOR" -- "$@" 2>&1 >/dev/null)"; do
     n=$((n + 1))
-    [ "$n" -lt 30 ] || { echo "could not commit (git busy) — nothing was kept" >&2; return 1; }
+    [ "$n" -lt 30 ] || { echo "could not commit (git said: ${GIT_SAID:-nothing}) — nothing was kept" >&2; return 1; }
   done
 }
 
@@ -1131,6 +1162,7 @@ if [ "$MODE" = restamp ]; then
     exit 1
   }
   commit_paths "Restamp $ID ac_digest" "items/$(basename "$item")" || { cat "$backup" > "$item"; exit 1; }
+  baseline_notes "$item"
   echo "restamped $ID — $line"
   echo "$ID"
   exit 0
@@ -1559,5 +1591,6 @@ commit_paths "Capture $NEW: $TITLE" $paths || { restore; exit 1; }
 CREATED=""
 STAGED=""
 
+baseline_notes "$item"
 echo "captured $NEW — $TITLE: next $D_NEXT, status $D_STATUS, at $POSITION; next_id: $NEXT_ID"
 echo "$NEW"

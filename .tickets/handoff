@@ -113,7 +113,7 @@ LOCK="$DIR/.lock"
 # session running this script never executes (0090 FR4). The generic name is deliberate: the script
 # cannot know which model is driving it, and guessing wrong is worse than the convention's own
 # literal.
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 # `--slice` may sit anywhere after the id; everything else is positional, in the order above.
 SLICE=""
@@ -1260,10 +1260,10 @@ git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1 || {
 n=0
 # A second -m is what makes the trailer a trailer: git separates the two with a blank line, so
 # `%(trailers:...)` parses it rather than it being prose in the body.
-until git -C "$DIR" commit -q -m "Hand off $ID to $STAGE [$TOKEN]" -m "$COAUTHOR" -- "$QUEUE" "$item" 2>/dev/null; do
+until GIT_SAID="$(git -C "$DIR" commit -q -m "Hand off $ID to $STAGE [$TOKEN]" -m "$COAUTHOR" -- "$QUEUE" "$item" 2>&1 >/dev/null)"; do
   n=$((n + 1))
   [ "$n" -lt 30 ] || {
-    echo "could not commit the hand-off (git busy) — the files are edited but uncommitted" >&2
+    echo "could not commit the hand-off (git said: ${GIT_SAID:-nothing}) — the files are edited but uncommitted" >&2
     exit 1
   }
 done

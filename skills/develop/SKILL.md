@@ -294,7 +294,10 @@ yourself.** Everything above asks whether someone else's change staled *your* FR
 earlier FR that enumerated it, including one built ninety minutes ago in this same session, which is in
 the tree and in no `DONE.md`. So when an FR widens an enumeration, grep the widened symbol for sibling
 item numbers **before** closing, and report what you staled; you may not edit another ticket's FR text,
-and saying nothing leaves it reading as current. `0159` made `next: design` dispatchable and by doing
+and saying nothing leaves it reading as current. **A ticket that renames words people see does the
+same to every open ticket that quotes the old ones**: grep the old words over the open items before
+closing. One rename named a sibling in its notes and told nobody; two of its criteria still quoted the
+old card names, and a whole build session went on handing them back (a using project, 2026-12-27). `0159` made `next: design` dispatchable and by doing
 so falsified `0168` FR2's two-stage enumeration, written and built the same session; it surfaced only
 as a red in `0159`'s own new case, because `0168`'s suite had no design row to fail on.
 
@@ -401,6 +404,10 @@ does not own.** Three more shapes have bitten, all of them invisible in a diff:
   right. The tell was cheap, two files in the same directory, and the check is the sibling grep already
   prescribed above. A scope reversal is the author's call, so surface it rather than silently obeying
   either side.
+- **A criterion that contradicts its own ticket's FR.** Hand the ticket to `queue` the moment you meet
+  it, naming both sentences. Never build the right thing and bend the test until the clause comes true:
+  one journey spec took an extra press to get there, its table had one row for the whole AC, and a full
+  verify and a return to `queue` bought one sentence (a using project, 2026-12-25).
 
 **And the nearest cache of all sits inside a file the ticket does own.** A comment beside a fixture is
 a cache of the fixture, and it ages exactly like a quoted figure while sitting where none of the shapes
@@ -580,6 +587,10 @@ Where the prose only paraphrases a Given, no guard can assert the AC's words, so
 to them in the same round — expected even on a "guard work only" hand-back (0180, 62b4b3d); under
 the gap test a paraphrase is a gap, not a pass.
 Write the table into the build notes under *Notes & decisions*, so verify checks against it.
+**A clause an FR states and no AC does gets a row and a guard too.** Verify walks the ACs, so without
+one it finds the behaviour right, unguarded, and can only park it: three times in one sprint (a using
+project, 2026-12-25), "focus moves to the *first* marked room" and "codes of *exactly* 5" among them.
+**A journey AC is split into clauses like any other**, one row per step, never one row for the journey.
 
 **Where the change maps sites to guards — a registry, a table of call sites — sweep every entry before
 every hand-off**, one mutation per site, and record the tally in the build notes; a sample is not the

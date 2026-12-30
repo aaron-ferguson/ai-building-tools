@@ -227,6 +227,12 @@ the gate, since no retro here can clear it.
 The report names each repo skipped with its divergence and
 every finding left in the buffer because of it, and the pull is outstanding on that run's checklist,
 the one Step 5's *Nobody to ask* clause puts the release chain on. An attended pass still stops.
+**Carry its change as a patch, not a description**: of 27 carried findings, the next session that could
+push landed the 14 that were a patch and none of the 13 described as exactly in words (a using project,
+2026-12-25). Build and test it in a scratch clone of that repo at its fetched remote, commit the one
+file per repo in this project, and give it one entry naming it. First check with
+`git apply -R --check` whether the last patch has landed, and drain what it held; if not, the new
+patch includes it. `./drain <date> amend --text <file>` adds to an entry that stays.
 
 **Grep the destination before writing anything.** One command, and the difference between sharpening a
 rule and duplicating it. Where something related exists, **sharpen it in place**: an adjacent second

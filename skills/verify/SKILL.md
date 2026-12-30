@@ -192,7 +192,8 @@ replaces no declared-level command and does not raise `qa_level`.
 
 **Dispatched with no ticket as `full-gate <sha>`** (`sprint` Step 6), run `config.yml`'s
 `commands.full_gate` once, in a worktree at that SHA (the whole-project gate rule above), stop every
-server it started, and report green or red with the SHA: `stage: verify`, an empty `tickets` array.
+server it started, and report green or red with the SHA: `stage: verify`, an empty `tickets` array, and `gate` holding the
+SHA, the command's exit code and each suite's tally.
 Claim, close and reopen nothing — each ticket closed on its own evidence. On red, name the SHA and the
 failing specs in `escalation` and park one finding naming the failing specs, for a queue sweep to file.
 
@@ -269,7 +270,9 @@ separate. For each AC resting on an automated check, break the behaviour it exis
 goes red, then restore it.
 
 **No mutation starts while a Step 2 reader of the same tree still runs** — a dev server, a watcher,
-an e2e `webServer` serves the mutant mid-run. Stop it first, or mutate in a second worktree. **A
+an e2e `webServer` serves the mutant mid-run. Stop it first, or mutate in a second worktree. **Nor
+while an earlier mutation batch in that tree runs**: its restore puts the file back over your mutant.
+Wait for that batch's sentinel line; its log existing is not the sentinel. **A
 second worktree isolates files, not a port**: under `reuseExistingServer`, the mutant tree's e2e run
 reuses the server the first run left up, serves the unmutated tree, and every mutation reads green.
 **Probe the port by asking it, not by listing sockets**: `ss` and `netstat` are absent from some
@@ -323,6 +326,9 @@ Where the phrase survives elsewhere in the section, the outcome holds, and that 
 what was mutated, so the test has no reading: there a green mutation that changes the outcome the
 AC names is a gap.
 **A FAIL hand-back lists every gap under that test across all ACs, never a sample.**
+Where the constraint you hand back is itself a quantifier ("any", "every"), list beside it each member
+of the space it covers (each control, on each screen), or `develop` guards only the members it thinks
+of (a using project, 2026-12-22).
 A re-entry verify reuses the prior table — `develop`'s in the build notes, or the last round's.
 A phrase the table omitted is reported as a table omission; verify never chooses a new way of dividing the sentences.
 

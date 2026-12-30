@@ -123,7 +123,7 @@ designed wait when every row collides, and no opening a `verify`-held file mid-s
 assigned `claude/*` branch, and creates no further branch; a `claude/*` assignment is not a reason
 to switch to `main`. The backlog scripts accept that branch unless the shared branch holds backlog
 commits it lacks, and then name `git merge <ref>` as the fix (`references/CONCURRENCY.md`, *The
-backlog is written on one branch*). It pushes that branch after each commit-bearing outcome, as
+backlog is written on one branch*). It pushes that branch when a build or verify finishes and when it ends, as
 sync that deploys nothing, since a claim made there exists nowhere else until merged. A push to
 `main` is the gated step, taken only through `tools/release` or the person's approval of that push.
 `.githooks/pre-push` runs the suite on any commit pushed to `main` and refuses a red, so a red

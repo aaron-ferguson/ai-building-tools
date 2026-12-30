@@ -4,6 +4,7 @@
 # it in place, or move it to FINDINGS-HELD.md → commit → unlock, as one step (0242 FR10).
 #
 # Usage:  .tickets/drain <date> <removed|marked:<row-id>|held> [<row-id>] [--line <n>]
+#         .tickets/drain <date> amend --text <file> [--line <n>]
 #         .tickets/drain --help
 #
 # **What this replaces** is the by-hand drain retro Step 4 and queue Step 5 describe: a sweeper
@@ -23,7 +24,9 @@
 #                        already there; `marked <row-id>` is the same; `<row-id>` is a four-digit id
 #                        with an item file, or `none`;
 #   - held               the entry's lines are appended unchanged to FINDINGS-HELD.md, created when
-#                        absent, and removed from FINDINGS.md — both in one commit.
+#                        absent, and removed from FINDINGS.md — both in one commit;
+#   - amend --text <f>   the one line of text in <f> is added to the end of the entry, which stays:
+#                        for an entry that waits for a push to another repo (retro Step 3).
 #
 # **Which disposition an entry gets is the caller's judgement** (0242, *What stays out of the
 # scripts*).
@@ -74,15 +77,17 @@ HELDBUF="$DIR/FINDINGS-HELD.md"
 LOCK="$DIR/.lock"
 
 # The generic trailer, for `handoff`'s reason: the script cannot know which model is driving it.
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 drain_usage() {
   echo "usage: drain <date> <removed|marked:<row-id>|held> [<row-id>] [--line <n>]"
+  echo "       drain <date> amend --text <file> [--line <n>]"
   echo "  date             the entry's YYYY-MM-DD, as ./next --findings-list prints it"
   echo "  removed          delete the entry"
   echo "  marked:<row-id>  write [-><row-id>] after its date; <row-id> is an item's id, or none;"
   echo "                   'marked <row-id>' is the same"
   echo "  held             move it, unchanged, to FINDINGS-HELD.md"
+  echo "  amend            add the one line of text in <file> to the entry, which stays"
   echo "  --line <n>       which entry, by the line ./next --findings-list prints, when the date"
   echo "                   names more than one"
 }
@@ -95,9 +100,11 @@ esac
 DATE="$1"; DISP="$2"; shift 2
 ROWID=""
 LINE=""
+TEXTFILE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --line) [ $# -ge 2 ] && [ -n "$2" ] || { drain_usage >&2; exit 2; }; LINE="$2"; shift 2 ;;
+    --text) [ $# -ge 2 ] && [ -n "$2" ] || { drain_usage >&2; exit 2; }; TEXTFILE="$2"; shift 2 ;;
     -*) echo "refusing to drain: unknown argument '$1'" >&2; drain_usage >&2; exit 2 ;;
     *) [ -z "$ROWID" ] || { echo "refusing to drain: unexpected argument '$1'" >&2; drain_usage >&2; exit 2; }
        ROWID="$1"; shift ;;
@@ -115,15 +122,22 @@ case "$DATE" in
 esac
 MARK=""
 case "$DISP" in
-  removed|held)
+  removed|held|amend)
     [ -z "$ROWID" ] || drain_refuse "a row id goes with marked only, and '$DISP' was given '$ROWID'" ;;
   marked:*)
     [ -z "$ROWID" ] || drain_refuse "the row id is given twice: '$DISP' and '$ROWID'"
     MARK="${DISP#marked:}"; DISP=marked ;;
   marked)
     MARK="$ROWID" ;;
-  *) drain_refuse "unknown disposition '$DISP' — one of removed, marked:<row-id>, held" ;;
+  *) drain_refuse "unknown disposition '$DISP' — one of removed, marked:<row-id>, held, amend" ;;
 esac
+if [ "$DISP" = amend ]; then
+  [ -n "$TEXTFILE" ] || drain_refuse "amend needs --text <file>, the one line to add"
+  [ -f "$TEXTFILE" ] && [ -r "$TEXTFILE" ] || drain_refuse "--text names no readable file: $TEXTFILE"
+  [ "$(awk 'NF { n++ } END { print n + 0 }' "$TEXTFILE")" = 1 ] || drain_refuse "--text must hold exactly one line of text: $TEXTFILE"
+else
+  [ -z "$TEXTFILE" ] || drain_refuse "--text goes with amend only"
+fi
 if [ "$DISP" = marked ]; then
   case "$MARK" in
     none) : ;;
@@ -321,6 +335,12 @@ case "$DISP" in
         print lead substr($0, length(lead) + 1, 10) " " tok rest
       }
     ' "$FINDINGS" > "$buf_tmp" ;;
+  amend)
+    awk 'NF { sub(/^[ \t]+/, ""); sub(/[ \t]+$/, ""); print; exit }' "$TEXTFILE" > "$TMPD/text"
+    awk -v e="$END_AT" -v tf="$TMPD/text" '
+      NR == e { sub(/[ \t]+$/, ""); getline t < tf; print $0 " " t; next }
+      { print }
+    ' "$FINDINGS" > "$buf_tmp" ;;
 esac
 if [ "$DISP" = held ]; then
   held_tmp="$TMPD/FINDINGS-HELD.md"
@@ -342,6 +362,9 @@ unapplied=""
 old_n="$(wc -l < "$FINDINGS" | tr -d ' ')"; new_n="$(wc -l < "$buf_tmp" | tr -d ' ')"
 case "$DISP" in
   removed|held) [ "$new_n" -eq $((old_n - (END_AT - AT + 1))) ] || unapplied="$unapplied FINDINGS.md.lines" ;;
+  amend)
+    [ "$new_n" -eq "$old_n" ] || unapplied="$unapplied FINDINGS.md.lines"
+    sed -n "${END_AT}p" "$buf_tmp" | grep -qF -- "$(cat "$TMPD/text")" || unapplied="$unapplied text" ;;
   marked)
     [ "$new_n" -eq "$old_n" ] || unapplied="$unapplied FINDINGS.md.lines"
     sed -n "${AT}p" "$buf_tmp" | grep -qF -- "$DATE [->$MARK]" || unapplied="$unapplied mark" ;;
@@ -375,17 +398,19 @@ case "$DISP" in
   removed) msg="Drain finding $DATE: removed" ;;
   marked)  msg="Drain finding $DATE: marked [->$MARK]" ;;
   held)    msg="Drain finding $DATE: held" ;;
+  amend)   msg="Amend finding $DATE" ;;
 esac
 # Retry briefly: the other window may hold .git/index.lock mid-commit. Never remove that lock.
 n=0
 # shellcheck disable=SC2086
-until git -C "$DIR" commit -q -m "$msg" -m "$first" -m "$COAUTHOR" -- $paths 2>/dev/null; do
+until GIT_SAID="$(git -C "$DIR" commit -q -m "$msg" -m "$first" -m "$COAUTHOR" -- $paths 2>&1 >/dev/null)"; do
   n=$((n + 1))
-  [ "$n" -lt 30 ] || { drain_restore; echo "could not commit (git busy) — nothing was kept" >&2; exit 1; }
+  [ "$n" -lt 30 ] || { drain_restore; echo "could not commit (git said: ${GIT_SAID:-nothing}) — nothing was kept" >&2; exit 1; }
 done
 
 case "$DISP" in
   removed) echo "removed the $DATE entry at FINDINGS.md:$AT" ;;
   marked)  echo "marked the $DATE entry at FINDINGS.md:$AT [->$MARK]" ;;
   held)    echo "moved the $DATE entry at FINDINGS.md:$AT to FINDINGS-HELD.md" ;;
+  amend)   echo "amended the $DATE entry at FINDINGS.md:$AT, which stays" ;;
 esac

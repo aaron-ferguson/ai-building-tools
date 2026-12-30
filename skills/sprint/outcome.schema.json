@@ -37,8 +37,24 @@
       "type": ["string", "null"]
     },
     "escalation": {
-      "description": "One sentence naming what a person must decide, or null. Null means the stage finished on its own terms; it does not mean every ticket passed.",
+      "description": "One sentence naming what a person must decide before the run goes on, or null. Null means the stage finished on its own terms; it does not mean every ticket passed. What only the release waits for goes in `release_conditions`, never here.",
       "type": ["string", "null"]
+    },
+    "release_conditions": {
+      "description": "What must be true or approved before this work reaches production, and does not stop the run: a yes by name, a check on a real phone. The supervisor copies each onto the release checklist.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "gate": {
+      "description": "Only from a ticketless `full-gate <sha>` verify: the proof that the gate ran. An empty `tickets` array and a null `escalation` read the same whether it passed or never started.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha", "exit_code", "tallies"],
+      "properties": {
+        "sha": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+        "exit_code": { "type": "integer" },
+        "tallies": { "description": "Each suite's own summary line.", "type": "string", "minLength": 1 }
+      }
     },
     "tickets": {
       "description": "One entry per ticket this session handled, in the order it handled them. Empty for a stage that holds no row.",

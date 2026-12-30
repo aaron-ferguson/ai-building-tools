@@ -68,7 +68,7 @@ RANKING="$DIR/RANKING.md"
 LOCK="$DIR/.lock"
 
 # The generic trailer, for `handoff`'s reason: the script cannot know which model is driving it.
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 rank_usage() {
   echo "usage: rank <id> <top|above:<row-id>|below:<row-id>> [--ranking <file>]"
@@ -319,8 +319,16 @@ cmp -s "$TMPD/before.rest" "$TMPD/after.rest" || unapplied="$unapplied other-lin
 [ -z "$unapplied" ] || { echo "the rank did not apply cleanly ($unapplied) — nothing has been written" >&2; exit 1; }
 
 if cmp -s "$QUEUE" "$queue_tmp"; then
-  echo "$ID is already at $POSITION — nothing was changed or committed"
-  [ -z "$RANKFILE" ] || echo "note: --ranking was not appended, since nothing moved" >&2
+  [ -n "$RANKFILE" ] || { echo "$ID is already at $POSITION — nothing was changed or committed"; exit 0; }
+  # The reason stands whoever moved the row: withdrawing the rows above can put it in place first.
+  cp "$RANKING" "$TMPD/RANKING.bak"
+  { cat "$TMPD/RANKING.bak"; echo; cat "$RANKFILE"; } > "$RANKING"
+  n=0
+  until GIT_SAID="$(git -C "$DIR" commit -q -m "Record why $ID is at $POSITION" -m "$COAUTHOR" -- RANKING.md 2>&1 >/dev/null)"; do
+    n=$((n + 1))
+    [ "$n" -lt 30 ] || { cat "$TMPD/RANKING.bak" > "$RANKING"; echo "could not commit (git said: ${GIT_SAID:-nothing}) — nothing was kept" >&2; exit 1; }
+  done
+  echo "$ID is already at $POSITION — the row did not move; its reason was added to RANKING.md"
   exit 0
 fi
 
@@ -340,9 +348,9 @@ rank_restore() {
 # Retry briefly: the other window may hold .git/index.lock mid-commit. Never remove that lock.
 n=0
 # shellcheck disable=SC2086
-until git -C "$DIR" commit -q -m "Rank $ID $POSITION" -m "$COAUTHOR" -- $paths 2>/dev/null; do
+until GIT_SAID="$(git -C "$DIR" commit -q -m "Rank $ID $POSITION" -m "$COAUTHOR" -- $paths 2>&1 >/dev/null)"; do
   n=$((n + 1))
-  [ "$n" -lt 30 ] || { rank_restore; echo "could not commit (git busy) — nothing was kept" >&2; exit 1; }
+  [ "$n" -lt 30 ] || { rank_restore; echo "could not commit (git said: ${GIT_SAID:-nothing}) — nothing was kept" >&2; exit 1; }
 done
 
 echo "ranked $ID at $POSITION"

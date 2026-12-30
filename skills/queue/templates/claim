@@ -114,7 +114,7 @@ LOCK="$DIR/.lock"
 # session running this script never executes (0090 FR4). The generic name is deliberate: the script
 # cannot know which model is driving it, and guessing wrong is worse than the convention's own
 # literal.
-COAUTHOR="Co-Authored-By: Claude <noreply@anthropic.com>"
+COAUTHOR="${BACKLOG_COMMIT_TRAILER:-Co-Authored-By: Claude <noreply@anthropic.com>}"
 
 # `--help` answers before anything reads the queue (0242 FR26, was 0066 FR2): it used to be read as a
 # ticket id and answered `no row for --help in QUEUE.md`, which reads as "this script has no help".
@@ -509,12 +509,16 @@ if [ -n "$TOUCHES_GIVEN" ] && [ "$(fm_value "$item" status)" = in-progress ] &&
     fm && intou        { intou = 0 }
     { print }
   ' "$item" > "$tmp"
+  # Nothing to commit is not a busy git: the retry below cannot tell the two apart.
+  if cmp -s "$tmp" "$item"; then
+    rm -f "$tmp"; echo "touches: of $ID is already exactly these paths — nothing was changed or committed"; exit 0
+  fi
   mv "$tmp" "$item"
   if git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1; then
     n=0
-    until git -C "$DIR" commit -q -m "Re-scope $ID [$TOKEN]" -m "$COAUTHOR" -- "$item" 2>/dev/null; do
+    until GIT_SAID="$(git -C "$DIR" commit -q -m "Re-scope $ID [$TOKEN]" -m "$COAUTHOR" -- "$item" 2>&1 >/dev/null)"; do
       n=$((n + 1))
-      [ "$n" -lt 30 ] || { echo "could not commit the re-scope (git busy); $item_rel is edited but uncommitted" >&2; exit 1; }
+      [ "$n" -lt 30 ] || { echo "could not commit the re-scope (git said: ${GIT_SAID:-nothing}); $item_rel is edited but uncommitted" >&2; exit 1; }
     done
   fi
   echo "touches: of $ID is now these $(printf '%s' "$TOUCHES_ARGS" | grep -c .) paths, exactly as named:"
@@ -843,9 +847,9 @@ rm -f "$paths"
 # Retry briefly: the other window may hold .git/index.lock mid-commit. Never remove that lock.
 if git -C "$DIR" rev-parse --git-dir >/dev/null 2>&1; then
   n=0
-  until git -C "$DIR" commit -q -m "Claim $ID [$TOKEN]" -m "$COAUTHOR" -- "$QUEUE" "$item" 2>/dev/null; do
+  until GIT_SAID="$(git -C "$DIR" commit -q -m "Claim $ID [$TOKEN]" -m "$COAUTHOR" -- "$QUEUE" "$item" 2>&1 >/dev/null)"; do
     n=$((n + 1))
-    [ "$n" -lt 30 ] || { echo "could not commit the claim (git busy); QUEUE.md is edited but uncommitted" >&2; exit 1; }
+    [ "$n" -lt 30 ] || { echo "could not commit the claim (git said: ${GIT_SAID:-nothing}); QUEUE.md is edited but uncommitted" >&2; exit 1; }
   done
 fi
 

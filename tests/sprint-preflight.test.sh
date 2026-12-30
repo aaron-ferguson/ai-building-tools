@@ -357,6 +357,30 @@ run --repair
 check "0276 AC8 a sync-scripts that cannot read the state is a finding, not silence" '[ "$RC" -eq 0 ] && printf "%s\n" "$OUT" | grep "^FINDING scripts " | grep -q "no templates here" && after scripts | grep -q "^ASK "'
 TOOL="$REAL_TOOL"
 
+echo "retro 2026-12-27 — the tools checkout is fetched, and one behind its remote is said to hold an old buffer"
+fixture
+TO="$O"; TC="$C"
+fixture
+mkdir -p "$C/.tickets"
+printf 'project: x\ntools:\n  repo: https://example.invalid/t\n  path: %s\n' "$TC" > "$C/.tickets/config.yml"
+git -C "$C" add -A; git -C "$C" commit -qm config; git -C "$C" push -q origin main
+run
+check "tools: level with its remote is OK" '[ "$(after tools-checkout)" = OK ]'
+git clone -q "$TO" "$WORK/tpush"; printf 'n\n' > "$WORK/tpush/n.txt"
+git -C "$WORK/tpush" add n.txt; git -C "$WORK/tpush" commit -qm later; git -C "$WORK/tpush" push -q origin main
+TB="$(git -C "$TC" rev-parse HEAD)"
+run --repair
+check "tools: exits 0" '[ "$RC" -eq 0 ]'
+check "tools: names the checkout and the count" 'has "FINDING tools-checkout $TC is behind its remote by 1 commit(s)"'
+check "tools: the remedy is an ASK naming that checkout" '[ "$(after tools-checkout)" = "ASK git -C $TC merge --ff-only '"'"'@{u}'"'"', or read the remote'"'"'s buffer; never repaired here" ]'
+check "tools: --repair leaves that checkout where it was" '[ "$(git -C "$TC" rev-parse HEAD)" = "$TB" ]'
+git -C "$TC" remote set-url origin "$WORK/gone.git"
+run
+check "tools: a fetch that fails is a finding, never OK" 'has "FINDING tools-checkout git fetch in $TC failed" && [ "$(after tools-checkout)" != OK ]'
+printf 'project: x\ntools:\n  path: .\n' > "$C/.tickets/config.yml"
+run
+check "tools: a path naming this repo itself prints no tools line" '! has "FINDING tools-checkout"'
+
 echo "FR1 — usage and a non-checkout are the only non-zero exits"
 OUT="$("$TOOL" --bogus 2>&1)" && RC=0 || RC=$?
 check "FR1 bad usage exits non-zero" '[ "$RC" -ne 0 ]'
