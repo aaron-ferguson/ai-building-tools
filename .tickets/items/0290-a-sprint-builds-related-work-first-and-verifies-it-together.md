@@ -3,20 +3,39 @@ id: "0290"
 title: A sprint builds related work first and verifies it together, and never waits with what must be checked at once
 type: feature
 next: develop
-status: in-progress
+status: ready
 qa_level: unit
 close_by: verify
-size:
+size: l
 created: 2026-12-30
 source: split
 parent: "0286"
 blocked_by: []
-relates: []
+relates: ["0289", "0291"]
 expects:
-claimed_by: "89ae"
-claimed_at: 2026-12-30T07:02:55Z
+<<<<<<< ours
+claimed_by:
+claimed_at:
+=======
+  - skills/queue/templates/next
+  - .tickets/next
+  - skills/queue/templates/item.md
+  - .tickets/item.md
+  - skills/queue/SKILL.md
+  - skills/sprint/SKILL.md
+  - skills/develop/SKILL.md
+  - skills/verify/SKILL.md
+  - tests/next-proposal.test.sh
+  - tests/next-design.test.sh
+  - tests/next-outcomes.test.sh
+  - tests/declared-copies.test.sh
+  - tests/batching.test.sh
+  - CHANGELOG.md
+claimed_by:
+claimed_at:
+>>>>>>> theirs
 touches:
-ac_digest: AC3=4d91c327 AC4=61fbd84c AC5=abbd3b68 AC6=463c9fbe AC7=5da602fa AC8=c5595e66
+ac_digest: AC3=4d91c327 AC4=61fbd84c AC5=abbd3b68 AC6=463c9fbe AC7=5da602fa AC8=c5595e66 AC10=b5b4c02f
 ---
 
 ## Outcome
@@ -42,6 +61,12 @@ Slice S2 of 0286. The outcome, the problem and the NFRs belong to the outcome: [
 - [ ] AC6 — Given a verify over three rows that passed two and failed one, when `--drive` is called with that outcome, then develop is dispatched for the failed one alone, and after it a verify that names it alone (FR11). Red: the two that passed sent again.
 - [ ] AC7 — Given no `--scope`, when a run has a built row at verify, then `--drive` dispatches it before a new develop row, as today; and given a row at verify that this run did not start, then no group takes it in (FR10). Red: the order changed for a caller that confirmed no scope.
 - [ ] AC8 — Given a scope with a group, a `verify_now` row and a ticket holding its slices in one file, when `--drive --propose` runs, then it prints one `TESTS` line for each ticket with its level, its plan's first line and `now` or `together`, one `GROUP` line naming what joins the rows, and one `SPLIT` line; and an item with an empty *Specific checks* is printed as having no plan (FR6, FR12). Red: a ticket with no line, or a missing plan printed as if there were one.
+- [ ] AC10 — Given `skills/sprint/SKILL.md`, `skills/develop/SKILL.md`, `skills/verify/SKILL.md` and the comments of `skills/queue/templates/next` as shipped, when they are read against the outcome's table, its rows for FR7, FR8 and FR10, then none of the sentences named there is left, and what may share a verify session is stated in one place that the others cite (FR7, FR8, FR10). Red: a stage still told that only one develop gate's rows may be verified together.
+
+## QA plan
+
+- **Why that level:** the order is a shell script's, with behaviour tests. AC10 is read.
+- **Specific checks:** `tests/next-proposal.test.sh`, `tests/next-design.test.sh`, `tests/next-outcomes.test.sh`, `tests/next.test.sh`, `tests/declared-copies.test.sh`, `tests/batching.test.sh`, `tests/backlog-scripts-installed.test.sh`. The outcome's QA plan names the older cases that change on purpose.
 
 ## Notes & decisions
 
