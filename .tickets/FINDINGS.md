@@ -53,4 +53,3 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
-- 2026-12-28 — **the level-2 prototype template has no place for the person's notes.** A supervisor added a notes box to one prototype by hand: one box per page shown, saved as typed, one button that copies them all with the answer. The next reply came back page by page, with four usable notes. The template and Step 5 of the skill could carry it (pointer: skills/prototype/assets/prototype-template.html; skills/prototype/SKILL.md, Level 2)
