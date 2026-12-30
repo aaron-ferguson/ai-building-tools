@@ -3,7 +3,7 @@ id: "0290"
 title: A sprint builds related work first and verifies it together, and never waits with what must be checked at once
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 size:
@@ -13,8 +13,8 @@ parent: "0286"
 blocked_by: []
 relates: []
 expects:
-claimed_by:
-claimed_at:
+claimed_by: "89ae"
+claimed_at: 2026-12-30T07:02:55Z
 touches:
 ac_digest: AC3=4d91c327 AC4=61fbd84c AC5=abbd3b68 AC6=463c9fbe AC7=5da602fa AC8=c5595e66
 ---
