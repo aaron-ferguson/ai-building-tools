@@ -3,7 +3,7 @@ id: "0290"
 title: A sprint builds related work first and verifies it together, and never waits with what must be checked at once
 type: feature
 next: develop
-status: ready
+status: in-progress
 qa_level: unit
 close_by: verify
 size: l
@@ -14,8 +14,8 @@ blocked_by: []
 relates: ["0289", "0291"]
 expects:
 <<<<<<< ours
-claimed_by:
-claimed_at:
+claimed_by: "8636"
+claimed_at: 2026-12-30T07:03:08Z
 =======
   - skills/queue/templates/next
   - .tickets/next
@@ -31,8 +31,8 @@ claimed_at:
   - tests/declared-copies.test.sh
   - tests/batching.test.sh
   - CHANGELOG.md
-claimed_by:
-claimed_at:
+claimed_by: "8636"
+claimed_at: 2026-12-30T07:03:08Z
 >>>>>>> theirs
 touches:
 ac_digest: AC3=4d91c327 AC4=61fbd84c AC5=abbd3b68 AC6=463c9fbe AC7=5da602fa AC8=c5595e66 AC10=b5b4c02f
