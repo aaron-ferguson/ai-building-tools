@@ -623,3 +623,5 @@ Tier 1: main is red on Windows now, and 0284 would refuse every release while it
 Tier 2: every sprint in every using project loses most of its hours to test runs that repeat each other, and the person asked for it by name. Below 0284, its prerequisite: no release can carry this to a project until that lands.
 
 Tier 4: each of the four has a detour that works, and costs a few calls and a hand edit. Below the choice of tests, which costs hours; above the prototype's notes, since every project's backlog meets it.
+
+Tier 4: useful once in a while, and built by hand in the meantime. Last, and it needs a design decision first.
