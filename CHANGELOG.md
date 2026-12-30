@@ -27,6 +27,7 @@ the release session, because only a whole-release view can say it.
 - retro carries a change for a repo it cannot push as one tested patch, not a description (retro 2026-12-26).
 - preflight fetches the checkout `tools.path` names and says when it is behind its remote, so the findings gate no longer counts entries that were already drained there (retro 2026-12-27).
 - develop greps the open tickets for the old words when it renames what people see, and queue checks a criterion that says "every" against each screen it covers (retro 2026-12-27).
+- sprint's probe carries a real stage's tool grant, so a host whose permission check refuses the dispatch shows it before the proposal, which then offers one subagent per stage and says what that cannot measure (retro 2026-12-30).
 - verify lists every member of a quantified constraint it hands back, and starts no mutation batch while an earlier one runs (retro 2026-12-25).
 
 ## 0.9.70 — 2026-12-27

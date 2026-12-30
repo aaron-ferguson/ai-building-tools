@@ -95,6 +95,8 @@ claude -p \
   --model opus \
   --session-id "$RUN_PROBE_UUID" \
   --json-schema "$(cat <plugin root>/skills/sprint/outcome.schema.json)" \
+  --setting-sources user,project \
+  --allowed-tools '<the tools a develop stage needs>' \
   --output-format stream-json --verbose \
   'Return a minimal valid stage outcome: stage "retro", empty arrays for commits and tickets, 0 for cost_usd and findings_parked, null for conventions_resolved and escalation.' \
   < /dev/null > ".tickets/runs/$RUN_ID.probe.out"
@@ -107,6 +109,15 @@ the stream flags still drives**: dispatch every stage without them and say once 
 the headroom gate runs blind; Step 7's `limit_hit` pause is then the only limit catch. **Where it cannot, say so plainly
 and fall back to naming the commands for a person to run** — today's behaviour, which is a working
 answer. The one wrong answer is appearing to drive a loop you are not driving.
+
+**The probe carries a real dispatch's tool grant, so a host that refuses one says so here.** A probe
+without it passed twice, and the harness's permission check then refused the first stage, once after
+the person had confirmed the scope. **A refusal is put in the proposal, never re-worded and retried.**
+The route to offer there is one fresh subagent per stage, given the same prompt and told to return the
+outcome schema's fields. It runs under the same permission check, and a using project's sprint ran
+whole that way (2026-12-27). Say what it cannot measure: no transcript of the stage's own for the
+ledger's `record` to price, no headroom reading, and an outcome the supervisor checks by hand. With
+nobody to choose, name the commands for a person instead.
 
 **The probe also resolves the run's model, once.** It runs on the `opus` alias with a pre-assigned
 session id, and the resolved id is read from the probe's transcript, not its stdout — the outcome
