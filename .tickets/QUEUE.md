@@ -25,6 +25,7 @@ resolves to `items/<id>-*.md` by glob**, and ownership is not a column (`CONCURR
 |------|-------|------|--------|--------|
 | 0284 | Move main only to a commit CI has already passed | queue | ready |  |
 | 0286 | Choose each ticket's tests by what it changes, verify related work together, and run every suite once | develop | ready |  |
+| 0287 | Put slices under an outcome, order them and rename a ticket by script, with no backlog file edited by hand | develop | ready |  |
 
 **Read this file with `./next <stage>`, not by eye** — it applies the takeability rules and reads
 the graph rather than this cache. Everything that *writes* it is governed by `CONCURRENCY.md` in
