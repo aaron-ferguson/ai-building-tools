@@ -428,6 +428,9 @@ the brief is — never in place of the brief. Every escalation the run reports i
 options, a recommendation, what to do, and what waits if no answer comes.
 **Checks sent to a person in other words than the brief's go into each ticket's `## Waiting on` as
 sent, before sending**, with every step of the brief accounted for; the answer is recorded under them.
+**Set the answer beside each clause of the criterion before `./reopen --resume`**, a value it asks to have
+written down included, and ask for every one missing in one message: two short replies once cost two more
+questions the same day.
 
 **Before relaying a preview URL to a person, run `<plugin root>/skills/sprint/deploy-state <sha>`** on
 the SHA that URL serves (0280): every preview once failed for ten hours, and the person sent to check

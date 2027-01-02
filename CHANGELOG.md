@@ -28,6 +28,7 @@ the release session, because only a whole-release view can say it.
 - preflight fetches the checkout `tools.path` names and says when it is behind its remote, so the findings gate no longer counts entries that were already drained there (retro 2026-12-27).
 - develop greps the open tickets for the old words when it renames what people see, and queue checks a criterion that says "every" against each screen it covers (retro 2026-12-27).
 - sprint's probe carries a real stage's tool grant, so a host whose permission check refuses the dispatch shows it before the proposal, which then offers one subagent per stage and says what that cannot measure (retro 2026-12-30).
+- sprint sets a person's answer beside each clause of the criterion before it resumes a waiting ticket, and asks for everything missing in one message (retro 2027-01-02).
 - verify lists every member of a quantified constraint it hands back, and starts no mutation batch while an earlier one runs (retro 2026-12-25).
 
 ## 0.9.70 — 2026-12-27
