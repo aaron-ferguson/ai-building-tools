@@ -158,10 +158,12 @@ for s in $LOCKERS; do
 done
 
 # The shim stands where the script calls `git commit`: the lock is held and the files are edited.
+# It signals the script by the id the script was started with, never by $PPID: the scripts read what git
+# says through `$(...)`, and bash 3.2, which is macOS's, puts a process between, so $PPID is not the script.
 cat > "$SHIM/git" <<SHIM
 #!/bin/sh
 for a in "\$@"; do
-  if [ "\$a" = commit ]; then kill -\$SHIM_SIGNAL \$PPID; exit 1; fi
+  if [ "\$a" = commit ]; then kill -\$SHIM_SIGNAL "\$SCRIPT_PID"; exit 1; fi
 done
 exec "$REAL_GIT" "\$@"
 SHIM
@@ -177,7 +179,7 @@ for case_ in "TERM 143" "INT 130" "HUP 129"; do
     [ "$s" != capture ] || sed -i.bak 's/it holds$/it holds twice/' "$FIX/.tickets/items/0001-fixture.md"
     rm -f "$FIX/.tickets/items/"*.bak
     # shellcheck disable=SC2086
-    (cd "$FIX" && SHIM_SIGNAL="$sig" PATH="$SHIM:$PATH" .tickets/$call) > "$FIX/.git/out" 2>&1 && rc=0 || rc=$?
+    (cd "$FIX" && SHIM_SIGNAL="$sig" PATH="$SHIM:$PATH" sh -c 'export SCRIPT_PID=$$; exec "$@"' sh .tickets/$call) > "$FIX/.git/out" 2>&1 && rc=0 || rc=$?
     is "$s: SIG$sig exits $want, commits nothing and releases the lock" "$rc|$(commits)|$(lock_state)" "$want|0|released"
   done
 done

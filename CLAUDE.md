@@ -100,6 +100,8 @@ Each of these has been red here:
 - **BSD sed** reads `[ \t]` as including a `t`: use `[[:blank:]]`.
 - **BSD grep** without `-E` silently misses an alternative that ends in `$` before a `\|`: use
   `grep -E`.
+- **macOS bash 3.2** puts a process between a script and a command it runs in `$(...)`, where dash and
+  newer bash do not: a test's stand-in command never takes `$PPID` for the script (2027-01-02).
 - **Sort order** follows the locale: `| LC_ALL=C sort` wherever output is compared.
 - **Git Bash** rewrites a `<rev>:<path>` argument into a Windows path list: use `git ls-tree`, then
   `cat-file blob`.
