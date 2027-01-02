@@ -53,3 +53,4 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
+- 2027-01-02 — **When the machine's commit signing fails, the tools suite goes red in the fixtures that make commits, naming nothing about the tools.** 22 files on 2027-01-02, all green once the signing service answered: the throwaway repositories take commit.gpgsign from the machine. Turning it off once for every fixture would do; the project it was seen from has the same as a ticket (pointer: tests/*.test.sh; seen by retro 2027-01-02, count not run again)
