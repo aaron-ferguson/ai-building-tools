@@ -53,4 +53,3 @@ normal state of this file is empty, and **if it has grown, that is itself the fi
 
 ---
 
-- 2026-12-30 — **`./capture --restamp` refuses a slice whose criteria do not start at AC1, and `--split` makes such slices.** `--split` keeps each AC its number, so the second and third slices of 0286 hold AC3 to AC8 and AC9; the re-specify path for an unclaimed item then answers "no AC1 line". What works is to claim the slice, write `ac_digest:` from `./next --ac-digest` and hand it off (pointer: skills/queue/templates/capture, has_ac1 in the restamp branch; item 0287 opens the same script)
